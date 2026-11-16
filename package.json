@@ -1,0 +1,29 @@
+{
+  "name": "@anyknown/storage",
+  "version": "0.0.0",
+  "private": true,
+  "description": "SQL migrations and thread read and write functions over a one-function Query port.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "oxlint --deny-warnings",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check",
+    "check": "pnpm typecheck && pnpm lint && pnpm fmt:check",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@anyknown/config": "^0.1.1",
+    "@electric-sql/pglite": "^0.5.16",
+    "@stylistic/eslint-plugin": "5.10.0",
+    "@types/node": "^26.4.0",
+    "oxfmt": "^0.65.0",
+    "oxlint": "^1.80.0",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.11"
+  },
+  "packageManager": "pnpm@10.30.3"
+}
