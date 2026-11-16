@@ -8,9 +8,6 @@ importers:
 
   .:
     devDependencies:
-      '@anyknown/config':
-        specifier: ^0.1.1
-        version: 0.1.1(@stylistic/eslint-plugin@5.10.0(eslint@10.15.0))(oxfmt@0.65.0)(oxlint@1.93.0)
       '@electric-sql/pglite':
         specifier: ^0.5.16
         version: 0.5.16
@@ -34,14 +31,6 @@ importers:
         version: 4.1.12(@types/node@26.6.6)(vite@8.3.8(@types/node@26.6.6))
 
 packages:
-
-  '@anyknown/config@0.1.1':
-    resolution: {integrity: sha512-cKh2lSaAekdOVW8JZFYa670jaINGxK1Rpdsi7SNWhIiM0+xUOzsxbv74KzTHuKUq18Ln7jGDo2SQACCiWBRKZA==}
-    deprecated: moved into the anyknown monorepo; not published any more
-    peerDependencies:
-      '@stylistic/eslint-plugin': 5.10.0
-      oxfmt: ^0.65.0
-      oxlint: ^1.80.0
 
   '@cacheable/memory@2.2.0':
     resolution: {integrity: sha512-CTLKqLItRCEixEAewD3/j9DB3/o96gpTPD4eJ1v+DGOlxZRZncRQkGYqqnAGCscYd6RNeXfGeiuCphsPtqyIfQ==}
@@ -1206,12 +1195,6 @@ packages:
     engines: {node: '>=10'}
 
 snapshots:
-
-  '@anyknown/config@0.1.1(@stylistic/eslint-plugin@5.10.0(eslint@10.15.0))(oxfmt@0.65.0)(oxlint@1.93.0)':
-    dependencies:
-      '@stylistic/eslint-plugin': 5.10.0(eslint@10.15.0)
-      oxfmt: 0.65.0
-      oxlint: 1.93.0
 
   '@cacheable/memory@2.2.0':
     dependencies:
