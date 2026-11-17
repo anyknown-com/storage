@@ -65,6 +65,22 @@ describe("readLatest", () => {
     ]);
   });
 
+  it("counts and returns only the rows of the given kinds", async () => {
+    const query = await database();
+
+    await appendRow(query, { personId: ann, id: crypto.randomUUID(), kind: "response", body: {} });
+    for (let n = 0; n < 60; n++)
+      await appendRow(query, { personId: ann, id: crypto.randomUUID(), kind: "outline", body: {} });
+
+    const rows = await readLatest(query, ann, 3, ["input", "response"]);
+
+    expect(rows.map(({ seq, kind }) => ({ seq, kind }))).toEqual([
+      { seq: 4, kind: "input" },
+      { seq: 5, kind: "input" },
+      { seq: 6, kind: "response" },
+    ]);
+  });
+
   it("returns nothing for an empty thread", async () => {
     const query = await database();
 

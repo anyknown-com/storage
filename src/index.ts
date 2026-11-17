@@ -1,5 +1,7 @@
 export { applyChange } from "./item/apply-change";
 export type { Item, ItemChange, ItemOwner, ItemPriority, ItemState } from "./item/item";
+export { readItemRows } from "./item/read-item-rows";
+export { readItems, type SnapshotItem } from "./item/read-items";
 export { migrate } from "./migrate";
 export type { Query } from "./query";
 export { appendRow } from "./thread/append-row";
