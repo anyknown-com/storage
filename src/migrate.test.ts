@@ -44,9 +44,87 @@ describe("migrate", () => {
   it("applies every migration on an empty database, then does nothing", async () => {
     const query = database();
 
-    expect(await migrate(query)).toEqual(["0001_thread"]);
+    expect(await migrate(query)).toEqual(["0001_thread", "0002_auth"]);
     expect(await migrate(query)).toEqual([]);
-    expect(await query("select name from migration")).toEqual([{ name: "0001_thread" }]);
+    expect(await query("select name from migration order by name")).toEqual([
+      { name: "0001_thread" },
+      { name: "0002_auth" },
+    ]);
+  });
+
+  it("applies only 0002_auth on a database that has 0001_thread", async () => {
+    const query = database();
+
+    await query(
+      "create table migration (name text primary key, applied_at timestamptz not null default now())",
+    );
+
+    for (const statement of migrations[0].sql.split(/;\s*$/m).filter((part) => part.trim())) {
+      await query(statement);
+    }
+
+    await query("insert into migration (name) values ('0001_thread')");
+
+    expect(await migrate(query)).toEqual(["0002_auth"]);
+    expect(await migrate(query)).toEqual([]);
+  });
+
+  it("creates the Better Auth tables with their columns", async () => {
+    const query = database();
+
+    await migrate(query);
+
+    const columns = await query<{ table_name: string; column_name: string }>(
+      `select table_name, column_name from information_schema.columns
+       where table_schema = 'public' and table_name in ('user', 'session', 'account', 'verification')
+       order by table_name, ordinal_position`,
+    );
+
+    const names = (table: string) =>
+      columns.filter((column) => column.table_name === table).map((column) => column.column_name);
+
+    expect(names("user")).toEqual([
+      "id",
+      "name",
+      "email",
+      "emailVerified",
+      "image",
+      "createdAt",
+      "updatedAt",
+    ]);
+    expect(names("session")).toEqual([
+      "id",
+      "expiresAt",
+      "token",
+      "createdAt",
+      "updatedAt",
+      "ipAddress",
+      "userAgent",
+      "userId",
+    ]);
+    expect(names("account")).toEqual([
+      "id",
+      "accountId",
+      "providerId",
+      "userId",
+      "accessToken",
+      "refreshToken",
+      "idToken",
+      "accessTokenExpiresAt",
+      "refreshTokenExpiresAt",
+      "scope",
+      "password",
+      "createdAt",
+      "updatedAt",
+    ]);
+    expect(names("verification")).toEqual([
+      "id",
+      "identifier",
+      "value",
+      "expiresAt",
+      "createdAt",
+      "updatedAt",
+    ]);
   });
 
   it("enforces the person and thread keys", async () => {
