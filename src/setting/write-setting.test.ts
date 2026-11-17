@@ -1,0 +1,66 @@
+import { PGlite } from "@electric-sql/pglite";
+import { describe, expect, it } from "vitest";
+import { migrate } from "../migrate";
+import type { Query } from "../query";
+import { readSettings } from "./read-settings";
+import { writeSetting } from "./write-setting";
+
+const ann = "00000000-0000-0000-0000-000000000001";
+const layout = { thread: { column: 1, row: 1, width: 2, height: 1, hidden: false } };
+
+async function database(): Promise<Query> {
+  const db = new PGlite();
+
+  const query: Query = async <Row>(sql: string, params?: unknown[]) =>
+    (await db.query<Row>(sql, params)).rows;
+
+  await migrate(query);
+  await query("insert into person (id, email) values ($1, $2)", [ann, "ann@example.com"]);
+
+  return query;
+}
+
+describe("writeSetting", () => {
+  it("stores the first write on base 0 as version 1", async () => {
+    const query = await database();
+
+    expect(
+      await writeSetting(query, { personId: ann, name: "home.phone", base: 1, value: layout }),
+    ).toBeNull();
+    expect(
+      await writeSetting(query, { personId: ann, name: "home.phone", base: 0, value: layout }),
+    ).toEqual({
+      version: 1,
+      value: layout,
+    });
+    expect(await readSettings(query, ann)).toEqual({ "home.phone": { version: 1, value: layout } });
+  });
+
+  it("returns null and changes nothing on a wrong base", async () => {
+    const query = await database();
+
+    await writeSetting(query, { personId: ann, name: "home.phone", base: 0, value: layout });
+
+    expect(
+      await writeSetting(query, { personId: ann, name: "home.phone", base: 0, value: {} }),
+    ).toBeNull();
+    expect(
+      await writeSetting(query, { personId: ann, name: "home.phone", base: 2, value: {} }),
+    ).toBeNull();
+    expect(await readSettings(query, ann)).toEqual({ "home.phone": { version: 1, value: layout } });
+  });
+
+  it("keeps the row and bumps the version on a null value", async () => {
+    const query = await database();
+
+    await writeSetting(query, { personId: ann, name: "home.phone", base: 0, value: layout });
+
+    expect(
+      await writeSetting(query, { personId: ann, name: "home.phone", base: 1, value: null }),
+    ).toEqual({
+      version: 2,
+      value: null,
+    });
+    expect(await readSettings(query, ann)).toEqual({ "home.phone": { version: 2, value: null } });
+  });
+});

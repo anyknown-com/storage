@@ -112,4 +112,16 @@ create index thread_item on thread (person_id, item_id, seq) where item_id is no
 alter table thread add foreign key (person_id, item_id) references item (person_id, id);
 `,
   },
+  {
+    name: "0004_setting",
+    sql: `create table setting (
+  person_id uuid not null references person(id),
+  name text not null,
+  value jsonb,
+  version integer not null,
+  updated_at timestamptz not null default now(),
+  primary key (person_id, name)
+);
+`,
+  },
 ];
