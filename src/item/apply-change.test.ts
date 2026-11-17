@@ -62,6 +62,23 @@ function items(query: Query, personId: string): Promise<Item[]> {
   return query<Item>(`select ${columns} from item where person_id = $1 order by seq`, [personId]);
 }
 
+async function anotherWriterCommitsFirst(query: Query) {
+  const { seq } = await appendRow(query, {
+    personId: ann,
+    id: crypto.randomUUID(),
+    kind: "input",
+    body: { text: "hi" },
+  });
+
+  await query("insert into thread (person_id, seq, id, kind, body) values ($1, $2, $3, $4, $5)", [
+    ann,
+    seq,
+    crypto.randomUUID(),
+    "input",
+    {},
+  ]);
+}
+
 function racing(query: Query, losses: number): Query {
   let left = losses;
 
@@ -69,18 +86,7 @@ function racing(query: Query, losses: number): Query {
     if (left > 0 && sql.startsWith("with next")) {
       left -= 1;
 
-      // Another writer commits first, so this insert meets the primary key on a stale seq.
-      const { seq } = await appendRow(query, {
-        personId: ann,
-        id: crypto.randomUUID(),
-        kind: "input",
-        body: { text: "hi" },
-      });
-
-      await query(
-        "insert into thread (person_id, seq, id, kind, body) values ($1, $2, $3, $4, $5)",
-        [ann, seq, crypto.randomUUID(), "input", {}],
-      );
+      await anotherWriterCommitsFirst(query);
     }
 
     return query<Row>(sql, params);

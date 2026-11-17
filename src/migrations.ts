@@ -1,4 +1,3 @@
-// Copy of migrations/*.sql so a Worker bundle needs no file reads; a test keeps them equal.
 export const migrations = [
   {
     name: "0001_thread",

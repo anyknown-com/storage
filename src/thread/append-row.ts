@@ -1,4 +1,5 @@
 import type { Query } from "../query";
+import { lostSeqRace } from "./lost-seq-race";
 import { columns, type NewThreadRow, type ThreadRow } from "./row";
 
 const insert = `insert into thread (person_id, seq, id, kind, item_id, run_id, model, body)
@@ -20,9 +21,7 @@ export async function appendRow(query: Query, row: NewThreadRow): Promise<Thread
   ];
 
   const [inserted] = await query<ThreadRow>(insert, params).catch((error: unknown) => {
-    // A second writer read the same max(seq); one retry reads the new max.
-    if (error instanceof Error && error.message.includes("thread_pkey"))
-      return query<ThreadRow>(insert, params);
+    if (lostSeqRace(error)) return query<ThreadRow>(insert, params);
 
     throw error;
   });

@@ -1,16 +1,18 @@
 import type { Query } from "../query";
+import { lostSeqRace } from "../thread/lost-seq-race";
 import { columns as rowColumns, type ThreadRow } from "../thread/row";
 import { columns as itemColumns, type Item, type ItemChange } from "./item";
 
-// Times are cut to milliseconds so the item in the body equals the stored item.
+const nowAtJsDatePrecision = "date_trunc('milliseconds', now())";
+
 const change = `with next as (
     select $3::uuid as id, $6::uuid as parent_id, $7::boolean as goal, $8::text as title,
       $9::text as done_definition, $10::text as owner, $11::text as state, $12::text as priority,
       $13::text as start_date, $14::text as due_date, $15::text as expire_date,
       $16::text[] as said, $17::text as rank,
       case when prev.state = $11::text then prev.state_at
-        else date_trunc('milliseconds', now()) end as state_at,
-      coalesce(prev.created_at, date_trunc('milliseconds', now())) as created_at
+        else ${nowAtJsDatePrecision} end as state_at,
+      coalesce(prev.created_at, ${nowAtJsDatePrecision}) as created_at
     from (values (1)) as one (x)
     left join item as prev on prev.person_id = $1::uuid and prev.id = $3::uuid
   ),
@@ -83,9 +85,7 @@ export async function applyChange(
   ];
 
   const [changed] = await query<Changed>(change, params).catch((error: unknown) => {
-    // A second writer read the same max(seq); one retry reads the new max.
-    if (error instanceof Error && error.message.includes("thread_pkey"))
-      return query<Changed>(change, params);
+    if (lostSeqRace(error)) return query<Changed>(change, params);
 
     throw error;
   });

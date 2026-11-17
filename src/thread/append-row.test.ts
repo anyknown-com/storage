@@ -32,19 +32,25 @@ function input(personId: string, id: string, text = "hi") {
   return { personId, id, kind: "input" as const, body: { text } };
 }
 
+async function anotherWriterCommitsFirst(query: Query) {
+  const { seq } = await appendRow(query, input(ann, crypto.randomUUID()));
+
+  await query("insert into thread (person_id, seq, id, kind, body) values ($1, $2, $3, $4, $5)", [
+    ann,
+    seq,
+    crypto.randomUUID(),
+    "input",
+    {},
+  ]);
+}
+
 function racing(query: Query, losses: number): Query {
   let left = losses;
 
   return async <Row>(sql: string, params?: unknown[]) => {
     if (left > 0 && sql.startsWith("insert into thread")) {
       left -= 1;
-      // Another writer commits first, so this insert meets the primary key on a stale seq.
-      const { seq } = await appendRow(query, input(ann, crypto.randomUUID()));
-
-      await query(
-        "insert into thread (person_id, seq, id, kind, body) values ($1, $2, $3, $4, $5)",
-        [ann, seq, crypto.randomUUID(), "input", {}],
-      );
+      await anotherWriterCommitsFirst(query);
     }
 
     return query<Row>(sql, params);
