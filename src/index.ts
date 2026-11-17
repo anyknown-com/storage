@@ -1,4 +1,5 @@
-export type { Item, ItemOwner, ItemPriority, ItemState } from "./item/item";
+export { applyChange } from "./item/apply-change";
+export type { Item, ItemChange, ItemOwner, ItemPriority, ItemState } from "./item/item";
 export { migrate } from "./migrate";
 export type { Query } from "./query";
 export { appendRow } from "./thread/append-row";

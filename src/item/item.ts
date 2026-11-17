@@ -24,6 +24,18 @@ export type Item = {
   createdAt: Date;
 };
 
+export type ItemChange = {
+  personId: string;
+  rowId: string;
+  runId?: string | null;
+  model?: string | null;
+  op: "add" | "set" | "move";
+  by: ItemOwner;
+  input: number | null;
+  fields: string[];
+  item: Omit<Item, "personId" | "seq" | "stateAt" | "createdAt">;
+};
+
 export const columns = `person_id as "personId", id, parent_id as "parentId", goal, title,
   done_definition as "doneDefinition", owner, state, priority, start_date as "startDate",
   due_date as "dueDate", expire_date as "expireDate", said, rank, seq::int as seq,
