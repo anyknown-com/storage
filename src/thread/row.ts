@@ -1,4 +1,4 @@
-export type ThreadKind = "input" | "response";
+export type ThreadKind = "input" | "response" | "outline" | "assign";
 
 export type ThreadRow = {
   personId: string;

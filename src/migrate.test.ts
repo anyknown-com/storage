@@ -10,6 +10,8 @@ const ann = "00000000-0000-0000-0000-000000000001";
 const bob = "00000000-0000-0000-0000-000000000002";
 const row = "00000000-0000-0000-0000-0000000000a1";
 const other = "00000000-0000-0000-0000-0000000000a2";
+const goal = "00000000-0000-0000-0000-0000000000b1";
+const child = "00000000-0000-0000-0000-0000000000b2";
 
 function database(): Query {
   const db = new PGlite();
@@ -17,14 +19,62 @@ function database(): Query {
   return async <Row>(sql: string, params?: unknown[]) => (await db.query<Row>(sql, params)).rows;
 }
 
-async function insertRow(query: Query, person: string, seq: number, id: string) {
-  await query("insert into thread (person_id, seq, id, kind, body) values ($1, $2, $3, $4, $5)", [
-    person,
-    seq,
-    id,
-    "input",
-    { text: "hi" },
+async function applyFirst(query: Query, count: number) {
+  await query(
+    "create table migration (name text primary key, applied_at timestamptz not null default now())",
+  );
+
+  for (const { name, sql } of migrations.slice(0, count)) {
+    for (const statement of sql.split(/;\s*$/m).filter((part) => part.trim())) {
+      await query(statement);
+    }
+
+    await query("insert into migration (name) values ($1)", [name]);
+  }
+}
+
+async function withPeople(): Promise<Query> {
+  const query = database();
+
+  await migrate(query);
+  await query("insert into person (id, email) values ($1, $2), ($3, $4)", [
+    ann,
+    "ann@example.com",
+    bob,
+    "bob@example.com",
   ]);
+
+  return query;
+}
+
+async function insertRow(
+  query: Query,
+  person: string,
+  seq: number,
+  id: string,
+  itemId: string | null = null,
+) {
+  await query(
+    "insert into thread (person_id, seq, id, kind, item_id, body) values ($1, $2, $3, $4, $5, $6)",
+    [person, seq, id, "input", itemId, { text: "hi" }],
+  );
+}
+
+type ItemFields = { parentId?: string; goal?: boolean; dueDate?: string };
+
+async function insertItem(
+  query: Query,
+  person: string,
+  id: string,
+  seq: number,
+  { parentId, goal: isGoal = false, dueDate }: ItemFields = {},
+) {
+  await query(
+    `insert into item (person_id, id, parent_id, goal, title, owner, state, priority, due_date,
+       rank, seq, state_at)
+     values ($1, $2, $3, $4, 'plan the trip', 'ai', 'todo', 'normal', $5, 'a0', $6, now())`,
+    [person, id, parentId ?? null, isGoal, dueDate ?? null, seq],
+  );
 }
 
 describe("migrate", () => {
@@ -44,28 +94,30 @@ describe("migrate", () => {
   it("applies every migration on an empty database, then does nothing", async () => {
     const query = database();
 
-    expect(await migrate(query)).toEqual(["0001_thread", "0002_auth"]);
+    expect(await migrate(query)).toEqual(["0001_thread", "0002_auth", "0003_outline"]);
     expect(await migrate(query)).toEqual([]);
     expect(await query("select name from migration order by name")).toEqual([
       { name: "0001_thread" },
       { name: "0002_auth" },
+      { name: "0003_outline" },
     ]);
   });
 
-  it("applies only 0002_auth on a database that has 0001_thread", async () => {
+  it("applies only the later migrations on a database that has 0001_thread", async () => {
     const query = database();
 
-    await query(
-      "create table migration (name text primary key, applied_at timestamptz not null default now())",
-    );
+    await applyFirst(query, 1);
 
-    for (const statement of migrations[0].sql.split(/;\s*$/m).filter((part) => part.trim())) {
-      await query(statement);
-    }
+    expect(await migrate(query)).toEqual(["0002_auth", "0003_outline"]);
+    expect(await migrate(query)).toEqual([]);
+  });
 
-    await query("insert into migration (name) values ('0001_thread')");
+  it("applies only 0003_outline on a database that has 0001_thread and 0002_auth", async () => {
+    const query = database();
 
-    expect(await migrate(query)).toEqual(["0002_auth"]);
+    await applyFirst(query, 2);
+
+    expect(await migrate(query)).toEqual(["0003_outline"]);
     expect(await migrate(query)).toEqual([]);
   });
 
@@ -147,5 +199,93 @@ describe("migrate", () => {
     await insertRow(query, bob, 1, row);
 
     expect(await query("select count(*)::int as n from thread")).toEqual([{ n: 2 }]);
+  });
+
+  it("stores an item and its outline row in one statement", async () => {
+    const query = await withPeople();
+
+    await query(
+      `with added as (
+         insert into thread (person_id, seq, id, kind, item_id, body)
+         values ($1, 1, $2, 'outline', $3, '{}')
+         returning person_id, seq, item_id
+       )
+       insert into item (person_id, id, goal, title, owner, state, priority, rank, seq, state_at)
+       select person_id, item_id, true, 'trip', 'person', 'todo', 'normal', 'a0', seq, now()
+       from added`,
+      [ann, row, goal],
+    );
+
+    expect(await query("select id, seq::int as seq, said from item")).toEqual([
+      { id: goal, seq: 1, said: [] },
+    ]);
+  });
+
+  it("refuses an item whose seq is not a thread row of that person", async () => {
+    const query = await withPeople();
+
+    await insertRow(query, bob, 1, row);
+
+    await expect(insertItem(query, ann, goal, 1)).rejects.toThrow(/item_person_id_seq_fkey/);
+    await insertItem(query, bob, goal, 1);
+  });
+
+  it("refuses a goal with a parent", async () => {
+    const query = await withPeople();
+
+    await insertRow(query, ann, 1, row);
+    await insertItem(query, ann, goal, 1, { goal: true });
+
+    await expect(insertItem(query, ann, child, 1, { parentId: goal, goal: true })).rejects.toThrow(
+      /item_check/,
+    );
+    await insertItem(query, ann, child, 1, { parentId: goal });
+  });
+
+  it("refuses a date that is not a local day or a local day and time", async () => {
+    const query = await withPeople();
+
+    await insertRow(query, ann, 1, row);
+
+    for (const dueDate of [
+      "2026-11-16 15:00",
+      "2026-11-16T15:00:00",
+      "2026-11-16T15:00+08:00",
+      "16/11/2026",
+      "",
+    ]) {
+      await expect(insertItem(query, ann, goal, 1, { dueDate })).rejects.toThrow(
+        /item_due_date_check/,
+      );
+    }
+
+    await insertItem(query, ann, goal, 1, { dueDate: "2026-11-16" });
+    await insertItem(query, ann, child, 1, { dueDate: "2026-11-16T15:00" });
+  });
+
+  it("refuses a child whose parent belongs to another person", async () => {
+    const query = await withPeople();
+
+    await insertRow(query, ann, 1, row);
+    await insertRow(query, bob, 1, row);
+    await insertItem(query, bob, goal, 1, { goal: true });
+
+    await expect(insertItem(query, ann, child, 1, { parentId: goal })).rejects.toThrow(
+      /item_person_id_parent_id_fkey/,
+    );
+    await insertItem(query, bob, child, 1, { parentId: goal });
+  });
+
+  it("refuses a thread row whose item_id is not an item of that person", async () => {
+    const query = await withPeople();
+
+    await insertRow(query, ann, 1, row);
+    await insertRow(query, bob, 1, row);
+    await insertItem(query, bob, goal, 1);
+
+    await expect(insertRow(query, ann, 2, other, goal)).rejects.toThrow(
+      /thread_person_id_item_id_fkey/,
+    );
+    await insertRow(query, bob, 2, other, goal);
   });
 });
