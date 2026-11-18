@@ -10,7 +10,8 @@ export type ThreadKind =
   | "question"
   | "answer"
   | "action"
-  | "permission";
+  | "permission"
+  | "memory";
 
 export type ThreadRow = {
   personId: string;

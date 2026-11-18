@@ -1,0 +1,69 @@
+import { PGlite } from "@electric-sql/pglite";
+import { newFile } from "../../file/fixture";
+import { insertFile } from "../../file/insert-file";
+import { migrate } from "../../migrate";
+import { pgWireQuery } from "../../pg-wire-query";
+import type { Query } from "../../query";
+import type { MemoryContent } from "../memory";
+
+export const ann = "00000000-0000-0000-0000-000000000001";
+
+export const bob = "00000000-0000-0000-0000-000000000002";
+
+export const goal = "00000000-0000-0000-0000-0000000000b1";
+
+export const run = "00000000-0000-0000-0000-0000000000c1";
+
+export const bus = "00000000-0000-0000-0000-0000000000d1";
+
+export const busBoth = "00000000-0000-0000-0000-0000000000d2";
+
+export const prompt = "00000000-0000-0000-0000-0000000000f1";
+
+export const script = "00000000-0000-0000-0000-0000000000f2";
+
+export function note(id: string, memory: Partial<MemoryContent> = {}): MemoryContent {
+  return {
+    id,
+    scopeId: goal,
+    read: "match",
+    title: "只看 307",
+    when: "報公車時",
+    body: "",
+    source: "ai",
+    agreed: false,
+    alwaysSeq: null,
+    alwaysRev: null,
+    scopeBy: "ai",
+    readBy: "ai",
+    fromSeq: 1,
+    ...memory,
+  };
+}
+
+export async function database(): Promise<Query> {
+  const query = pgWireQuery(new PGlite());
+
+  await migrate(query);
+  await query("insert into person (id, email) values ($1, $2), ($3, $4)", [
+    ann,
+    "ann@example.com",
+    bob,
+    "bob@example.com",
+  ]);
+  await query(
+    `insert into thread (person_id, seq, id, kind, body) values
+       ($1, 1, gen_random_uuid(), 'input', '{"text":"以後公車都看 307 就好"}'),
+       ($1, 2, gen_random_uuid(), 'outline', '{}')`,
+    [ann],
+  );
+  await query(
+    `insert into item (person_id, id, goal, title, owner, state, priority, rank, seq, state_at)
+     values ($1, $2, true, '日常', 'person', 'todo', 'normal', 'a0', 2, now())`,
+    [ann, goal],
+  );
+  await insertFile(query, { ...newFile(prompt), name: "prompt-template.md" });
+  await insertFile(query, { ...newFile(script), name: "check-agents.sh" });
+
+  return query;
+}

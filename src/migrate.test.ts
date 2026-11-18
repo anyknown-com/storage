@@ -103,6 +103,7 @@ describe("migrate", () => {
       "0006_connection",
       "0007_file",
       "0008_workspace",
+      "0010_memory",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(await query("select name from migration order by name")).toEqual([
@@ -114,6 +115,7 @@ describe("migrate", () => {
       { name: "0006_connection" },
       { name: "0007_file" },
       { name: "0008_workspace" },
+      { name: "0010_memory" },
     ]);
   });
 
@@ -130,6 +132,7 @@ describe("migrate", () => {
       "0006_connection",
       "0007_file",
       "0008_workspace",
+      "0010_memory",
     ]);
     expect(await migrate(query)).toEqual([]);
   });
@@ -146,6 +149,7 @@ describe("migrate", () => {
       "0006_connection",
       "0007_file",
       "0008_workspace",
+      "0010_memory",
     ]);
     expect(await migrate(query)).toEqual([]);
   });
@@ -160,24 +164,41 @@ describe("migrate", () => {
       "0006_connection",
       "0007_file",
       "0008_workspace",
+      "0010_memory",
     ]);
     expect(await query("select indexdef from pg_indexes where indexname = 'thread_kind'")).toEqual([
       { indexdef: "CREATE INDEX thread_kind ON public.thread USING btree (person_id, kind, seq)" },
     ]);
   });
 
-  it("applies only 0008_workspace on a database that has 0001 to 0007", async () => {
+  it("applies only 0008_workspace and later on a database that has 0001 to 0007", async () => {
     const query = database();
 
     await applyFirst(query, 7);
 
-    expect(await migrate(query)).toEqual(["0008_workspace"]);
+    expect(await migrate(query)).toEqual(["0008_workspace", "0010_memory"]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_action'"),
     ).toEqual([
       {
         indexdef:
           "CREATE INDEX thread_action ON public.thread USING btree (person_id, ((body ->> 'actionId'::text)), seq DESC) WHERE (kind = 'action'::text)",
+      },
+    ]);
+  });
+
+  it("applies only 0010_memory on a database that has 0001 to 0008", async () => {
+    const query = database();
+
+    await applyFirst(query, 8);
+
+    expect(await migrate(query)).toEqual(["0010_memory"]);
+    expect(
+      await query("select indexdef from pg_indexes where indexname = 'thread_memory_opened'"),
+    ).toEqual([
+      {
+        indexdef:
+          "CREATE INDEX thread_memory_opened ON public.thread USING gin ((((body -> 'read'::text) -> 'opened'::text))) WHERE (kind = ANY (ARRAY['response'::text, 'result'::text]))",
       },
     ]);
   });
