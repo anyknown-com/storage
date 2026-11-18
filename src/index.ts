@@ -94,6 +94,8 @@ export {
 } from "./memory/read-memories/read-memories";
 export { readMemory, type MemoryDetail, type MemoryUse } from "./memory/read-memory/read-memory";
 export { readScopeTree, type ScopeNode } from "./memory/read-scope-tree/read-scope-tree";
+export { searchMemories } from "./memory/search-memories/search-memories";
+export { searchThread, type ThreadMentions } from "./memory/search-thread/search-thread";
 export { migrate } from "./migrate";
 export type { Permission, PermissionBody } from "./permission/permission";
 export { readPermissions } from "./permission/read-permissions";
