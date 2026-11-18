@@ -76,12 +76,25 @@ export async function database(): Promise<Query> {
   return query;
 }
 
-export async function insertFire(query: Query, signalId: string, cause: string) {
-  await query(
+export async function insertFire(query: Query, signalId: string, cause: string): Promise<string> {
+  const [fire] = await query<{ id: string }>(
     `insert into thread (person_id, seq, id, kind, body)
      select $1, coalesce(max(seq), 0) + 1, gen_random_uuid(), 'fire',
        jsonb_build_object('signalId', $2::text, 'cause', $3::text, 'at', now())
-     from thread where person_id = $1`,
+     from thread where person_id = $1
+     returning id`,
     [ann, signalId, cause],
+  );
+
+  return fire?.id ?? "";
+}
+
+export async function insertReport(query: Query, signalId: string, fireIds: string[]) {
+  await query(
+    `insert into thread (person_id, seq, id, kind, body)
+     select $1, coalesce(max(seq), 0) + 1, gen_random_uuid(), 'report',
+       jsonb_build_object('signalId', $2::text, 'outcome', 'told', 'fireIds', $3::jsonb)
+     from thread where person_id = $1`,
+    [ann, signalId, JSON.stringify(fireIds)],
   );
 }

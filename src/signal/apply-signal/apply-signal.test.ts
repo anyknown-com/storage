@@ -12,6 +12,7 @@ import {
   database,
   hook,
   insertFire,
+  insertReport,
   orders,
   run,
 } from "./fixture";
@@ -142,7 +143,7 @@ describe("applySignal", () => {
     expect((await readRows(query, ann, 0)).map(({ id }) => id)).toEqual([added, changed]);
   });
 
-  it("resumes fresh: the automatic fires left are one late report and the watermark moves", async () => {
+  it("resumes fresh: the automatic fires below the oldest open now fire are one late report", async () => {
     const query = await database();
     const first = await applySignal(query, addBus, { id: added });
 
@@ -158,6 +159,7 @@ describe("applySignal", () => {
       { id: changed },
     );
 
+    await insertFire(query, bus, "time");
     await insertFire(query, bus, "time");
     await insertFire(query, bus, "now");
     await insertFire(query, bus, "time");
@@ -175,15 +177,54 @@ describe("applySignal", () => {
 
     const written = await applySignal(query, resume, { id: resumed });
 
-    expect(written?.signal).toMatchObject({ state: "on", handledSeq: 5 });
-    expect(written?.row).toMatchObject({ id: resumed, seq: 6, body: { op: "resume" } });
+    expect(written?.signal).toMatchObject({ state: "on", handledSeq: 4 });
+    expect(written?.row).toMatchObject({ id: resumed, seq: 7, body: { op: "resume" } });
     expect(written?.late).toMatchObject({
       id: late,
-      seq: 7,
+      seq: 8,
       kind: "report",
       body: { signalId: bus, title: "上班日 7:40", fires: 2, outcome: "late" },
     });
     expect(await applySignal(query, resume, { id: resumed })).toEqual(written);
+  });
+
+  it("moves the watermark past a now fire that a report already handled", async () => {
+    const query = await database();
+    const first = await applySignal(query, addBus, { id: added });
+
+    const paused = await applySignal(
+      query,
+      {
+        op: "pause",
+        personId: ann,
+        by: "person",
+        signalId: bus,
+        revision: first?.signal.revision ?? "",
+      },
+      { id: changed },
+    );
+
+    await insertFire(query, bus, "time");
+    await insertReport(query, bus, [await insertFire(query, bus, "now")]);
+    await insertFire(query, bus, "time");
+
+    const written = await applySignal(
+      query,
+      {
+        op: "resume",
+        personId: ann,
+        by: "person",
+        signalId: bus,
+        revision: paused?.signal.revision ?? "",
+        nextAt: null,
+        cursor: null,
+        lateId: late,
+      },
+      { id: resumed },
+    );
+
+    expect(written?.signal.handledSeq).toBe(6);
+    expect(written?.late?.body).toMatchObject({ fires: 2, outcome: "late" });
   });
 
   it("resumes without a late report when no fire is left", async () => {
