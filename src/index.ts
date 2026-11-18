@@ -1,4 +1,5 @@
 export { applyChange } from "./item/apply-change";
+export { applyChangeWithRow } from "./item/apply-change-with-row";
 export type { Item, ItemChange, ItemOwner, ItemPriority, ItemState } from "./item/item";
 export { readItem } from "./item/read-item";
 export { readItemRows } from "./item/read-item-rows";
