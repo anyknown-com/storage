@@ -63,6 +63,7 @@ export { readItem } from "./item/read-item";
 export { readItemRows } from "./item/read-item-rows";
 export { readItems, type SnapshotItem } from "./item/read-items";
 export { applyMemory } from "./memory/apply-memory/apply-memory";
+export type { MemoryEdit } from "./memory/apply-memory/memory-edit";
 export type {
   MemoryAction,
   MemoryBody,
@@ -78,6 +79,7 @@ export type {
   MemoryWrite,
   StoredMemory,
 } from "./memory/memory";
+export { readScopeTree, type ScopeNode } from "./memory/read-scope-tree/read-scope-tree";
 export { migrate } from "./migrate";
 export type { Query } from "./query";
 export { readSettings } from "./setting/read-settings";
