@@ -6,7 +6,9 @@ export type ThreadKind =
   | "dispatch"
   | "result"
   | "stop"
-  | "pause";
+  | "pause"
+  | "question"
+  | "answer";
 
 export type ThreadRow = {
   personId: string;

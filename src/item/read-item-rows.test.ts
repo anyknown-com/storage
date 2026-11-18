@@ -96,6 +96,28 @@ describe("readItemRows", () => {
     ]);
   });
 
+  it("returns the input a talk answer of the item names", async () => {
+    const query = await database();
+
+    await applyChange(query, change(ann, house, null));
+    await say(query, ann, "no encryption yet");
+    await appendRow(query, {
+      personId: ann,
+      id: crypto.randomUUID(),
+      kind: "answer",
+      itemId: house,
+      body: { to: "question", target: crypto.randomUUID(), by: "talk", choice: null, input: 2 },
+    });
+
+    expect((await readItemRows(query, ann, house)).map(({ seq, kind }) => ({ seq, kind }))).toEqual(
+      [
+        { seq: 1, kind: "outline" },
+        { seq: 2, kind: "input" },
+        { seq: 3, kind: "answer" },
+      ],
+    );
+  });
+
   it("returns the newest rows below before, up to the limit, oldest first", async () => {
     const query = await database();
 
