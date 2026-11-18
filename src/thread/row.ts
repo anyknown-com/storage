@@ -13,7 +13,13 @@ export type ThreadKind =
   | "permission"
   | "memory"
   | "app"
-  | "comment";
+  | "comment"
+  | "signal"
+  | "fire"
+  | "report"
+  | "remind"
+  | "summary"
+  | "notice";
 
 export type ThreadRow = {
   personId: string;

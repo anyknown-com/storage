@@ -104,6 +104,33 @@ export { readPermissions } from "./permission/read-permissions";
 export type { Query } from "./query";
 export { readSettings } from "./setting/read-settings";
 export type { SettingWrite, StoredSetting } from "./setting/setting";
+export { applySignal } from "./signal/apply-signal/apply-signal";
+export { readHookSecret } from "./signal/read-hook-secret/read-hook-secret";
+export {
+  readSignalByHook,
+  type HookSignal,
+} from "./signal/read-signal-by-hook/read-signal-by-hook";
+export { readSignals, type Signal } from "./signal/read-signals/read-signals";
+export type {
+  SignalBody,
+  SignalChange,
+  SignalContent,
+  SignalCursor,
+  SignalFailing,
+  SignalFields,
+  SignalHook,
+  SignalKind,
+  SignalModel,
+  SignalOp,
+  SignalRow,
+  SignalRunning,
+  SignalSpec,
+  SignalState,
+  SignalWatch,
+  SignalWho,
+  SignalWrite,
+  StoredSignal,
+} from "./signal/signal";
 export { writeSetting } from "./setting/write-setting";
 export { appendAnswer } from "./thread/append-answer";
 export { appendRow } from "./thread/append-row";

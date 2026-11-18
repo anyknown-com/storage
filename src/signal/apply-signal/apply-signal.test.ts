@@ -1,0 +1,261 @@
+import { describe, expect, it } from "vitest";
+import type { Query } from "../../query";
+import { readRows } from "../../thread/read-rows";
+import { columns, type SignalChange, type StoredSignal } from "../signal";
+import { applySignal } from "./apply-signal";
+import {
+  addBus,
+  addOrders,
+  ann,
+  bus,
+  busSignal,
+  database,
+  hook,
+  insertFire,
+  orders,
+  run,
+} from "./fixture";
+
+const added = "00000000-0000-0000-0000-0000000000a1";
+const changed = "00000000-0000-0000-0000-0000000000a2";
+const resumed = "00000000-0000-0000-0000-0000000000a3";
+const late = "00000000-0000-0000-0000-0000000000a4";
+
+function signals(query: Query): Promise<StoredSignal[]> {
+  return query<StoredSignal>(`select ${columns} from signal where person_id = $1 order by id`, [
+    ann,
+  ]);
+}
+
+function hooks(query: Query) {
+  return query<{ hash: string | null; keyId: string | null }>(
+    `select hook_hash as hash, hook_key_id as "keyId" from signal where id = $1`,
+    [orders],
+  );
+}
+
+describe("applySignal", () => {
+  it("adds the signal and its row in one statement", async () => {
+    const query = await database();
+
+    const written = await applySignal(query, addBus, { id: added, runId: run, model: "fake" });
+
+    expect(written?.signal).toMatchObject({
+      id: bus,
+      kind: "time",
+      state: "on",
+      nextAt: new Date("2026-11-20T23:40:00Z"),
+      handledSeq: 0,
+      model: null,
+    });
+    expect(written?.row).toMatchObject({
+      id: added,
+      seq: 1,
+      kind: "signal",
+      runId: run,
+      model: "fake",
+      body: {
+        op: "add",
+        signalId: bus,
+        by: "ai",
+        fields: ["title", "summary", "instruction", "spec", "scope", "model"],
+        after: {
+          title: "上班日 7:40",
+          spec: { kind: "time", cron: ["40 7 * * 1-5"] },
+          scope: "none",
+          model: null,
+          state: "on",
+        },
+      },
+    });
+    expect(written?.late).toBeNull();
+    expect(await signals(query)).toEqual([written?.signal]);
+  });
+
+  it("stores no signal when the row insert fails", async () => {
+    const query = await database();
+
+    await query("alter table thread add constraint no_signal check (kind <> 'signal')");
+
+    await expect(applySignal(query, addBus, { id: added })).rejects.toThrow(/no_signal/);
+    expect(await signals(query)).toEqual([]);
+  });
+
+  it("refuses a spec of another kind by the check", async () => {
+    const query = await database();
+    const wrong = { ...addOrders, signal: busSignal({ kind: "hook" }) };
+
+    await expect(applySignal(query, wrong, { id: added })).rejects.toThrow(/signal_spec_of_kind/);
+  });
+
+  it("stores neither the signal nor its row for a change on a stale revision", async () => {
+    const query = await database();
+    const first = await applySignal(query, addBus, { id: added });
+
+    const set: SignalChange = {
+      op: "set",
+      personId: ann,
+      by: "person",
+      signalId: bus,
+      revision: first?.signal.revision ?? "",
+      fields: { title: "上班日 7:30", model: { id: "claude-haiku-5-5" } },
+      nextAt: new Date("2026-11-20T23:30:00Z"),
+    };
+
+    const second = await applySignal(query, set, { id: changed });
+
+    expect(second?.signal).toMatchObject({
+      title: "上班日 7:30",
+      summary: "告訴你 307 的進站時間",
+      model: { id: "claude-haiku-5-5" },
+      nextAt: new Date("2026-11-20T23:30:00Z"),
+    });
+    expect(second?.signal.revision).not.toBe(first?.signal.revision);
+    expect(second?.row.body).toMatchObject({ op: "set", fields: ["title", "model"] });
+
+    const stale = { ...set, fields: { title: "上班日 7:20" } };
+
+    expect(await applySignal(query, stale, { id: crypto.randomUUID() })).toBeNull();
+    expect(await signals(query)).toEqual([second?.signal]);
+    expect((await readRows(query, ann, 0)).map(({ id }) => id)).toEqual([added, changed]);
+  });
+
+  it("returns the stored pair for a known row id", async () => {
+    const query = await database();
+    const first = await applySignal(query, addBus, { id: added });
+
+    expect(await applySignal(query, addOrders, { id: added })).toEqual(first);
+
+    const pause: SignalChange = {
+      op: "pause",
+      personId: ann,
+      by: "person",
+      signalId: bus,
+      revision: first?.signal.revision ?? "",
+    };
+
+    const paused = await applySignal(query, pause, { id: changed });
+
+    expect(paused?.signal).toMatchObject({ state: "paused", nextAt: null });
+    expect(await applySignal(query, pause, { id: changed })).toEqual(paused);
+    expect(await signals(query)).toEqual([paused?.signal]);
+    expect((await readRows(query, ann, 0)).map(({ id }) => id)).toEqual([added, changed]);
+  });
+
+  it("resumes fresh: the automatic fires left are one late report and the watermark moves", async () => {
+    const query = await database();
+    const first = await applySignal(query, addBus, { id: added });
+
+    const paused = await applySignal(
+      query,
+      {
+        op: "pause",
+        personId: ann,
+        by: "person",
+        signalId: bus,
+        revision: first?.signal.revision ?? "",
+      },
+      { id: changed },
+    );
+
+    await insertFire(query, bus, "time");
+    await insertFire(query, bus, "now");
+    await insertFire(query, bus, "time");
+
+    const resume: SignalChange = {
+      op: "resume",
+      personId: ann,
+      by: "person",
+      signalId: bus,
+      revision: paused?.signal.revision ?? "",
+      nextAt: new Date("2026-11-21T23:40:00Z"),
+      cursor: null,
+      lateId: late,
+    };
+
+    const written = await applySignal(query, resume, { id: resumed });
+
+    expect(written?.signal).toMatchObject({ state: "on", handledSeq: 5 });
+    expect(written?.row).toMatchObject({ id: resumed, seq: 6, body: { op: "resume" } });
+    expect(written?.late).toMatchObject({
+      id: late,
+      seq: 7,
+      kind: "report",
+      body: { signalId: bus, title: "上班日 7:40", fires: 2, outcome: "late" },
+    });
+    expect(await applySignal(query, resume, { id: resumed })).toEqual(written);
+  });
+
+  it("resumes without a late report when no fire is left", async () => {
+    const query = await database();
+    const first = await applySignal(query, addBus, { id: added });
+
+    const paused = await applySignal(
+      query,
+      {
+        op: "pause",
+        personId: ann,
+        by: "person",
+        signalId: bus,
+        revision: first?.signal.revision ?? "",
+      },
+      { id: changed },
+    );
+
+    const written = await applySignal(
+      query,
+      {
+        op: "resume",
+        personId: ann,
+        by: "person",
+        signalId: bus,
+        revision: paused?.signal.revision ?? "",
+        nextAt: null,
+        cursor: null,
+        lateId: late,
+      },
+      { id: resumed },
+    );
+
+    expect(written?.late).toBeNull();
+    expect(written?.signal.handledSeq).toBe(0);
+  });
+
+  it("rotates the hook, and a delete drops the hash and handles the open fires", async () => {
+    const query = await database();
+    const first = await applySignal(query, addOrders, { id: added });
+
+    const rotated = await applySignal(
+      query,
+      {
+        op: "rotate",
+        personId: ann,
+        by: "person",
+        signalId: orders,
+        revision: first?.signal.revision ?? "",
+        hook: { ...hook, hash: "b".repeat(64), keyId: "k2" },
+      },
+      { id: changed },
+    );
+
+    expect(await hooks(query)).toEqual([{ hash: "b".repeat(64), keyId: "k2" }]);
+
+    await insertFire(query, orders, "hook");
+
+    const deleted = await applySignal(
+      query,
+      {
+        op: "delete",
+        personId: ann,
+        by: "person",
+        signalId: orders,
+        revision: rotated?.signal.revision ?? "",
+      },
+      { id: resumed },
+    );
+
+    expect(deleted?.signal).toMatchObject({ state: "deleted", handledSeq: 3 });
+    expect(deleted?.late).toBeNull();
+    expect(await hooks(query)).toEqual([{ hash: null, keyId: null }]);
+  });
+});

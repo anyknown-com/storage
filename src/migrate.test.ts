@@ -119,6 +119,7 @@ describe("migrate", () => {
       "0007_file",
       "0008_workspace",
       "0010_memory",
+      "0011_signal",
       "0012_app",
     ]);
     expect(await migrate(query)).toEqual([]);
@@ -132,6 +133,7 @@ describe("migrate", () => {
       { name: "0007_file" },
       { name: "0008_workspace" },
       { name: "0010_memory" },
+      { name: "0011_signal" },
       { name: "0012_app" },
     ]);
   });
@@ -150,6 +152,7 @@ describe("migrate", () => {
       "0007_file",
       "0008_workspace",
       "0010_memory",
+      "0011_signal",
       "0012_app",
     ]);
     expect(await migrate(query)).toEqual([]);
@@ -168,6 +171,7 @@ describe("migrate", () => {
       "0007_file",
       "0008_workspace",
       "0010_memory",
+      "0011_signal",
       "0012_app",
     ]);
     expect(await migrate(query)).toEqual([]);
@@ -184,6 +188,7 @@ describe("migrate", () => {
       "0007_file",
       "0008_workspace",
       "0010_memory",
+      "0011_signal",
       "0012_app",
     ]);
     expect(await query("select indexdef from pg_indexes where indexname = 'thread_kind'")).toEqual([
@@ -196,7 +201,12 @@ describe("migrate", () => {
 
     await applyFirst(query, 7);
 
-    expect(await migrate(query)).toEqual(["0008_workspace", "0010_memory", "0012_app"]);
+    expect(await migrate(query)).toEqual([
+      "0008_workspace",
+      "0010_memory",
+      "0011_signal",
+      "0012_app",
+    ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_action'"),
     ).toEqual([
@@ -212,7 +222,7 @@ describe("migrate", () => {
 
     await applyFirst(query, 8);
 
-    expect(await migrate(query)).toEqual(["0010_memory", "0012_app"]);
+    expect(await migrate(query)).toEqual(["0010_memory", "0011_signal", "0012_app"]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_memory_opened'"),
     ).toEqual([
@@ -223,10 +233,10 @@ describe("migrate", () => {
     ]);
   });
 
-  it("applies only 0012_app on a database that has 0001 to 0010", async () => {
+  it("applies only 0012_app on a database that has 0001 to 0011", async () => {
     const query = database();
 
-    await applyFirst(query, 9);
+    await applyFirst(query, 10);
 
     expect(await migrate(query)).toEqual(["0012_app"]);
     expect(
@@ -241,6 +251,30 @@ describe("migrate", () => {
       { table_name: "app_version" },
       { table_name: "app_viewer" },
     ]);
+  });
+
+  it("applies only 0011_signal on a database that has 0012_app", async () => {
+    const query = database();
+
+    await applyOnly(
+      query,
+      migrations.map(({ name }) => name).filter((name) => name !== "0011_signal"),
+    );
+
+    expect(await migrate(query)).toEqual(["0011_signal"]);
+    expect(await migrate(query)).toEqual([]);
+    expect(
+      await query<{ indexname: string }>(
+        `select indexname from pg_indexes
+         where indexname in ('signal_next', 'thread_report_signal') order by indexname`,
+      ),
+    ).toEqual([{ indexname: "signal_next" }, { indexname: "thread_report_signal" }]);
+    expect(
+      await query(
+        `select data_type from information_schema.columns
+         where table_name = 'item' and column_name = 'origin'`,
+      ),
+    ).toEqual([{ data_type: "jsonb" }]);
   });
 
   it("applies a missing lower number on a database that has a higher one", async () => {
