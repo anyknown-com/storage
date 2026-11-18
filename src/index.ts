@@ -14,6 +14,18 @@ export { readSecret } from "./connection/read-secret";
 export { replaceConnection } from "./connection/replace-connection";
 export { resealConnection } from "./connection/reseal-connection";
 export { writeState } from "./connection/write-state";
+export { deleteFreeFile } from "./file/delete-free-file";
+export type {
+  FileInsert,
+  FreeFileDelete,
+  NewFile,
+  SentCursor,
+  SentFile,
+  StoredFile,
+} from "./file/file";
+export { insertFile } from "./file/insert-file";
+export { readFile } from "./file/read-file";
+export { readSentFiles } from "./file/read-sent-files";
 export { applyChange } from "./item/apply-change";
 export { applyChangeWithRow } from "./item/apply-change-with-row";
 export type { Item, ItemChange, ItemOwner, ItemPriority, ItemState } from "./item/item";
