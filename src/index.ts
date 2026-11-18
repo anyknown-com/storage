@@ -79,6 +79,12 @@ export type {
   MemoryWrite,
   StoredMemory,
 } from "./memory/memory";
+export {
+  readMemories,
+  type Memory,
+  type MemoryAttachment,
+} from "./memory/read-memories/read-memories";
+export { readMemory, type MemoryDetail, type MemoryUse } from "./memory/read-memory/read-memory";
 export { readScopeTree, type ScopeNode } from "./memory/read-scope-tree/read-scope-tree";
 export { migrate } from "./migrate";
 export type { Query } from "./query";
