@@ -1,6 +1,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { describe, expect, it } from "vitest";
 import { migrate } from "../migrate";
+import { pgWireQuery } from "../pg-wire-query";
 import type { Query } from "../query";
 import { appendAnswer } from "./append-answer";
 import { appendRow } from "./append-row";
@@ -12,10 +13,7 @@ const lapse = "00000000-0000-0000-0000-0000000000a2";
 const permission = "00000000-0000-0000-0000-0000000000a3";
 
 async function database(): Promise<Query> {
-  const db = new PGlite();
-
-  const query: Query = async <Row>(sql: string, params?: unknown[]) =>
-    (await db.query<Row>(sql, params)).rows;
+  const query = pgWireQuery(new PGlite());
 
   await migrate(query);
   await query("insert into person (id, email) values ($1, $2)", [ann, "ann@example.com"]);
@@ -41,6 +39,22 @@ function answer(id: string, choice: string | null, by = "person") {
 const grant = { id: permission, kind: "answer" as const, body: { grant: "always" } };
 
 describe("appendAnswer", () => {
+  it.each([
+    ["a string", "always"],
+    ["an array", ["always", 1]],
+  ])("stores %s body as it was given", async (_, body) => {
+    const query = await database();
+    const id = crypto.randomUUID();
+
+    const { row } = await appendAnswer(query, { ...answer(id, null), body }, [], false);
+
+    expect(row).toMatchObject({ id, body });
+    expect((await readRows(query, ann, 0)).map((stored) => stored.body)).toEqual([
+      expect.anything(),
+      body,
+    ]);
+  });
+
   it("stores the answer and the extra rows after it in one statement", async () => {
     const query = await database();
     const id = crypto.randomUUID();

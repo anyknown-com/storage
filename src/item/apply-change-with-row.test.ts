@@ -1,6 +1,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { describe, expect, it } from "vitest";
 import { migrate } from "../migrate";
+import { pgWireQuery } from "../pg-wire-query";
 import type { Query } from "../query";
 import { appendRow } from "../thread/append-row";
 import { readRows } from "../thread/read-rows";
@@ -16,10 +17,7 @@ const dispatch = "00000000-0000-0000-0000-0000000000a3";
 const run = "00000000-0000-0000-0000-0000000000c1";
 
 async function database(): Promise<Query> {
-  const db = new PGlite();
-
-  const query: Query = async <Row>(sql: string, params?: unknown[]) =>
-    (await db.query<Row>(sql, params)).rows;
+  const query = pgWireQuery(new PGlite());
 
   await migrate(query);
   await query("insert into person (id, email) values ($1, $2)", [ann, "ann@example.com"]);
@@ -76,6 +74,22 @@ async function withTask(): Promise<{ query: Query; item: Item }> {
 }
 
 describe("applyChangeWithRow", () => {
+  it.each([
+    ["a string", "List the shops"],
+    ["an array", ["List the shops", 1]],
+  ])("stores %s next row body as it was given", async (_, body) => {
+    const { query } = await withTask();
+
+    const { extra } = await applyChangeWithRow(query, change(doing), { ...dispatchRow, body });
+
+    expect(extra).toMatchObject({ id: dispatch, body });
+    expect((await readRows(query, ann, 0)).map((row) => row.body)).toEqual([
+      expect.anything(),
+      expect.anything(),
+      body,
+    ]);
+  });
+
   it("stores the item change, its outline row and the next row right after it", async () => {
     const { query } = await withTask();
 

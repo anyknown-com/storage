@@ -1,6 +1,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { describe, expect, it } from "vitest";
 import { migrate } from "../migrate";
+import { pgWireQuery } from "../pg-wire-query";
 import type { Query } from "../query";
 import { readSettings } from "./read-settings";
 import { writeSetting } from "./write-setting";
@@ -9,10 +10,7 @@ const ann = "00000000-0000-0000-0000-000000000001";
 const layout = { thread: { column: 1, row: 1, width: 2, height: 1, hidden: false } };
 
 async function database(): Promise<Query> {
-  const db = new PGlite();
-
-  const query: Query = async <Row>(sql: string, params?: unknown[]) =>
-    (await db.query<Row>(sql, params)).rows;
+  const query = pgWireQuery(new PGlite());
 
   await migrate(query);
   await query("insert into person (id, email) values ($1, $2)", [ann, "ann@example.com"]);
@@ -21,6 +19,27 @@ async function database(): Promise<Query> {
 }
 
 describe("writeSetting", () => {
+  it.each([
+    ["a string", "zh-Hant"],
+    ["a number", 42],
+    ["a boolean", false],
+    ["an array", ["zh-Hant", "en"]],
+    ["an object", layout],
+    ["null", null],
+  ])("round-trips %s value", async (_, value) => {
+    const query = await database();
+
+    expect(await writeSetting(query, { personId: ann, name: "language", base: 0, value })).toEqual({
+      version: 1,
+      value,
+    });
+    expect(await writeSetting(query, { personId: ann, name: "language", base: 1, value })).toEqual({
+      version: 2,
+      value,
+    });
+    expect(await readSettings(query, ann)).toEqual({ language: { version: 2, value } });
+  });
+
   it("stores the first write on base 0 as version 1", async () => {
     const query = await database();
 

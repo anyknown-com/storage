@@ -55,7 +55,7 @@ export async function appendRow(
     row.itemId ?? null,
     row.runId ?? null,
     row.model ?? null,
-    row.body,
+    JSON.stringify(row.body),
     fileIds,
   ];
 

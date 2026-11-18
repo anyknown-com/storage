@@ -1,6 +1,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { describe, expect, it } from "vitest";
 import { migrate } from "../migrate";
+import { pgWireQuery } from "../pg-wire-query";
 import { newFile } from "../file/fixture";
 import { insertFile } from "../file/insert-file";
 import type { Query } from "../query";
@@ -16,10 +17,7 @@ const photo = "00000000-0000-0000-0000-0000000000f1";
 const report = "00000000-0000-0000-0000-0000000000f2";
 
 async function database(): Promise<Query> {
-  const db = new PGlite();
-
-  const query: Query = async <Row>(sql: string, params?: unknown[]) =>
-    (await db.query<Row>(sql, params)).rows;
+  const query = pgWireQuery(new PGlite());
 
   await migrate(query);
   await query("insert into person (id, email) values ($1, $2), ($3, $4)", [
@@ -86,6 +84,18 @@ function racing(query: Query, losses: number): Query {
 }
 
 describe("appendRow", () => {
+  it.each([
+    ["a string", "stopped"],
+    ["an array", ["one", 2]],
+  ])("stores %s body as it was given", async (_, body) => {
+    const query = await database();
+
+    expect(await appendRow(query, { personId: ann, id: first, kind: "stop", body })).toMatchObject({
+      body,
+    });
+    expect((await readRows(query, ann, 0)).map((row) => row.body)).toEqual([body]);
+  });
+
   it("stores rows in append order with seq 1, 2, 3", async () => {
     const query = await database();
 

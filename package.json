@@ -19,8 +19,10 @@
     "@electric-sql/pglite": "^0.5.16",
     "@stylistic/eslint-plugin": "5.10.0",
     "@types/node": "^26.4.0",
+    "@types/pg": "8.23.1",
     "oxfmt": "^0.65.0",
     "oxlint": "^1.80.0",
+    "pg": "8.23.1",
     "typescript": "^7.0.2",
     "vitest": "^4.1.11"
   },

@@ -40,7 +40,7 @@ export async function applyChangeWithRow(
     extra.itemId ?? null,
     extra.runId ?? null,
     extra.model ?? null,
-    extra.body,
+    JSON.stringify(extra.body),
   ];
 
   const [changed] = await query<Changed>(statement, params).catch((error: unknown) => {
