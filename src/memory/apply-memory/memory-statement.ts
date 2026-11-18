@@ -1,6 +1,8 @@
 import type { MemoryChange, MemoryContent } from "../memory";
 import { addStatement } from "./add-statement";
 import { againStatement } from "./again-statement";
+import { editStatement } from "./edit-statement";
+import type { MemoryEdit } from "./memory-edit";
 import { replaceStatement } from "./replace-statement";
 
 function contentParams(memory: MemoryContent): unknown[] {
@@ -21,7 +23,10 @@ function contentParams(memory: MemoryContent): unknown[] {
   ];
 }
 
-export function memoryStatement(change: MemoryChange): { statement: string; params: unknown[] } {
+export function memoryStatement(change: MemoryChange | MemoryEdit): {
+  statement: string;
+  params: unknown[];
+} {
   switch (change.action) {
     case "add":
       return {
@@ -35,5 +40,7 @@ export function memoryStatement(change: MemoryChange): { statement: string; para
       };
     case "again":
       return { statement: againStatement, params: [change.memoryId] };
+    default:
+      return editStatement(change);
   }
 }

@@ -2,6 +2,7 @@ import type { Query } from "../../query";
 import { lostSeqRace } from "../../thread/lost-seq-race";
 import type { ThreadRow } from "../../thread/row";
 import type { MemoryChange, MemoryRow, MemoryWrite, StoredMemory } from "../memory";
+import type { MemoryEdit } from "./memory-edit";
 import { memoryStatement } from "./memory-statement";
 
 type Written = ThreadRow & {
@@ -10,7 +11,7 @@ type Written = ThreadRow & {
 
 export async function applyMemory(
   query: Query,
-  change: MemoryChange,
+  change: MemoryChange | MemoryEdit,
   row: MemoryRow,
 ): Promise<MemoryWrite | null> {
   const { statement, params: changeParams } = memoryStatement(change);

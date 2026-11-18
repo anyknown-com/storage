@@ -12,6 +12,8 @@ export const bob = "00000000-0000-0000-0000-000000000002";
 
 export const goal = "00000000-0000-0000-0000-0000000000b1";
 
+export const restart = "00000000-0000-0000-0000-0000000000b2";
+
 export const run = "00000000-0000-0000-0000-0000000000c1";
 
 export const bus = "00000000-0000-0000-0000-0000000000d1";
@@ -21,6 +23,8 @@ export const busBoth = "00000000-0000-0000-0000-0000000000d2";
 export const prompt = "00000000-0000-0000-0000-0000000000f1";
 
 export const script = "00000000-0000-0000-0000-0000000000f2";
+
+export const foreign = "00000000-0000-0000-0000-0000000000f3";
 
 export function note(id: string, memory: Partial<MemoryContent> = {}): MemoryContent {
   return {
@@ -59,11 +63,13 @@ export async function database(): Promise<Query> {
   );
   await query(
     `insert into item (person_id, id, goal, title, owner, state, priority, rank, seq, state_at)
-     values ($1, $2, true, '日常', 'person', 'todo', 'normal', 'a0', 2, now())`,
-    [ann, goal],
+     values ($1, $2, true, '日常', 'person', 'todo', 'normal', 'a0', 2, now()),
+       ($1, $3, true, 'anyknown 重來', 'person', 'doing', 'normal', 'a1', 2, now())`,
+    [ann, goal, restart],
   );
   await insertFile(query, { ...newFile(prompt), name: "prompt-template.md" });
   await insertFile(query, { ...newFile(script), name: "check-agents.sh" });
+  await insertFile(query, newFile(foreign, bob));
 
   return query;
 }
