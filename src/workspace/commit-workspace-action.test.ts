@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+import { readRows } from "../thread/read-rows";
+import { commitWorkspaceAction } from "./commit-workspace-action";
+import { ann, database, emptyRow, goal, openedRow, stale } from "./fixture";
+import { insertWorkspace } from "./insert-workspace";
+import { readWorkspace } from "./read-workspace";
+
+const action = "00000000-0000-0000-0000-0000000000a1";
+
+function actionRow(id = action) {
+  return {
+    id,
+    kind: "action" as const,
+    body: { actionId: id, tool: "repo_open", kind: "read", scope: goal, state: "done" },
+  };
+}
+
+describe("commitWorkspaceAction", () => {
+  it("moves the workspace to a new revision and stores the action row in one statement", async () => {
+    const query = await database();
+    const stored = await insertWorkspace(query, emptyRow);
+
+    const committed = await commitWorkspaceAction(
+      query,
+      openedRow,
+      stored?.revision ?? stale,
+      actionRow(),
+    );
+
+    expect(committed?.workspace).toEqual({
+      scope: goal,
+      backup: openedRow.backup,
+      repo: "anyknown-com/loop",
+      baseRef: "main",
+      baseSha: "9f2c1e0",
+      revision: expect.any(String),
+      updatedAt: expect.any(Date),
+    });
+    expect(committed?.workspace.revision).not.toBe(stored?.revision);
+    expect(committed?.row).toMatchObject({ id: action, seq: 1, kind: "action" });
+    expect(await readWorkspace(query, ann, goal)).toEqual(committed?.workspace);
+    expect(await readRows(query, ann, 0)).toEqual([committed?.row]);
+  });
+
+  it("stores neither the workspace change nor the action row on a stale revision", async () => {
+    const query = await database();
+    const stored = await insertWorkspace(query, emptyRow);
+
+    expect(await commitWorkspaceAction(query, openedRow, stale, actionRow())).toBeNull();
+    expect(
+      await commitWorkspaceAction(query, { ...openedRow, scope: "none" }, stale, actionRow()),
+    ).toBeNull();
+    expect(await readWorkspace(query, ann, goal)).toEqual(stored);
+    expect(await readRows(query, ann, 0)).toEqual([]);
+  });
+
+  it("refuses the second of two commits on one revision", async () => {
+    const query = await database();
+    const stored = await insertWorkspace(query, emptyRow);
+    const base = stored?.revision ?? stale;
+    const first = await commitWorkspaceAction(query, openedRow, base, actionRow());
+
+    const second = await commitWorkspaceAction(
+      query,
+      { ...openedRow, baseSha: "0000000" },
+      base,
+      actionRow(crypto.randomUUID()),
+    );
+
+    expect(second).toBeNull();
+    expect(await readWorkspace(query, ann, goal)).toEqual(first?.workspace);
+    expect((await readRows(query, ann, 0)).map(({ id }) => id)).toEqual([action]);
+  });
+
+  it("stores neither when the action id is already a thread row", async () => {
+    const query = await database();
+    const stored = await insertWorkspace(query, emptyRow);
+    const base = stored?.revision ?? stale;
+    const first = await commitWorkspaceAction(query, openedRow, base, actionRow());
+
+    await expect(
+      commitWorkspaceAction(
+        query,
+        { ...openedRow, baseSha: "0000000" },
+        first?.workspace.revision ?? stale,
+        actionRow(),
+      ),
+    ).rejects.toThrow(/thread_person_id_id_key/);
+    expect(await readWorkspace(query, ann, goal)).toEqual(first?.workspace);
+  });
+});

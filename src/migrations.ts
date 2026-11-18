@@ -168,4 +168,21 @@ alter table thread add foreign key (person_id, item_id) references item (person_
 create index file_sent on file (person_id, input_seq desc, id) where input_seq is not null;
 `,
   },
+  {
+    name: "0008_workspace",
+    sql: `create table workspace (
+  person_id uuid not null references person(id),
+  scope text not null,
+  backup jsonb,
+  repo text,
+  base_ref text,
+  base_sha text,
+  revision uuid not null,
+  updated_at timestamptz not null default now(),
+  primary key (person_id, scope)
+);
+
+create index thread_action on thread (person_id, (body->>'actionId'), seq desc) where kind = 'action';
+`,
+  },
 ];

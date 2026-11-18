@@ -8,7 +8,9 @@ export type ThreadKind =
   | "stop"
   | "pause"
   | "question"
-  | "answer";
+  | "answer"
+  | "action"
+  | "permission";
 
 export type ThreadRow = {
   personId: string;

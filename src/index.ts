@@ -47,3 +47,7 @@ export { readQuestions } from "./thread/read-questions";
 export { readRow } from "./thread/read-row";
 export { readRows } from "./thread/read-rows";
 export type { NewThreadRow, ThreadKind, ThreadRow } from "./thread/row";
+export { commitWorkspaceAction } from "./workspace/commit-workspace-action";
+export { insertWorkspace } from "./workspace/insert-workspace";
+export { readWorkspace } from "./workspace/read-workspace";
+export type { StoredWorkspace, WorkspaceCommit, WorkspaceRow } from "./workspace/workspace";
