@@ -99,6 +99,7 @@ describe("migrate", () => {
       "0002_auth",
       "0003_outline",
       "0004_setting",
+      "0005_thread_kind",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(await query("select name from migration order by name")).toEqual([
@@ -106,6 +107,7 @@ describe("migrate", () => {
       { name: "0002_auth" },
       { name: "0003_outline" },
       { name: "0004_setting" },
+      { name: "0005_thread_kind" },
     ]);
   });
 
@@ -114,17 +116,33 @@ describe("migrate", () => {
 
     await applyFirst(query, 1);
 
-    expect(await migrate(query)).toEqual(["0002_auth", "0003_outline", "0004_setting"]);
+    expect(await migrate(query)).toEqual([
+      "0002_auth",
+      "0003_outline",
+      "0004_setting",
+      "0005_thread_kind",
+    ]);
     expect(await migrate(query)).toEqual([]);
   });
 
-  it("applies only 0003_outline and 0004_setting on a database that has 0001_thread and 0002_auth", async () => {
+  it("applies only 0003_outline and later on a database that has 0001_thread and 0002_auth", async () => {
     const query = database();
 
     await applyFirst(query, 2);
 
-    expect(await migrate(query)).toEqual(["0003_outline", "0004_setting"]);
+    expect(await migrate(query)).toEqual(["0003_outline", "0004_setting", "0005_thread_kind"]);
     expect(await migrate(query)).toEqual([]);
+  });
+
+  it("applies only 0005_thread_kind on a database that has 0001 to 0004", async () => {
+    const query = database();
+
+    await applyFirst(query, 4);
+
+    expect(await migrate(query)).toEqual(["0005_thread_kind"]);
+    expect(await query("select indexdef from pg_indexes where indexname = 'thread_kind'")).toEqual([
+      { indexdef: "CREATE INDEX thread_kind ON public.thread USING btree (person_id, kind, seq)" },
+    ]);
   });
 
   it("creates the Better Auth tables with their columns", async () => {

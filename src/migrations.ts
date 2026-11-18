@@ -123,4 +123,9 @@ alter table thread add foreign key (person_id, item_id) references item (person_
 );
 `,
   },
+  {
+    name: "0005_thread_kind",
+    sql: `create index thread_kind on thread (person_id, kind, seq);
+`,
+  },
 ];
