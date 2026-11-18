@@ -16,7 +16,8 @@ const select = `with ranked as (
     ) as n
     cross join lateral (
       select count(*)::int as found,
-        count(*) filter (where position(lower(t.term) in lower(m.title)) > 0)::int as titled
+        count(*) filter (where position(lower(t.term) in lower(m.title)) > 0
+          or position(lower(t.term) in lower(coalesce(m."when", ''))) > 0)::int as titled
       from unnest($2::text[]) as t(term)
       where position(lower(t.term) in lower(m.title)) > 0
         or position(lower(t.term) in lower(coalesce(m."when", ''))) > 0

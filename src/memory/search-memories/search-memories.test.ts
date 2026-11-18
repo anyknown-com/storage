@@ -19,6 +19,8 @@ const other = "00000000-0000-0000-0000-0000000000d3";
 
 const free = "00000000-0000-0000-0000-0000000000d4";
 
+const searchOnly = { read: "search", when: null } as const;
+
 async function added(query: Query, memory: MemoryContent, personId = ann) {
   await applyMemory(
     query,
@@ -45,18 +47,34 @@ describe("searchMemories", () => {
   it("ranks a memory with both terms first, then title hits, then the newest", async () => {
     const query = await database();
 
-    await added(query, note(busBoth, { title: "306 和 307", body: "公車" }));
-    await added(query, note(bus, { title: "公車", body: "" }));
-    await added(query, note(other, { title: "別的", body: "公車" }));
-    await added(query, note(free, { title: "別的", body: "還是公車" }));
+    await added(query, note(busBoth, { ...searchOnly, title: "306 和 307", body: "公車" }));
+    await added(query, note(bus, { ...searchOnly, title: "公車", body: "" }));
+    await added(query, note(other, { ...searchOnly, title: "別的", body: "公車" }));
+    await added(query, note(free, { ...searchOnly, title: "別的", body: "還是公車" }));
 
-    const found = await searchMemories(query, ann, ["公車", "306"], null, 10);
+    const ranked = await searchMemories(query, ann, ["公車", "306"], null, 10);
 
-    expect(found.map(({ id }) => id)).toEqual([busBoth, bus, free, other]);
+    expect(ranked.map(({ id }) => id)).toEqual([busBoth, bus, free, other]);
     expect(await searchMemories(query, ann, ["公車", "306"], null, 2)).toMatchObject([
       { id: busBoth },
       { id: bus },
     ]);
+  });
+
+  it("orders 「公車」 as 6.13 draws it, a hit on when or title above a body hit", async () => {
+    const query = await database();
+
+    await added(query, note(busBoth, { ...searchOnly, title: "公車卡綁在 Apple Wallet" }));
+    await added(
+      query,
+      note(free, { ...searchOnly, scopeId: null, title: "上班搭公車，7:40 前後班次多" }),
+    );
+    await added(query, note(bus, { title: "只看 306", when: "報公車時" }));
+    await added(query, note(other, { ...searchOnly, title: "別的", body: "公車" }));
+
+    const ranked = await searchMemories(query, ann, ["公車"], null, 10);
+
+    expect(ranked.map(({ id }) => id)).toEqual([bus, free, busBoth, other]);
   });
 
   it("matches % and _ in a term as themselves", async () => {
