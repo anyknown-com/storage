@@ -71,6 +71,8 @@ export { readItem } from "./item/read-item";
 export { readItemRows } from "./item/read-item-rows";
 export { readItems, type SnapshotItem } from "./item/read-items";
 export { applyMemory } from "./memory/apply-memory/apply-memory";
+export { applyMemoryAnswer } from "./memory/apply-memory-answer/apply-memory-answer";
+export type { MemoryAnswerChange } from "./memory/apply-memory-answer/memory-answer-change";
 export type { MemoryEdit } from "./memory/apply-memory/memory-edit";
 export type {
   MemoryAction,
