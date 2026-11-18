@@ -96,7 +96,9 @@ describe("applyMemory", () => {
     const query = await database();
     const always = { ...add, memory: note(bus, { read: "always", source: "person" }) };
 
-    await expect(applyMemory(query, always, { id: added })).rejects.toThrow(/memory_check1/);
+    await expect(applyMemory(query, always, { id: added })).rejects.toThrow(
+      /memory_always_has_seq/,
+    );
     expect(await memories(query)).toEqual([]);
 
     const granted = { ...add, memory: note(bus, { read: "always", alwaysSeq: 1, alwaysRev: 1 }) };
@@ -148,7 +150,9 @@ describe("applyMemory", () => {
 
     const ungranted = { ...replace, memory: note(busBoth, { read: "always" }) };
 
-    await expect(applyMemory(query, ungranted, { id: replaced })).rejects.toThrow(/memory_check1/);
+    await expect(applyMemory(query, ungranted, { id: replaced })).rejects.toThrow(
+      /memory_always_has_seq/,
+    );
     expect((await memories(query)).map(({ id, state }) => [id, state])).toEqual([[bus, "live"]]);
   });
 

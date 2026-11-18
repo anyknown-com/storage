@@ -24,8 +24,8 @@ create table memory (
   foreign key (person_id, scope_id) references item (person_id, id),
   foreign key (person_id, from_seq) references thread (person_id, seq),
   foreign key (person_id, seq) references thread (person_id, seq),
-  check (read <> 'match' or "when" is not null),
-  check (read <> 'always' or always_seq is not null)
+  constraint memory_match_has_when check (read <> 'match' or "when" is not null),
+  constraint memory_always_has_seq check (read <> 'always' or always_seq is not null)
 );
 
 create index memory_live on memory (person_id, scope_id) where state = 'live';
