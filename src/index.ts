@@ -1,3 +1,19 @@
+export type {
+  ConnectionMethod,
+  ConnectionModel,
+  ConnectionRow,
+  ConnectionState,
+  Sealed,
+  StoredConnection,
+  StoredSecret,
+} from "./connection/connection";
+export { deleteConnection } from "./connection/delete-connection";
+export { insertConnection } from "./connection/insert-connection";
+export { readConnections } from "./connection/read-connections";
+export { readSecret } from "./connection/read-secret";
+export { replaceConnection } from "./connection/replace-connection";
+export { resealConnection } from "./connection/reseal-connection";
+export { writeState } from "./connection/write-state";
 export { applyChange } from "./item/apply-change";
 export { applyChangeWithRow } from "./item/apply-change-with-row";
 export type { Item, ItemChange, ItemOwner, ItemPriority, ItemState } from "./item/item";

@@ -100,6 +100,7 @@ describe("migrate", () => {
       "0003_outline",
       "0004_setting",
       "0005_thread_kind",
+      "0006_connection",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(await query("select name from migration order by name")).toEqual([
@@ -108,6 +109,7 @@ describe("migrate", () => {
       { name: "0003_outline" },
       { name: "0004_setting" },
       { name: "0005_thread_kind" },
+      { name: "0006_connection" },
     ]);
   });
 
@@ -121,6 +123,7 @@ describe("migrate", () => {
       "0003_outline",
       "0004_setting",
       "0005_thread_kind",
+      "0006_connection",
     ]);
     expect(await migrate(query)).toEqual([]);
   });
@@ -130,16 +133,21 @@ describe("migrate", () => {
 
     await applyFirst(query, 2);
 
-    expect(await migrate(query)).toEqual(["0003_outline", "0004_setting", "0005_thread_kind"]);
+    expect(await migrate(query)).toEqual([
+      "0003_outline",
+      "0004_setting",
+      "0005_thread_kind",
+      "0006_connection",
+    ]);
     expect(await migrate(query)).toEqual([]);
   });
 
-  it("applies only 0005_thread_kind on a database that has 0001 to 0004", async () => {
+  it("applies only 0005_thread_kind and 0006_connection on a database that has 0001 to 0004", async () => {
     const query = database();
 
     await applyFirst(query, 4);
 
-    expect(await migrate(query)).toEqual(["0005_thread_kind"]);
+    expect(await migrate(query)).toEqual(["0005_thread_kind", "0006_connection"]);
     expect(await query("select indexdef from pg_indexes where indexname = 'thread_kind'")).toEqual([
       { indexdef: "CREATE INDEX thread_kind ON public.thread USING btree (person_id, kind, seq)" },
     ]);
