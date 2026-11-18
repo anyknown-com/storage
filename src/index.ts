@@ -1,4 +1,34 @@
 export type {
+  AppBody,
+  AppBy,
+  AppChange,
+  AppCommentState,
+  AppEntry,
+  AppFile,
+  AppManifest,
+  AppPublish,
+  AppRestore,
+  AppRow,
+  AppShare,
+  AppState,
+  AppVersion,
+  AppViewerState,
+  AppVisibility,
+  AppWrite,
+  NewApp,
+  SlugApp,
+  StoredApp,
+} from "./app/app";
+export { createApp } from "./app/create-app";
+export { publishVersion } from "./app/publish-version";
+export { readApp } from "./app/read-app";
+export { readAppBySlug } from "./app/read-app-by-slug";
+export { readAppState } from "./app/read-app-state";
+export { readApps } from "./app/read-apps";
+export { readVersions } from "./app/read-versions";
+export { restoreVersion } from "./app/restore-version";
+export { shareVersion } from "./app/share-version";
+export type {
   ConnectionMethod,
   ConnectionModel,
   ConnectionRow,

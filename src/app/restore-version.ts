@@ -1,0 +1,63 @@
+import type { Query } from "../query";
+import { columns as rowColumns } from "../thread/row";
+import { columns, type AppChange, type AppRestore, type AppRow } from "./app";
+import { appBody } from "./app-body";
+import { knownFrame } from "./known-frame";
+import { writeApp } from "./write-app";
+
+const statement = `with source as (
+    select v.manifest from app as a join app_version as v on v.app_id = a.id
+    where a.person_id = $1 and a.id = $3 and v.version = $4 and v.version < a.version
+  ),
+  receipt as (
+    insert into app_receipt (person_id, frame_id, kind, app_id)
+    select $1, $2, 'app-restore', $3 from source
+    on conflict (person_id, frame_id) do nothing
+    returning app_id
+  ),
+  moved as (
+    update app set version = version + 1,
+      shared_version = case when shared_version is null then null else version + 1 end,
+      updated_at = now()
+    where id = (select app_id from receipt)
+    returning ${columns}
+  ),
+  added as (
+    insert into app_version (app_id, version, manifest, note, restored_from, run_id, model)
+    select m.id, m.version, s.manifest, '', $4, $7, $8 from moved as m cross join source as s
+  ),
+  inserted as (
+    insert into thread (person_id, seq, id, kind, item_id, run_id, model, body)
+    select $1, (select coalesce(max(seq), 0) + 1 from thread where person_id = $1), $5, 'app',
+      $6, $7, $8, ${appBody("m", {
+        version: "m.version",
+        note: "''",
+        restoredFrom: "$4::int",
+        shared: 'm."sharedVersion"',
+        by: "'person'",
+      })}
+    from moved as m
+    returning ${rowColumns}
+  )
+  select i.*, to_jsonb(m) as app from inserted as i cross join moved as m`;
+
+export async function restoreVersion(
+  query: Query,
+  restore: AppRestore,
+  row: AppRow,
+): Promise<AppChange> {
+  const written = await writeApp(query, statement, [
+    restore.personId,
+    restore.frameId,
+    restore.appId,
+    restore.version,
+    row.id,
+    row.itemId ?? null,
+    row.runId ?? null,
+    row.model ?? null,
+  ]);
+
+  if (written) return written;
+
+  return (await knownFrame(query, restore.personId, restore.frameId)) ? "known" : null;
+}

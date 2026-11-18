@@ -1,0 +1,81 @@
+import { describe, expect, it } from "vitest";
+import { readRows } from "../thread/read-rows";
+import type { AppRestore } from "./app";
+import { ann, bob, flow, makePublic, manifest, withTwoVersions } from "./fixture";
+import { readApp } from "./read-app";
+import { readVersions } from "./read-versions";
+import { restoreVersion } from "./restore-version";
+import { shareVersion } from "./share-version";
+
+const frame = "00000000-0000-0000-0000-0000000000f1";
+
+const restore: AppRestore = { personId: ann, frameId: frame, appId: flow, version: 1 };
+
+describe("restoreVersion", () => {
+  it("copies the manifest of the old version as a new version", async () => {
+    const query = await withTwoVersions();
+
+    const written = await restoreVersion(query, restore, { id: crypto.randomUUID() });
+
+    expect(written).toMatchObject({
+      app: { version: 3, sharedVersion: null },
+      row: { kind: "app", body: { version: 3, restoredFrom: 1, by: "person" } },
+    });
+    expect(written).not.toHaveProperty("row.body.shared");
+    expect(
+      (await readVersions(query, flow)).map(({ version, manifest: files, restoredFrom }) => ({
+        version,
+        files,
+        restoredFrom,
+      })),
+    ).toEqual([
+      { version: 3, files: manifest("a"), restoredFrom: 1 },
+      { version: 2, files: manifest("b"), restoredFrom: null },
+      { version: 1, files: manifest("a"), restoredFrom: null },
+    ]);
+  });
+
+  it("shares the restored version when the app is shared", async () => {
+    const query = await withTwoVersions();
+
+    await makePublic(query);
+    await shareVersion(
+      query,
+      { personId: ann, frameId: crypto.randomUUID(), appId: flow, version: 2, by: "person" },
+      { id: crypto.randomUUID() },
+    );
+
+    expect(await restoreVersion(query, restore, { id: crypto.randomUUID() })).toMatchObject({
+      app: { version: 3, sharedVersion: 3 },
+      row: { body: { version: 3, restoredFrom: 1, shared: 3 } },
+    });
+  });
+
+  it("changes nothing for a known frame id", async () => {
+    const query = await withTwoVersions();
+
+    await restoreVersion(query, restore, { id: crypto.randomUUID() });
+
+    const rows = await readRows(query, ann, 0);
+
+    expect(await restoreVersion(query, restore, { id: crypto.randomUUID() })).toBe("known");
+    expect(await readVersions(query, flow)).toHaveLength(3);
+    expect(await readRows(query, ann, 0)).toEqual(rows);
+  });
+
+  it("refuses the newest version, an unknown version and another person's app", async () => {
+    const query = await withTwoVersions();
+    const before = await readApp(query, ann, flow);
+
+    for (const refused of [
+      { ...restore, version: 2 },
+      { ...restore, version: 7 },
+      { ...restore, personId: bob },
+    ]) {
+      expect(await restoreVersion(query, refused, { id: crypto.randomUUID() })).toBeNull();
+    }
+
+    expect(await readApp(query, ann, flow)).toEqual(before);
+    expect(await query("select count(*)::int as n from app_receipt")).toEqual([{ n: 0 }]);
+  });
+});

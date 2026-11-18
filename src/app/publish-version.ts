@@ -1,0 +1,46 @@
+import type { Query } from "../query";
+import { columns as rowColumns } from "../thread/row";
+import { columns, type AppPublish, type AppRow, type AppWrite } from "./app";
+import { appBody } from "./app-body";
+import { writeApp } from "./write-app";
+
+const statement = `with moved as (
+    update app set version = version + 1, updated_at = now()
+    where person_id = $1 and id = $2 and version = $3
+    returning ${columns}
+  ),
+  added as (
+    insert into app_version (app_id, version, manifest, note, run_id, model)
+    select id, version, $4::jsonb, $5, $9, $10 from moved
+  ),
+  resolved as (
+    update app_comment set resolved_at = now()
+    where app_id = (select id from moved) and id = any($6::uuid[]) and resolved_at is null
+  ),
+  inserted as (
+    insert into thread (person_id, seq, id, kind, item_id, run_id, model, body)
+    select $1, (select coalesce(max(seq), 0) + 1 from thread where person_id = $1), $7, 'app',
+      $8, $9, $10, ${appBody("m", { version: "m.version", note: "$5::text", by: "'ai'" })}
+    from moved as m
+    returning ${rowColumns}
+  )
+  select i.*, to_jsonb(m) as app from inserted as i cross join moved as m`;
+
+export function publishVersion(
+  query: Query,
+  publish: AppPublish,
+  row: AppRow,
+): Promise<AppWrite | null> {
+  return writeApp(query, statement, [
+    publish.personId,
+    publish.appId,
+    publish.base,
+    JSON.stringify(publish.manifest),
+    publish.note,
+    publish.resolves,
+    row.id,
+    row.itemId ?? null,
+    row.runId ?? null,
+    row.model ?? null,
+  ]);
+}

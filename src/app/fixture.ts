@@ -1,0 +1,88 @@
+import { PGlite } from "@electric-sql/pglite";
+import { migrate } from "../migrate";
+import { pgWireQuery } from "../pg-wire-query";
+import type { Query } from "../query";
+import type { AppManifest, NewApp } from "./app";
+import { createApp } from "./create-app";
+import { publishVersion } from "./publish-version";
+
+export const ann = "00000000-0000-0000-0000-000000000001";
+
+export const bob = "00000000-0000-0000-0000-000000000002";
+
+export const goal = "00000000-0000-0000-0000-0000000000b1";
+
+export const run = "00000000-0000-0000-0000-0000000000c1";
+
+export const flow = "00000000-0000-0000-0000-0000000000e1";
+
+export function manifest(sha: string): AppManifest {
+  return {
+    entry: "index.html",
+    files: [
+      { path: "index.html", size: 812, type: "text/html", sha256: sha.repeat(64) },
+      { path: "app.js", size: 2048, type: "text/javascript", sha256: "f".repeat(64) },
+    ],
+  };
+}
+
+export function newApp(app: Partial<NewApp> = {}): NewApp {
+  return {
+    personId: ann,
+    id: flow,
+    slug: "loop-flow",
+    title: "loop 流程圖",
+    itemId: goal,
+    manifest: manifest("a"),
+    note: "第一版",
+    ...app,
+  };
+}
+
+export async function database(): Promise<Query> {
+  const query = pgWireQuery(new PGlite());
+
+  await migrate(query);
+  await query("insert into person (id, email) values ($1, $2), ($3, $4)", [
+    ann,
+    "ann@example.com",
+    bob,
+    "Bob@Example.com",
+  ]);
+  await query(
+    `insert into thread (person_id, seq, id, kind, body)
+     values ($1, 1, gen_random_uuid(), 'outline', '{}')`,
+    [ann],
+  );
+  await query(
+    `insert into item (person_id, id, goal, title, owner, state, priority, rank, seq, state_at)
+     values ($1, $2, true, 'loop', 'person', 'todo', 'normal', 'a0', 1, now())`,
+    [ann, goal],
+  );
+
+  return query;
+}
+
+export async function withApp(): Promise<Query> {
+  const query = await database();
+
+  await createApp(query, newApp(), { id: crypto.randomUUID(), runId: run, model: "fake" });
+
+  return query;
+}
+
+export async function withTwoVersions(): Promise<Query> {
+  const query = await withApp();
+
+  await publishVersion(
+    query,
+    { personId: ann, appId: flow, base: 1, manifest: manifest("b"), note: "v2", resolves: [] },
+    { id: crypto.randomUUID() },
+  );
+
+  return query;
+}
+
+export async function makePublic(query: Query, appId = flow) {
+  await query("update app set visibility = 'public' where id = $1", [appId]);
+}

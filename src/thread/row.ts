@@ -11,7 +11,9 @@ export type ThreadKind =
   | "answer"
   | "action"
   | "permission"
-  | "memory";
+  | "memory"
+  | "app"
+  | "comment";
 
 export type ThreadRow = {
   personId: string;

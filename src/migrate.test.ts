@@ -20,11 +20,18 @@ function database(): Query {
 }
 
 async function applyFirst(query: Query, count: number) {
+  await applyOnly(
+    query,
+    migrations.slice(0, count).map(({ name }) => name),
+  );
+}
+
+async function applyOnly(query: Query, names: string[]) {
   await query(
     "create table migration (name text primary key, applied_at timestamptz not null default now())",
   );
 
-  for (const { name, sql } of migrations.slice(0, count)) {
+  for (const { name, sql } of migrations.filter((migration) => names.includes(migration.name))) {
     for (const statement of sql.split(/;\s*$/m).filter((part) => part.trim())) {
       await query(statement);
     }
@@ -77,6 +84,14 @@ async function insertItem(
   );
 }
 
+async function insertApp(query: Query, id: string, version: number, shared: number | null) {
+  await query(
+    `insert into app (id, person_id, slug, title, version, shared_version)
+     values ($1, $2, 'loop-flow', 'loop', $3, $4)`,
+    [id, ann, version, shared],
+  );
+}
+
 describe("migrate", () => {
   it("keeps src/migrations.ts equal to migrations/*.sql", async () => {
     const files = (await readdir(dir)).filter((file) => file.endsWith(".sql")).toSorted();
@@ -104,6 +119,7 @@ describe("migrate", () => {
       "0007_file",
       "0008_workspace",
       "0010_memory",
+      "0012_app",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(await query("select name from migration order by name")).toEqual([
@@ -116,6 +132,7 @@ describe("migrate", () => {
       { name: "0007_file" },
       { name: "0008_workspace" },
       { name: "0010_memory" },
+      { name: "0012_app" },
     ]);
   });
 
@@ -133,6 +150,7 @@ describe("migrate", () => {
       "0007_file",
       "0008_workspace",
       "0010_memory",
+      "0012_app",
     ]);
     expect(await migrate(query)).toEqual([]);
   });
@@ -150,6 +168,7 @@ describe("migrate", () => {
       "0007_file",
       "0008_workspace",
       "0010_memory",
+      "0012_app",
     ]);
     expect(await migrate(query)).toEqual([]);
   });
@@ -165,6 +184,7 @@ describe("migrate", () => {
       "0007_file",
       "0008_workspace",
       "0010_memory",
+      "0012_app",
     ]);
     expect(await query("select indexdef from pg_indexes where indexname = 'thread_kind'")).toEqual([
       { indexdef: "CREATE INDEX thread_kind ON public.thread USING btree (person_id, kind, seq)" },
@@ -176,7 +196,7 @@ describe("migrate", () => {
 
     await applyFirst(query, 7);
 
-    expect(await migrate(query)).toEqual(["0008_workspace", "0010_memory"]);
+    expect(await migrate(query)).toEqual(["0008_workspace", "0010_memory", "0012_app"]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_action'"),
     ).toEqual([
@@ -187,12 +207,12 @@ describe("migrate", () => {
     ]);
   });
 
-  it("applies only 0010_memory on a database that has 0001 to 0008", async () => {
+  it("applies only 0010_memory and later on a database that has 0001 to 0008", async () => {
     const query = database();
 
     await applyFirst(query, 8);
 
-    expect(await migrate(query)).toEqual(["0010_memory"]);
+    expect(await migrate(query)).toEqual(["0010_memory", "0012_app"]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_memory_opened'"),
     ).toEqual([
@@ -201,6 +221,46 @@ describe("migrate", () => {
           "CREATE INDEX thread_memory_opened ON public.thread USING gin ((((body -> 'read'::text) -> 'opened'::text))) WHERE (kind = ANY (ARRAY['response'::text, 'result'::text]))",
       },
     ]);
+  });
+
+  it("applies only 0012_app on a database that has 0001 to 0010", async () => {
+    const query = database();
+
+    await applyFirst(query, 9);
+
+    expect(await migrate(query)).toEqual(["0012_app"]);
+    expect(
+      await query<{ table_name: string }>(
+        `select table_name from information_schema.tables
+         where table_schema = 'public' and table_name like 'app%' order by table_name`,
+      ),
+    ).toEqual([
+      { table_name: "app" },
+      { table_name: "app_comment" },
+      { table_name: "app_receipt" },
+      { table_name: "app_version" },
+      { table_name: "app_viewer" },
+    ]);
+  });
+
+  it("applies a missing lower number on a database that has a higher one", async () => {
+    const query = database();
+
+    await applyOnly(
+      query,
+      migrations.map(({ name }) => name).filter((name) => name !== "0010_memory"),
+    );
+
+    expect(await migrate(query)).toEqual(["0010_memory"]);
+    expect(await migrate(query)).toEqual([]);
+  });
+
+  it("refuses a shared version after the newest and a duplicate slug", async () => {
+    const query = await withPeople();
+
+    await expect(insertApp(query, row, 1, 2)).rejects.toThrow(/app_shared_not_after_newest/);
+    await insertApp(query, row, 2, 2);
+    await expect(insertApp(query, other, 1, null)).rejects.toThrow(/app_slug_key/);
   });
 
   it("creates the Better Auth tables with their columns", async () => {
