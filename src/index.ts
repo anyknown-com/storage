@@ -1,4 +1,12 @@
 export type {
+  ActionBody,
+  ActionLevel,
+  ActionRow,
+  ActionState,
+  ActionSummary,
+} from "./action/action";
+export { readOpenActions } from "./action/read-open-actions";
+export type {
   AppBody,
   AppBy,
   AppChange,
@@ -87,6 +95,8 @@ export {
 export { readMemory, type MemoryDetail, type MemoryUse } from "./memory/read-memory/read-memory";
 export { readScopeTree, type ScopeNode } from "./memory/read-scope-tree/read-scope-tree";
 export { migrate } from "./migrate";
+export type { Permission, PermissionBody } from "./permission/permission";
+export { readPermissions } from "./permission/read-permissions";
 export type { Query } from "./query";
 export { readSettings } from "./setting/read-settings";
 export type { SettingWrite, StoredSetting } from "./setting/setting";
