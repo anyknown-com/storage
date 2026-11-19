@@ -1,0 +1,159 @@
+import { describe, expect, it } from "vitest";
+import { createApp } from "../../app/create-app";
+import { flow, newApp, run } from "../../app/fixture";
+import { applyMemory } from "../../memory/apply-memory/apply-memory";
+import {
+  ann,
+  bob,
+  bus,
+  busBoth,
+  database,
+  foreign,
+  note,
+  prompt,
+  script,
+} from "../../memory/apply-memory/fixture";
+import type { MemoryChange } from "../../memory/memory";
+import type { Query } from "../../query";
+import { append, holding, removedBy } from "./fixture";
+import { purgeOne } from "./purge-one";
+
+const orders = "00000000-0000-0000-0000-0000000000e2";
+const bobApp = "00000000-0000-0000-0000-0000000000e3";
+const fireText = "王小明訂了三箱蘋果，電話 0912-345-678";
+
+const add: MemoryChange = {
+  action: "add",
+  personId: ann,
+  by: "ai",
+  memory: note(bus),
+  files: [
+    { fileId: prompt, kind: "reference" },
+    { fileId: script, kind: "program" },
+  ],
+};
+
+async function addSignal(query: Query, personId: string) {
+  await query(
+    `insert into signal (person_id, id, kind, title, summary, instruction, spec, scope, state,
+       revision)
+     values ($1, $2, 'hook', '新訂單', '整理成一句話', '有人呼叫就整理成一句話', '{"kind":"hook"}',
+       'none', 'on', gen_random_uuid())`,
+    [personId, orders],
+  );
+}
+
+function appRow() {
+  return { id: crypto.randomUUID(), runId: run, model: "fake" };
+}
+
+function fire(text: string) {
+  return {
+    signalId: orders,
+    cause: "hook",
+    at: "2026-11-19T08:00:00Z",
+    hook: { contentType: "text/plain", event: null, agent: null, body: text },
+  };
+}
+
+describe("purgeOne", () => {
+  it("removes a signal with its fire and report rows, and no row holds the fire text", async () => {
+    const query = await database();
+
+    await addSignal(query, ann);
+    await addSignal(query, bob);
+    await append(query, ann, "fire", fire(fireText));
+    await append(query, ann, "report", { signalId: orders, outcome: "told", text: fireText });
+    await append(query, ann, "response", { text: "好，有新訂單我會告訴你。" });
+    await append(query, bob, "fire", fire("陳大文訂了一箱梨"));
+    await append(query, bob, "report", { signalId: orders, outcome: "told", text: "一箱梨" });
+
+    expect(await removedBy(query, () => purgeOne(query, ann, "signal", orders))).toEqual([
+      "signal",
+      "thread",
+      "thread",
+    ]);
+    expect(await holding(query, fireText)).toEqual([]);
+  });
+
+  it("removes a memory with the versions it replaced, their files links and memory rows", async () => {
+    const query = await database();
+
+    await applyMemory(query, add, { id: crypto.randomUUID() });
+    await applyMemory(
+      query,
+      { action: "replace", personId: ann, by: "ai", replaces: bus, memory: note(busBoth) },
+      { id: crypto.randomUUID() },
+    );
+    await applyMemory(
+      query,
+      {
+        action: "add",
+        personId: bob,
+        by: "ai",
+        memory: note(busBoth, { scopeId: null, fromSeq: null }),
+        files: [{ fileId: foreign, kind: "reference" }],
+      },
+      { id: crypto.randomUUID() },
+    );
+
+    expect(await removedBy(query, () => purgeOne(query, ann, "memory", busBoth))).toEqual([
+      ...Array(2).fill("memory"),
+      ...Array(4).fill("memory_file"),
+      ...Array(2).fill("thread"),
+    ]);
+  });
+
+  it("removes a file with its memory links, once, and only the person's own", async () => {
+    const query = await database();
+
+    await applyMemory(query, add, { id: crypto.randomUUID() });
+
+    expect(await removedBy(query, () => purgeOne(query, ann, "file", prompt))).toEqual([
+      "file",
+      "memory_file",
+    ]);
+    expect(await removedBy(query, () => purgeOne(query, ann, "file", prompt))).toEqual([]);
+    expect(await removedBy(query, () => purgeOne(query, ann, "file", foreign))).toEqual([]);
+  });
+
+  it("removes an app with its versions, viewers, comments, receipts and blob rows", async () => {
+    const query = await database();
+
+    await createApp(query, newApp(), appRow());
+    await createApp(
+      query,
+      newApp({ personId: bob, id: bobApp, slug: "bob", itemId: null }),
+      appRow(),
+    );
+    await query(
+      `insert into app_viewer (app_id, email)
+       values ($1, 'bob@example.com'), ($2, 'ann@example.com')`,
+      [flow, bobApp],
+    );
+    await query(
+      `insert into app_comment (app_id, id, author, text, version)
+       values ($1, gen_random_uuid(), $4, '好看', 1), ($2, gen_random_uuid(), $3, '讚', 1)`,
+      [flow, bobApp, ann, bob],
+    );
+    await query(
+      `insert into app_receipt (person_id, frame_id, kind, app_id)
+       values ($4, gen_random_uuid(), 'comment', $1), ($3, gen_random_uuid(), 'comment', $2)`,
+      [flow, bobApp, ann, bob],
+    );
+    await query(
+      `insert into pending_bytes (person_id, key, bytes)
+       values ($1, $3, 10), ($1, $4, 10), ($2, $5, 10)`,
+      [ann, bob, `apps/${flow}/${"c".repeat(64)}`, `${ann}/upload`, `apps/${bobApp}/x`],
+    );
+
+    expect(await removedBy(query, () => purgeOne(query, ann, "app", flow))).toEqual([
+      "app",
+      "app_comment",
+      "app_receipt",
+      "app_version",
+      "app_viewer",
+      "pending_bytes",
+    ]);
+  });
+});

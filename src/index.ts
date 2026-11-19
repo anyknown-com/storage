@@ -143,6 +143,7 @@ export { failJob } from "./purge/job/fail-job";
 export { inventoryOf } from "./purge/job/inventory-of";
 export type { NewPurgeJob, PurgeInventory, PurgeJob, PurgeWhat } from "./purge/job/purge-job";
 export { readOpenJobs, type OpenJobsFilter } from "./purge/job/read-open-jobs";
+export { purgeOne, type PurgeOneWhat } from "./purge/one/purge-one";
 export type { Query } from "./query";
 export { readSettings } from "./setting/read-settings";
 export type { SettingWrite, StoredSetting } from "./setting/setting";
