@@ -5,7 +5,9 @@ export type {
   ActionState,
   ActionSummary,
 } from "./action/action";
+export { appendOutputRow, type NewOutputRow } from "./action/append-output-row";
 export { readOpenActions } from "./action/read-open-actions";
+export { readOutputKey } from "./action/read-output-key";
 export type {
   AppBody,
   AppBy,
@@ -84,24 +86,7 @@ export { readSecret } from "./connection/read-secret";
 export { replaceConnection } from "./connection/replace-connection";
 export { resealConnection } from "./connection/reseal-connection";
 export { writeState } from "./connection/write-state";
-export { deleteFreeFile } from "./file/delete-free-file";
-export type {
-  FileInsert,
-  FreeFileDelete,
-  LostFile,
-  NewFile,
-  SentCursor,
-  SentFile,
-  StoredFile,
-} from "./file/file";
-export { insertFile } from "./file/insert-file";
-export { markLost } from "./file/mark-lost";
-export { markLostReported } from "./file/mark-lost-reported";
-export { readFile } from "./file/read-file";
-export { readSentFiles } from "./file/read-sent-files";
-export { readUnreportedLost } from "./file/read-unreported-lost";
-export { scrubFile } from "./file/scrub-file";
-export { upsertPurged } from "./file/upsert-purged";
+export * from "./file";
 export { applyChange } from "./item/apply-change";
 export { applyChangeWithRow } from "./item/apply-change-with-row";
 export type { Item, ItemChange, ItemOwner, ItemPriority, ItemState } from "./item/item";
@@ -190,10 +175,7 @@ export type {
 } from "./pass/use/types";
 export { unknownBeforeOf } from "./pass/use/unknown-before-of";
 export { unknownOfSending } from "./pass/use/unknown-of-sending";
-export { admitBytes } from "./pending-bytes/admit-bytes";
-export type { BytesReservation } from "./pending-bytes/pending-bytes";
-export { readStoredBytes } from "./pending-bytes/read-stored-bytes";
-export { settleBytes } from "./pending-bytes/settle-bytes";
+export * from "./pending-bytes";
 export type { Permission, PermissionBody } from "./permission/permission";
 export { readPermissions } from "./permission/read-permissions";
 export { markDeleting } from "./person-plan/mark-deleting";
@@ -214,12 +196,18 @@ export type { NewPurgeJob, PurgeInventory, PurgeJob, PurgeWhat } from "./purge/j
 export { readOpenJobs, type OpenJobsFilter } from "./purge/job/read-open-jobs";
 export { purgeOne, type PurgeOneWhat } from "./purge/one/purge-one";
 export { purgePerson } from "./purge/person/purge-person";
+export { UnreportedLossError } from "./purge/person/unreported-loss-error";
 export type { Query } from "./query";
 export {
   clearPathsOf,
   type ColumnSeal,
+  openText,
   sealInventory,
+  sealText,
   type TableSeal,
+  textKeyOf,
+  type TextKeys,
+  UnknownDataKeyError,
   type WalkedColumn,
 } from "./seal";
 export { readSettings } from "./setting/read-settings";
@@ -273,6 +261,7 @@ export type {
 } from "./signal/signal";
 export { writeSetting } from "./setting/write-setting";
 export type { Store, Vault } from "./store";
+export { readSweepCursor, saveSweepCursor } from "./sweep-state";
 export { appendAnswer } from "./thread/append-answer";
 export { appendRow } from "./thread/append-row";
 export { ensurePerson, type Person } from "./thread/ensure-person";

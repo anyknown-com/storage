@@ -1,3 +1,5 @@
+import { scrubbed } from "../../file/file";
+
 export const appRows = `with target as (
     select id from app where person_id = $1 and id = $2::uuid
   ),
@@ -19,7 +21,7 @@ export const appRows = `with target as (
   links as (
     delete from memory_file where person_id = $1 and file_id in (select id from attached)
   ),
-  files as (delete from file where person_id = $1 and id in (select id from attached)),
+  files as (update file set ${scrubbed}, input_seq = null where person_id = $1 and id in (select id from attached)),
   named as (
     delete from thread
     where person_id = $1 and (

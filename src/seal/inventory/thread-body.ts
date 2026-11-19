@@ -57,7 +57,7 @@ export const threadBody = {
     actionId:
       "index thread_action, readOpenActions, object-keys action-output, loop sweepWorkspacesOf",
     state: "readOpenActions",
-    outputKey: "object-keys action-output",
+    outputKey: "object-keys action-output, appendOutputRow, commitWorkspaceAction",
     "args.manifestKey": "object-keys push-manifest",
   },
   permission: { scope: "readPermissions", kind: "readPermissions", level: "readPermissions" },
@@ -68,7 +68,7 @@ export const threadBody = {
     "action.id": "loop sweepWorkspacesOf",
     "action.tool": "object-keys app-proposal-blob, loop sweepAppsOf",
     "action.args.app": "object-keys app-proposal-blob, loop sweepAppsOf",
-    "action.args.manifest.files.*.sha256": "object-keys app-proposal-blob",
+    "action.args.manifest.files.*.key": "object-keys app-proposal-blob",
     "action.args.manifestKey": "object-keys push-manifest",
   },
   memory: {

@@ -6,10 +6,12 @@ const attempt = "00000000-0000-0000-0000-0000000000e1";
 
 const other = "00000000-0000-0000-0000-0000000000e2";
 
-const [sha, otherSha] = ["a".repeat(64), "b".repeat(64)];
+const sha = "a".repeat(64);
+
+const [blob, otherBlob] = [`apps/${app}/${attempt}/${sha}`, `apps/${app}/${other}/${sha}`];
 
 const publishQuestion = {
-  action: { tool: "app_publish", args: { app, manifest: { files: [{ sha256: sha }] } } },
+  action: { tool: "app_publish", args: { app, manifest: { files: [{ key: blob }] } } },
 };
 
 describe("liveKeysOf", () => {
@@ -43,44 +45,40 @@ describe("liveKeysOf", () => {
       [app, JSON.stringify(publishQuestion.action.args.manifest)],
     );
 
-    expect(await liveKeysOf(query, [`apps/${app}/${sha}`, `apps/${app}/${otherSha}`])).toEqual([
-      `apps/${app}/${sha}`,
-    ]);
+    expect(await liveKeysOf(query, [blob, otherBlob])).toEqual([blob]);
   });
 
   it("answers a blob of an open publish question until it is answered", async () => {
     const query = await database();
     const question = await addThreadRow(query, "question", publishQuestion);
 
-    expect(await liveKeysOf(query, [`apps/${app}/${sha}`, `apps/${app}/${otherSha}`])).toEqual([
-      `apps/${app}/${sha}`,
-    ]);
+    expect(await liveKeysOf(query, [blob, otherBlob])).toEqual([blob]);
 
     await addThreadRow(query, "answer", { target: question });
 
-    expect(await liveKeysOf(query, [`apps/${app}/${sha}`])).toEqual([]);
+    expect(await liveKeysOf(query, [blob])).toEqual([]);
   });
 
   it("answers the archive a workspace's backup names", async () => {
     const query = await database();
 
+    const named = `workspaces/${ann}/main/${attempt}/${attempt}.tar.zst`;
+
     await query(
       `insert into workspace (person_id, scope, backup, revision)
       values ($1, 'main', $2, gen_random_uuid())`,
-      [ann, JSON.stringify({ id: attempt })],
+      [ann, JSON.stringify({ id: attempt, key: named })],
     );
 
-    const named = `workspaces/${ann}/main/${attempt}.tar.zst`;
-
-    expect(await liveKeysOf(query, [named, `workspaces/${ann}/main/${other}.tar.zst`])).toEqual([
-      named,
-    ]);
+    expect(
+      await liveKeysOf(query, [named, `workspaces/${ann}/main/${other}/${attempt}.tar.zst`]),
+    ).toEqual([named]);
   });
 
   it("answers an action's output key and a push manifest key an action or question names", async () => {
     const query = await database();
-    const output = `actions/${ann}/${action}`;
-    const manifest = `${output}.objects.json`;
+    const output = `actions/${ann}/${action}/${other}`;
+    const manifest = `actions/${ann}/${action}.objects.json`;
     const asked = `actions/${ann}/${other}.objects.json`;
 
     await addThreadRow(query, "action", {
@@ -91,7 +89,15 @@ describe("liveKeysOf", () => {
     await addThreadRow(query, "question", { action: { id: other, args: { manifestKey: asked } } });
 
     expect(
-      (await liveKeysOf(query, [output, manifest, asked, `actions/${ann}/${other}`])).toSorted(),
+      (
+        await liveKeysOf(query, [
+          output,
+          manifest,
+          asked,
+          `actions/${ann}/${other}`,
+          `actions/${ann}/${action}/${file}`,
+        ])
+      ).toSorted(),
     ).toEqual([output, manifest, asked].toSorted());
   });
 

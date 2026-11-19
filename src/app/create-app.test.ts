@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readRows } from "../thread/read-rows";
 import { createApp } from "./create-app";
-import { ann, bob, database, flow, goal, manifest, newApp, run } from "./fixture";
+import { ann, bob, database, flow, goal, intend, manifest, newApp, run } from "./fixture";
 import { readVersions } from "./read-versions";
 
 const handed = "00000000-0000-0000-0000-0000000000a1";
@@ -9,6 +9,8 @@ const handed = "00000000-0000-0000-0000-0000000000a1";
 describe("createApp", () => {
   it("stores a private v1, its manifest and one app row with the item and run", async () => {
     const query = await database();
+
+    await intend(query, "a");
 
     const written = await createApp(query, newApp(), { id: handed, runId: run, model: "fake" });
 
@@ -55,6 +57,7 @@ describe("createApp", () => {
   it("returns null and stores nothing when the slug is taken", async () => {
     const query = await database();
 
+    await intend(query, "a");
     await createApp(query, newApp(), { id: handed });
 
     const other = crypto.randomUUID();
@@ -67,5 +70,12 @@ describe("createApp", () => {
     expect(await readVersions(query, other)).toEqual([]);
     expect(await readRows(query, bob, 0)).toEqual([]);
     expect((await readRows(query, ann, 0)).map(({ id }) => id)).toContain(handed);
+  });
+
+  it("throws and stores nothing when the intent of a blob is gone", async () => {
+    const query = await database();
+
+    await expect(createApp(query, newApp(), { id: handed })).rejects.toThrow("intents");
+    expect(await readVersions(query, flow)).toEqual([]);
   });
 });

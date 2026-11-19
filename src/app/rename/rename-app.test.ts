@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createApp } from "../create-app";
-import { ann, bob, flow, newApp, withApp } from "../fixture";
+import { ann, bob, flow, intend, newApp, withApp } from "../fixture";
 import { readAppBySlug } from "../read-app-by-slug";
 import { renameApp } from "./rename-app";
 
@@ -24,6 +24,7 @@ describe("renameApp", () => {
     expect(await createApp(query, bobApp, { id: crypto.randomUUID() })).toBeNull();
 
     await query("update app_slug_hold set held_until = now() - interval '1 second'");
+    await intend(query, "a", bob);
 
     expect(await createApp(query, bobApp, { id: crypto.randomUUID() })).not.toBeNull();
   });
@@ -31,6 +32,7 @@ describe("renameApp", () => {
   it("refuses a slug another person holds and gives a held slug back to its owner", async () => {
     const query = await withApp();
 
+    await intend(query, "a", bob);
     await createApp(query, newApp({ personId: bob, id: other, slug: "bob-flow", itemId: null }), {
       id: crypto.randomUUID(),
     });
@@ -46,6 +48,7 @@ describe("renameApp", () => {
     const query = await withApp();
     const first = rename("new-flow");
 
+    await intend(query, "a");
     await createApp(query, newApp({ id: other, slug: "taken-one" }), { id: crypto.randomUUID() });
 
     expect(await renameApp(query, rename("taken-one"))).toBe("taken");

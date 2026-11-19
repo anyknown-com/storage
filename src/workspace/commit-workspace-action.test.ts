@@ -22,6 +22,11 @@ function actionRow(id = action) {
   };
 }
 
+const backupOf = (attempt: string) => ({
+  ...openedRow,
+  backup: { key: `${attempt}x.tar.zst` },
+});
+
 describe("commitWorkspaceAction", () => {
   it("moves the workspace to a new revision and stores the action row in one statement", async () => {
     const store = await database();
@@ -113,5 +118,48 @@ describe("commitWorkspaceAction", () => {
       ),
     ).rejects.toThrow(/thread_person_id_id_key/);
     expect(await readWorkspace(store, ann, goal)).toEqual(first?.workspace);
+  });
+
+  it("commits a new backup only while its attempt's intent is there, and consumes only that one", async () => {
+    const store = await database();
+    const { query } = store;
+    const stored = await insertWorkspace(store, emptyRow);
+    const [a, b] = ["a", "b"].map((attempt) => `workspaces/${ann}/${goal}/${attempt}/`);
+
+    await query(
+      "insert into pending_bytes (person_id, key, bytes) values ($1, $2, 1), ($1, $3, 1)",
+      [ann, a, b],
+    );
+    await query("delete from pending_bytes where key = $1", [a]);
+
+    const revision = stored?.revision ?? stale;
+
+    expect(await commitWorkspaceAction(store, backupOf(a!), revision, actionRow())).toBeNull();
+    expect(await commitWorkspaceAction(store, backupOf(b!), revision, actionRow())).toMatchObject({
+      workspace: { backup: { key: `${b}x.tar.zst` } },
+    });
+    expect(await query("select key from pending_bytes")).toEqual([]);
+  });
+
+  it("stores a row that names an output only while the output's intent is there, and consumes it", async () => {
+    const store = await database();
+    const { query } = store;
+    const stored = await insertWorkspace(store, emptyRow);
+    const outputKey = `actions/${ann}/${action}/output`;
+    const row = actionRow();
+    const named = { ...row, body: { ...row.body, outputKey } };
+    const revision = stored?.revision ?? stale;
+
+    expect(await commitWorkspaceAction(store, emptyRow, revision, named)).toBeNull();
+
+    await query("insert into pending_bytes (person_id, key, bytes) values ($1, $2, 1)", [
+      ann,
+      outputKey,
+    ]);
+
+    expect(await commitWorkspaceAction(store, emptyRow, revision, named)).toMatchObject({
+      row: { body: { outputKey } },
+    });
+    expect(await query("select key from pending_bytes")).toEqual([]);
   });
 });

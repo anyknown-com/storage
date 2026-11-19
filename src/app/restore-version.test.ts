@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Query } from "../query";
 import { readRows } from "../thread/read-rows";
 import type { AppRestore } from "./app";
-import { ann, bob, flow, makePublic, manifest, withTwoVersions } from "./fixture";
+import { ann, bob, flow, intend, makePublic, manifest, withTwoVersions } from "./fixture";
 import { publishVersion } from "./publish-version";
 import { readApp } from "./read-app";
 import { readVersions } from "./read-versions";
@@ -63,6 +63,7 @@ describe("restoreVersion", () => {
 
     await makePublic(query);
     await share(query, 1);
+    await intend(query, "c");
     await publishVersion(
       query,
       { personId: ann, appId: flow, base: 2, manifest: manifest("c"), note: "v3", resolves: [] },
@@ -84,6 +85,7 @@ describe("restoreVersion", () => {
 
     await makePublic(query);
     await share(query, 1);
+    await intend(query, "c");
     await publishVersion(
       query,
       { personId: ann, appId: flow, base: 2, manifest: manifest("c"), note: "v3", resolves: [] },
@@ -127,5 +129,19 @@ describe("restoreVersion", () => {
 
     expect(await readApp(query, ann, flow)).toEqual(before);
     expect(await query("select count(*)::int as n from app_receipt")).toEqual([{ n: 0 }]);
+  });
+
+  it("refuses while the app is fenced or its owner is deleting", async () => {
+    for (const fence of [
+      "update app set purge_pending = true",
+      "update person set deleting_at = now()",
+    ]) {
+      const query = await withTwoVersions();
+
+      await query(fence);
+
+      expect(await restoreVersion(query, restore, { id: crypto.randomUUID() })).toBeNull();
+      expect(await query("select version from app_version")).toHaveLength(2);
+    }
   });
 });

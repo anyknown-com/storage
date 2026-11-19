@@ -3,11 +3,13 @@ import { columns as rowColumns } from "../thread/row";
 import { columns, type AppChange, type AppRestore, type AppRow } from "./app";
 import { appBody } from "./app-body";
 import { knownFrame } from "./known-frame";
+import { liveOwner } from "./live-owner";
 import { writeApp } from "./write-app";
 
-const statement = `with source as (
+const statement = `with owner as (${liveOwner}),
+  source as (
     select v.manifest, v.shared_at from app as a join app_version as v on v.app_id = a.id
-    where a.person_id = $1 and a.id = $3 and v.version = $4 and v.version < a.version
+    where a.person_id = (select id from owner) and a.id = $3 and v.version = $4 and v.version < a.version
       and not a.purge_pending
   ),
   receipt as (
@@ -21,7 +23,7 @@ const statement = `with source as (
       shared_version = case when (select shared_at from source) is not null then version + 1
         else shared_version end,
       updated_at = now()
-    where id = (select app_id from receipt)
+    where id = (select app_id from receipt) and not purge_pending
     returning ${columns}
   ),
   added as (

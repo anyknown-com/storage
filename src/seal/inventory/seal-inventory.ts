@@ -190,7 +190,8 @@ export const sealInventory = {
     scope: "clear",
     backup: {
       walk: {
-        id: "object-keys workspace-backup, loop sweepWorkspacesOf",
+        id: "loop sweepWorkspacesOf",
+        key: "object-keys workspace-backup, commitWorkspaceAction",
         size: "commitWorkspaceAction",
       },
     },

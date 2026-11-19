@@ -2,7 +2,7 @@ import { uuid } from "./constants";
 import type { KeyPlace } from "./types";
 
 const holdsBlob = (manifest: string) =>
-  `${manifest}->'files' @> jsonb_build_array(jsonb_build_object('sha256', k.part[3]))`;
+  `${manifest}->'files' @> jsonb_build_array(jsonb_build_object('key', k.key))`;
 
 const isOpen = `not exists (select from thread as a where a.person_id = q.person_id
   and (a.kind = 'answer' and a.body->>'target' = q.id::text
@@ -22,13 +22,13 @@ export const keyPlaces = {
   },
   "app-version-blob": {
     column: "app_version.manifest",
-    names: `k.part[1] = 'apps' and cardinality(k.part) = 3
+    names: `k.part[1] = 'apps' and cardinality(k.part) = 4
       and exists (select from app_version as v
         where v.app_id = k.second_id and ${holdsBlob("v.manifest")})`,
   },
   "app-proposal-blob": {
     column: "thread.body",
-    names: `k.part[1] = 'apps' and cardinality(k.part) = 3
+    names: `k.part[1] = 'apps' and cardinality(k.part) = 4
       and exists (select from thread as q
         where q.kind = 'question' and q.body->'action'->>'tool' = 'app_publish'
           and q.body->'action'->'args'->>'app' = k.part[2]
@@ -39,7 +39,7 @@ export const keyPlaces = {
     names: `k.part[1] = 'workspaces'
       and exists (select from workspace as w
         where w.person_id = k.second_id and w.scope = k.part[3]
-          and k.key = 'workspaces/' || w.person_id || '/' || w.scope || '/' || (w.backup->>'id') || '.tar.zst')`,
+          and k.key = w.backup->>'key')`,
   },
   "action-output": {
     column: "thread.body",

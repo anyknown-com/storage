@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../app/create-app";
-import { flow, newApp, run } from "../../app/fixture";
+import { flow, intend, newApp, run } from "../../app/fixture";
 import { applyMemory } from "../../memory/apply-memory/apply-memory";
 import {
   ann,
@@ -123,7 +123,7 @@ describe("purgeOne", () => {
     expect(await query("select file_id from memory_file where person_id = $1", [ann])).toEqual([]);
   });
 
-  it("removes a file with its memory links, once, and only the person's own", async () => {
+  it("scrubs a file to its marker and removes its memory links, once, and only the person's own", async () => {
     const store = await database();
     const { query } = store;
 
@@ -133,6 +133,9 @@ describe("purgeOne", () => {
       "file",
       "memory_file",
     ]);
+    expect(
+      await query(`select key, purged_at is not null as purged from file where id = $1`, [prompt]),
+    ).toEqual([{ key: null, purged: true }]);
     expect(await removedBy(query, () => purgeOne(query, ann, "file", prompt))).toEqual([]);
     expect(await removedBy(query, () => purgeOne(query, ann, "file", foreign))).toEqual([]);
   });
@@ -141,6 +144,8 @@ describe("purgeOne", () => {
     const store = await database();
     const { query } = store;
 
+    await intend(query, "a");
+    await intend(query, "a", bob);
     await createApp(query, newApp(), appRow());
     await createApp(
       query,

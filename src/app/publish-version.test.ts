@@ -2,7 +2,18 @@ import { describe, expect, it } from "vitest";
 import type { Query } from "../query";
 import { readRows } from "../thread/read-rows";
 import type { AppPublish } from "./app";
-import { ann, bob, flow, goal, makePublic, manifest, run, withApp } from "./fixture";
+import {
+  ann,
+  attemptOf,
+  bob,
+  flow,
+  goal,
+  intend,
+  makePublic,
+  manifest,
+  run,
+  withApp,
+} from "./fixture";
 import { publishVersion } from "./publish-version";
 import { readApp } from "./read-app";
 import { readVersions } from "./read-versions";
@@ -28,6 +39,12 @@ function addComments(query: Query) {
   );
 }
 
+async function intents(query: Query) {
+  const rows = await query<{ key: string }>("select key from pending_bytes order by key");
+
+  return rows.map(({ key }) => key);
+}
+
 function resolved(query: Query) {
   return query<{ id: string }>(
     "select id from app_comment where resolved_at is not null order by id",
@@ -37,6 +54,8 @@ function resolved(query: Query) {
 describe("publishVersion", () => {
   it("stores the next version, moves the newest, marks the resolved comments and adds one app row", async () => {
     const query = await withApp();
+
+    await intend(query, "b");
 
     await addComments(query);
 
@@ -71,6 +90,8 @@ describe("publishVersion", () => {
   it("stores no version, no app change and no thread row on a stale base", async () => {
     const query = await withApp();
 
+    await intend(query, "b");
+
     await addComments(query);
 
     const before = await readApp(query, ann, flow);
@@ -91,6 +112,8 @@ describe("publishVersion", () => {
   it("never moves the shared version", async () => {
     const query = await withApp();
 
+    await intend(query, "b");
+
     await makePublic(query);
     await shareVersion(
       query,
@@ -103,5 +126,40 @@ describe("publishVersion", () => {
     expect(written?.app).toMatchObject({ version: 2, sharedVersion: 1 });
     expect(written?.row.body).not.toHaveProperty("shared");
     expect(await readApp(query, ann, flow)).toMatchObject({ version: 2, sharedVersion: 1 });
+  });
+
+  it("consumes the intent of the fresh blobs and keeps the key of unchanged content", async () => {
+    const query = await withApp();
+
+    await intend(query, "b");
+    await publishVersion(query, next, { id: crypto.randomUUID() });
+
+    const [, second] = (await readVersions(query, flow)).map((version) => version.manifest.files);
+
+    expect(await intents(query)).toEqual([]);
+    expect(second?.find(({ path }) => path === "app.js")?.key).toBe(manifest("a").files[1]?.key);
+  });
+
+  it("writes nothing when the intent of a fresh blob is gone", async () => {
+    const query = await withApp();
+
+    expect(await publishVersion(query, next, { id: crypto.randomUUID() })).toBeNull();
+    expect(await readVersions(query, flow)).toHaveLength(1);
+  });
+
+  it("writes nothing and keeps the intent while the app is fenced or its owner is deleting", async () => {
+    for (const fence of [
+      "update app set purge_pending = true",
+      "update person set deleting_at = now()",
+    ]) {
+      const query = await withApp();
+
+      await intend(query, "b");
+      await query(fence);
+
+      expect(await publishVersion(query, next, { id: crypto.randomUUID() })).toBeNull();
+      expect(await query("select version from app_version")).toHaveLength(1);
+      expect(await intents(query)).toEqual([attemptOf("b")]);
+    }
   });
 });

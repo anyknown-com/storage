@@ -2,11 +2,27 @@ import type { Query } from "../query";
 import { columns as rowColumns } from "../thread/row";
 import { columns, type AppPublish, type AppRow, type AppWrite } from "./app";
 import { appBody } from "./app-body";
+import { freshAttempts } from "./fresh-attempts";
+import { liveOwner } from "./live-owner";
 import { writeApp } from "./write-app";
 
-const statement = `with moved as (
+const statement = `with owner as (${liveOwner}),
+  base as (
+    select v.manifest from app as a join app_version as v on v.app_id = a.id and v.version = a.version
+    where a.person_id = (select id from owner) and a.id = $2 and a.version = $3
+      and not a.purge_pending
+  ),
+  fresh as (${freshAttempts("$4::jsonb", "(select manifest from base)")}),
+  consumed as (
+    delete from pending_bytes
+    where person_id = $1 and key in (select key from fresh) and exists (select from base)
+    returning key
+  ),
+  moved as (
     update app set version = version + 1, updated_at = now()
     where person_id = $1 and id = $2 and version = $3 and not purge_pending
+      and exists (select from base)
+      and (select count(*) from consumed) = (select count(*) from fresh)
     returning ${columns}
   ),
   added as (

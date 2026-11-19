@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createApp } from "./create-app";
-import { ann, bob, flow, newApp, withTwoVersions } from "./fixture";
+import { ann, bob, flow, intend, newApp, withTwoVersions } from "./fixture";
 import { readApps } from "./read-apps";
 import { readVersions } from "./read-versions";
 
@@ -10,6 +10,8 @@ describe("readApps", () => {
   it("lists the person's apps, newest first, with the time of the newest version", async () => {
     const query = await withTwoVersions();
 
+    await intend(query, "a");
+    await intend(query, "a", bob);
     await createApp(query, newApp({ id: notes, slug: "notes", title: "筆記" }), {
       id: crypto.randomUUID(),
     });

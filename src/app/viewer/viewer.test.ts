@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ann, bob, flow, manifest, withTwoVersions } from "../fixture";
+import { ann, bob, flow, intend, manifest, withTwoVersions } from "../fixture";
 import { publishVersion } from "../publish-version";
 import { readApp } from "../read-app";
 import { addViewer } from "./add-viewer";
@@ -59,6 +59,7 @@ describe("app viewers", () => {
       visibility: "named",
       sharedVersion: 2,
     });
+    await intend(query, "c");
     await publishVersion(
       query,
       { personId: ann, appId: flow, base: 2, manifest: manifest("c"), note: "v3", resolves: [] },

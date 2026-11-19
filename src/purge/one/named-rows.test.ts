@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../app/create-app";
-import { flow, newApp, run } from "../../app/fixture";
+import { flow, intend, newApp, run } from "../../app/fixture";
 import { newFile, storeFile } from "../../file/fixture";
 import { applyMemory } from "../../memory/apply-memory/apply-memory";
 import { ann, bus, database, note } from "../../memory/apply-memory/fixture";
@@ -102,6 +102,7 @@ describe("purgeOne leaves no row that names the thing", () => {
     const store = await database();
     const { query } = store;
 
+    await intend(query, "a");
     await createApp(query, newApp(), { id: crypto.randomUUID(), runId: run, model: "fake" });
     await append(store, ann, "comment", { appId: flow, title: "loop 流程圖", number: 1 });
     await append(store, ann, "takedown", { appId: flow, title: "loop 流程圖" });
