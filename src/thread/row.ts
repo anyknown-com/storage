@@ -19,7 +19,9 @@ export type ThreadKind =
   | "report"
   | "remind"
   | "summary"
-  | "notice";
+  | "notice"
+  | "resume"
+  | "takedown";
 
 export type ThreadRow = {
   personId: string;

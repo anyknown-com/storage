@@ -121,6 +121,7 @@ describe("migrate", () => {
       "0010_memory",
       "0011_signal",
       "0012_app",
+      "0015_release",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(await query("select name from migration order by name")).toEqual([
@@ -135,6 +136,7 @@ describe("migrate", () => {
       { name: "0010_memory" },
       { name: "0011_signal" },
       { name: "0012_app" },
+      { name: "0015_release" },
     ]);
   });
 
@@ -154,6 +156,7 @@ describe("migrate", () => {
       "0010_memory",
       "0011_signal",
       "0012_app",
+      "0015_release",
     ]);
     expect(await migrate(query)).toEqual([]);
   });
@@ -173,6 +176,7 @@ describe("migrate", () => {
       "0010_memory",
       "0011_signal",
       "0012_app",
+      "0015_release",
     ]);
     expect(await migrate(query)).toEqual([]);
   });
@@ -190,6 +194,7 @@ describe("migrate", () => {
       "0010_memory",
       "0011_signal",
       "0012_app",
+      "0015_release",
     ]);
     expect(await query("select indexdef from pg_indexes where indexname = 'thread_kind'")).toEqual([
       { indexdef: "CREATE INDEX thread_kind ON public.thread USING btree (person_id, kind, seq)" },
@@ -206,6 +211,7 @@ describe("migrate", () => {
       "0010_memory",
       "0011_signal",
       "0012_app",
+      "0015_release",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_action'"),
@@ -222,7 +228,12 @@ describe("migrate", () => {
 
     await applyFirst(query, 8);
 
-    expect(await migrate(query)).toEqual(["0010_memory", "0011_signal", "0012_app"]);
+    expect(await migrate(query)).toEqual([
+      "0010_memory",
+      "0011_signal",
+      "0012_app",
+      "0015_release",
+    ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_memory_opened'"),
     ).toEqual([
@@ -233,12 +244,12 @@ describe("migrate", () => {
     ]);
   });
 
-  it("applies only 0012_app on a database that has 0001 to 0011", async () => {
+  it("applies only 0012_app and later on a database that has 0001 to 0011", async () => {
     const query = database();
 
     await applyFirst(query, 10);
 
-    expect(await migrate(query)).toEqual(["0012_app"]);
+    expect(await migrate(query)).toEqual(["0012_app", "0015_release"]);
     expect(
       await query<{ table_name: string }>(
         `select table_name from information_schema.tables
@@ -248,20 +259,23 @@ describe("migrate", () => {
       { table_name: "app" },
       { table_name: "app_comment" },
       { table_name: "app_receipt" },
+      { table_name: "app_report" },
       { table_name: "app_version" },
       { table_name: "app_viewer" },
     ]);
   });
 
-  it("applies only 0011_signal on a database that has 0012_app", async () => {
+  it("applies only 0011_signal and later on a database that has 0012_app", async () => {
     const query = database();
 
     await applyOnly(
       query,
-      migrations.map(({ name }) => name).filter((name) => name !== "0011_signal"),
+      migrations
+        .map(({ name }) => name)
+        .filter((name) => !["0011_signal", "0015_release"].includes(name)),
     );
 
-    expect(await migrate(query)).toEqual(["0011_signal"]);
+    expect(await migrate(query)).toEqual(["0011_signal", "0015_release"]);
     expect(await migrate(query)).toEqual([]);
     expect(
       await query<{ indexname: string }>(
@@ -277,15 +291,94 @@ describe("migrate", () => {
     ).toEqual([{ data_type: "jsonb" }]);
   });
 
+  it("applies only 0015_release on a database that has 0001 to 0012", async () => {
+    const query = database();
+
+    await applyFirst(query, 11);
+
+    expect(await migrate(query)).toEqual(["0015_release"]);
+    expect(await migrate(query)).toEqual([]);
+    expect(
+      await query<{ table_name: string }>(
+        `select table_name from information_schema.tables
+         where table_schema = 'public'
+           and table_name in ('usage', 'pending_bytes', 'purge_job', 'app_report', 'push_subscription')
+         order by table_name`,
+      ),
+    ).toEqual([
+      { table_name: "app_report" },
+      { table_name: "pending_bytes" },
+      { table_name: "purge_job" },
+      { table_name: "push_subscription" },
+      { table_name: "usage" },
+    ]);
+    expect(
+      await query<{ table_name: string; column_name: string }>(
+        `select table_name, column_name from information_schema.columns
+         where table_schema = 'public'
+           and column_name in ('plan', 'plan_until', 'terms_version', 'terms_at', 'deleting_at',
+             'auth_user_id', 'purge_pending', 'taken_down_at', 'taken_down_reason', 'bytes')
+           and table_name in ('person', 'file', 'memory', 'signal', 'app', 'workspace')
+         order by table_name, column_name`,
+      ),
+    ).toEqual([
+      { table_name: "app", column_name: "purge_pending" },
+      { table_name: "app", column_name: "taken_down_at" },
+      { table_name: "app", column_name: "taken_down_reason" },
+      { table_name: "file", column_name: "purge_pending" },
+      { table_name: "memory", column_name: "purge_pending" },
+      { table_name: "person", column_name: "auth_user_id" },
+      { table_name: "person", column_name: "deleting_at" },
+      { table_name: "person", column_name: "plan" },
+      { table_name: "person", column_name: "plan_until" },
+      { table_name: "person", column_name: "terms_at" },
+      { table_name: "person", column_name: "terms_version" },
+      { table_name: "signal", column_name: "purge_pending" },
+      { table_name: "workspace", column_name: "bytes" },
+    ]);
+  });
+
+  it("gives a new person the free plan and refuses an unknown plan and a duplicate auth user", async () => {
+    const query = await withPeople();
+
+    expect(await query("select plan from person where id = $1", [ann])).toEqual([{ plan: "free" }]);
+    await expect(query("update person set plan = 'gold' where id = $1", [ann])).rejects.toThrow(
+      /person_plan_known/,
+    );
+    await query("update person set auth_user_id = 'u1' where id = $1", [ann]);
+    await expect(
+      query("update person set auth_user_id = 'u1' where id = $1", [bob]),
+    ).rejects.toThrow(/person_auth_user_id_key/);
+  });
+
+  it("refuses negative usage, empty pending bytes and a takedown without a reason", async () => {
+    const query = await withPeople();
+
+    await expect(
+      query(
+        "insert into usage (owner, day, kind, amount) values ('platform', '2026-11-19', 'spend', -1)",
+      ),
+    ).rejects.toThrow(/usage_amount_not_negative/);
+    await expect(
+      query("insert into pending_bytes (person_id, key, bytes) values ($1, 'k', 0)", [ann]),
+    ).rejects.toThrow(/pending_bytes_positive/);
+    await insertApp(query, row, 1, null);
+    await expect(
+      query("update app set taken_down_at = now() where id = $1", [row]),
+    ).rejects.toThrow(/app_taken_down_has_reason/);
+  });
+
   it("applies a missing lower number on a database that has a higher one", async () => {
     const query = database();
 
     await applyOnly(
       query,
-      migrations.map(({ name }) => name).filter((name) => name !== "0010_memory"),
+      migrations
+        .map(({ name }) => name)
+        .filter((name) => !["0010_memory", "0015_release"].includes(name)),
     );
 
-    expect(await migrate(query)).toEqual(["0010_memory"]);
+    expect(await migrate(query)).toEqual(["0010_memory", "0015_release"]);
     expect(await migrate(query)).toEqual([]);
   });
 
