@@ -262,6 +262,7 @@ export { admitUsage } from "./usage/admit-usage";
 export { readUsage } from "./usage/read-usage";
 export { settleUsage } from "./usage/settle-usage";
 export type { UsageCaps, UsageOwners, UsageReservation, UsageRow } from "./usage/usage";
+export { readVoiceSeconds } from "./voice-use/read-voice-seconds";
 export { reserveVoice } from "./voice-use/reserve-voice";
 export { settleVoice } from "./voice-use/settle-voice";
 export type { VoiceKind, VoiceReservation } from "./voice-use/types";
