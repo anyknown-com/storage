@@ -40,28 +40,28 @@ const keyOf = (use: PassUseProposal) => ({
 
 describe("claimPassUse", () => {
   it("moves an approved use to sending and returns the sealed bytes of that revision once", async () => {
-    const query = await database();
+    const store = await database();
 
-    await proposePassUse(query, authUse);
-    await approvePassUse(query, ann, authUse.actionId);
+    await proposePassUse(store, authUse);
+    await approvePassUse(store.query, ann, authUse.actionId);
 
-    expect(await claimPassUse(query, ann, goal, authUse.actionId)).toEqual({
+    expect(await claimPassUse(store, ann, goal, authUse.actionId)).toEqual({
       use: expect.objectContaining({ actionId: authUse.actionId, state: "sending", with: null }),
       item: siteClaimed,
     });
-    expect(await claimPassUse(query, ann, goal, authUse.actionId)).toEqual({
+    expect(await claimPassUse(store, ann, goal, authUse.actionId)).toEqual({
       refused: "not-open",
       state: "sending",
     });
   });
 
   it("returns both items for a provision", async () => {
-    const query = await database();
+    const store = await database();
 
-    await proposePassUse(query, provisionUse);
-    await approvePassUse(query, ann, provisionUse.actionId);
+    await proposePassUse(store, provisionUse);
+    await approvePassUse(store.query, ann, provisionUse.actionId);
 
-    expect(await claimPassUse(query, ann, goal, provisionUse.actionId)).toMatchObject({
+    expect(await claimPassUse(store, ann, goal, provisionUse.actionId)).toMatchObject({
       item: siteClaimed,
       with: {
         revision: 1,
@@ -72,50 +72,50 @@ describe("claimPassUse", () => {
   });
 
   it("refuses a use whose item or with item changed revision and keeps the row", async () => {
-    const query = await database();
+    const store = await database();
 
     for (const use of [authUse, provisionUse]) {
-      await proposePassUse(query, use);
-      await approvePassUse(query, ann, use.actionId);
+      await proposePassUse(store, use);
+      await approvePassUse(store.query, ann, use.actionId);
     }
 
-    await advanceItem(query, cloudflare);
+    await advanceItem(store, cloudflare);
 
-    expect(await claimPassUse(query, ann, goal, provisionUse.actionId)).toEqual({
+    expect(await claimPassUse(store, ann, goal, provisionUse.actionId)).toEqual({
       refused: "stale",
     });
 
-    await advanceItem(query, site);
+    await advanceItem(store, site);
 
-    expect(await claimPassUse(query, ann, goal, authUse.actionId)).toEqual({ refused: "stale" });
-    expect((await readPassUse(query, ann, authUse.actionId))?.state).toBe("approved");
+    expect(await claimPassUse(store, ann, goal, authUse.actionId)).toEqual({ refused: "stale" });
+    expect((await readPassUse(store, ann, authUse.actionId))?.state).toBe("approved");
   });
 
   it("claims a proposed use that a resolved grant covers", async () => {
-    const query = await database();
+    const store = await database();
 
-    for (const use of [authUse, provisionUse]) await proposePassUse(query, use);
+    for (const use of [authUse, provisionUse]) await proposePassUse(store, use);
 
-    expect(await claimPassUse(query, ann, goal, authUse.actionId)).toEqual({
+    expect(await claimPassUse(store, ann, goal, authUse.actionId)).toEqual({
       refused: "not-approved",
     });
 
-    await insertPassGrant(query, keyOf(authUse));
+    await insertPassGrant(store, keyOf(authUse));
 
-    const { id } = await insertPassGrant(query, keyOf(provisionUse));
+    const { id } = await insertPassGrant(store, keyOf(provisionUse));
 
-    await markGrantUnresolved(query, ann, id);
+    await markGrantUnresolved(store.query, ann, id);
 
-    expect(await claimPassUse(query, ann, goal, authUse.actionId)).toMatchObject({
+    expect(await claimPassUse(store, ann, goal, authUse.actionId)).toMatchObject({
       item: siteClaimed,
     });
-    expect(await claimPassUse(query, ann, goal, provisionUse.actionId)).toEqual({
+    expect(await claimPassUse(store, ann, goal, provisionUse.actionId)).toEqual({
       refused: "not-approved",
     });
   });
 
   it("does not claim a GET with an extra header on a grant for the same GET without it", async () => {
-    const query = await database();
+    const store = await database();
     const headers = { "notion-version": "2022-06-28" };
 
     const headed = {
@@ -124,31 +124,31 @@ describe("claimPassUse", () => {
       arguments: { ...authUse.arguments, headers },
     };
 
-    for (const use of [authUse, headed]) await proposePassUse(query, use);
+    for (const use of [authUse, headed]) await proposePassUse(store, use);
 
-    await insertPassGrant(query, keyOf(authUse));
+    await insertPassGrant(store, keyOf(authUse));
 
-    expect(await claimPassUse(query, ann, goal, headed.actionId)).toEqual({
+    expect(await claimPassUse(store, ann, goal, headed.actionId)).toEqual({
       refused: "not-approved",
     });
-    expect(await claimPassUse(query, ann, goal, authUse.actionId)).toMatchObject({
+    expect(await claimPassUse(store, ann, goal, authUse.actionId)).toMatchObject({
       item: siteClaimed,
     });
   });
 
   it("does not claim for another person, a missing use or a person being deleted", async () => {
-    const query = await database();
+    const store = await database();
 
-    await proposePassUse(query, authUse);
-    await approvePassUse(query, ann, authUse.actionId);
+    await proposePassUse(store, authUse);
+    await approvePassUse(store.query, ann, authUse.actionId);
 
-    expect(await claimPassUse(query, bob, goal, authUse.actionId)).toEqual({
+    expect(await claimPassUse(store, bob, goal, authUse.actionId)).toEqual({
       refused: "not-approved",
     });
 
-    await closePerson(query, ann);
+    await closePerson(store, ann);
 
-    expect(await claimPassUse(query, ann, goal, authUse.actionId)).toEqual({ refused: "closed" });
-    expect((await readPassUse(query, ann, authUse.actionId))?.state).toBe("approved");
+    expect(await claimPassUse(store, ann, goal, authUse.actionId)).toEqual({ refused: "closed" });
+    expect((await readPassUse(store, ann, authUse.actionId))?.state).toBe("approved");
   });
 });

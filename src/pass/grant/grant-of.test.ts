@@ -6,12 +6,12 @@ import { insertPassGrant } from "./insert-pass-grant";
 
 describe("grantOf", () => {
   it("finds the grant of the exact key, with the recipient keys in any order", async () => {
-    const query = await passDatabase();
-    const { id } = await insertPassGrant(query, grantKey());
+    const store = await passDatabase();
+    const { id } = await insertPassGrant(store, grantKey());
 
     expect(
       await grantOf(
-        query,
+        store,
         grantKey({
           recipient: { headers: {}, url: "https://api.example.com/me?a=1", method: "GET" },
         }),
@@ -20,9 +20,9 @@ describe("grantOf", () => {
   });
 
   it("finds nothing when one part of the key differs", async () => {
-    const query = await passDatabase();
+    const store = await passDatabase();
 
-    await insertPassGrant(query, grantKey());
+    await insertPassGrant(store, grantKey());
 
     for (const change of [
       { personId: bob },
@@ -32,7 +32,7 @@ describe("grantOf", () => {
       { recipient: { method: "HEAD", url: "https://api.example.com/me?a=1" } },
       { recipient: { method: "GET", url: "https://api.example.com/me" } },
     ]) {
-      expect(await grantOf(query, grantKey(change))).toBeNull();
+      expect(await grantOf(store, grantKey(change))).toBeNull();
     }
   });
 });

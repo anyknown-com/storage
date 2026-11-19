@@ -8,22 +8,22 @@ import { readPassUse } from "./read-pass-use";
 
 describe("endPassUse", () => {
   it("ends a sending use with its outcome, only from sending", async () => {
-    const query = await database();
+    const store = await database();
 
-    await proposePassUse(query, authUse);
+    await proposePassUse(store, authUse);
 
-    expect(await endPassUse(query, ann, goal, authUse.actionId, "done")).toBe(false);
+    expect(await endPassUse(store, ann, goal, authUse.actionId, "done")).toBe(false);
 
-    await approvePassUse(query, ann, authUse.actionId);
-    await claimPassUse(query, ann, goal, authUse.actionId);
+    await approvePassUse(store.query, ann, authUse.actionId);
+    await claimPassUse(store, ann, goal, authUse.actionId);
 
-    expect(await endPassUse(query, ann, goal, authUse.actionId, "failed", { code: "x" })).toBe(
-      true,
-    );
-    expect(await endPassUse(query, ann, goal, authUse.actionId, "done")).toBe(false);
-    expect(await readPassUse(query, ann, authUse.actionId)).toMatchObject({
+    expect(
+      await endPassUse(store, ann, goal, authUse.actionId, "failed", { code: "x", body: "denied" }),
+    ).toBe(true);
+    expect(await endPassUse(store, ann, goal, authUse.actionId, "done")).toBe(false);
+    expect(await readPassUse(store, ann, authUse.actionId)).toMatchObject({
       state: "failed",
-      outcome: { code: "x" },
+      outcome: { code: "x", body: "denied" },
       endedAt: expect.any(Date),
     });
   });

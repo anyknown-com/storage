@@ -6,23 +6,23 @@ import { readPassUse } from "./read-pass-use";
 
 describe("approvePassUse", () => {
   it("approves a proposed use of the same person once", async () => {
-    const query = await database();
+    const store = await database();
 
-    await proposePassUse(query, authUse);
+    await proposePassUse(store, authUse);
 
-    expect(await approvePassUse(query, bob, authUse.actionId)).toBe(false);
-    expect(await approvePassUse(query, ann, authUse.actionId)).toBe(true);
-    expect(await approvePassUse(query, ann, authUse.actionId)).toBe(false);
-    expect((await readPassUse(query, ann, authUse.actionId))?.state).toBe("approved");
+    expect(await approvePassUse(store.query, bob, authUse.actionId)).toBe(false);
+    expect(await approvePassUse(store.query, ann, authUse.actionId)).toBe(true);
+    expect(await approvePassUse(store.query, ann, authUse.actionId)).toBe(false);
+    expect((await readPassUse(store, ann, authUse.actionId))?.state).toBe("approved");
   });
 
   it("approves nothing for a person being deleted", async () => {
-    const query = await database();
+    const store = await database();
 
-    await proposePassUse(query, authUse);
-    await closePerson(query, ann);
+    await proposePassUse(store, authUse);
+    await closePerson(store, ann);
 
-    expect(await approvePassUse(query, ann, authUse.actionId)).toBe(false);
-    expect((await readPassUse(query, ann, authUse.actionId))?.state).toBe("proposed");
+    expect(await approvePassUse(store.query, ann, authUse.actionId)).toBe(false);
+    expect((await readPassUse(store, ann, authUse.actionId))?.state).toBe("proposed");
   });
 });

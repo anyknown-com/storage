@@ -1,23 +1,27 @@
-import type { Query } from "../../query";
+import type { Store } from "../../store";
 import { claimStatement } from "./claim-statement";
 import { claimedOf } from "./claimed-of";
+import { coveringGrantsOf } from "./covering-grants-of";
+import { openUse } from "./open-use";
 import { personClosed } from "./person-closed";
 import type { ClaimRow, PassUseClaim, PassUseRefusal } from "./types";
 import { useOf } from "./use-of";
 
 export async function claimPassUse(
-  query: Query,
+  store: Store,
   personId: string,
   goalId: string,
   actionId: string,
 ): Promise<PassUseClaim | PassUseRefusal> {
-  const rows = await query<ClaimRow>(claimStatement, [personId, goalId, actionId]).catch(
-    (error: unknown) => {
+  const covering = await coveringGrantsOf(store, personId, goalId, actionId);
+
+  const rows = await store
+    .query<ClaimRow>(claimStatement, [personId, goalId, actionId, covering])
+    .catch((error: unknown) => {
       if (personClosed(error)) return null;
 
       throw error;
-    },
-  );
+    });
 
   if (!rows) return { refused: "closed" };
 
@@ -31,7 +35,7 @@ export async function claimPassUse(
   if (!item) return { refused: "stale" };
 
   return {
-    use: useOf(item),
+    use: await openUse(store, useOf(item)),
     item: claimedOf(item),
     ...(withItem && { with: claimedOf(withItem) }),
   };

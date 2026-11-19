@@ -1,4 +1,3 @@
-import { recipientSql } from "./recipient-sql";
 import { useColumns } from "./use-columns";
 
 const lockedItem = (role: string, itemId: string, field: string) => `select '${role}' as role,
@@ -18,10 +17,8 @@ export const claimStatement = `with open as (select pass_person_open($1)),
   item as (${lockedItem("item", "item_id", "field")}),
   with_item as (${lockedItem("with", "with_item_id", "with_field")}),
   covering as (
-    select g.unresolved from used as u join pass_grant as g
-      on g.person_id = u.person_id and g.goal_id = u.goal_id and g.item_id = u.item_id
-      and g.revision = u.revision and g.field = u.field and g.kind = u.kind
-      and g.recipient = ${recipientSql("u")}
+    select g.unresolved from pass_grant as g
+    where g.person_id = $1 and g.id = any($4::uuid[])
     for share of g
   ),
   verdict as (

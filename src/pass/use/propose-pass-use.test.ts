@@ -5,15 +5,15 @@ import { proposePassUse } from "./propose-pass-use";
 
 describe("proposePassUse", () => {
   it("stores a use once and returns the stored state for the same arguments", async () => {
-    const query = await database();
+    const store = await database();
 
-    expect(await proposePassUse(query, authUse)).toEqual({ state: "proposed" });
-    expect(await proposePassUse(query, provisionUse)).toEqual({ state: "proposed" });
+    expect(await proposePassUse(store, authUse)).toEqual({ state: "proposed" });
+    expect(await proposePassUse(store, provisionUse)).toEqual({ state: "proposed" });
 
-    await approvePassUse(query, ann, authUse.actionId);
+    await approvePassUse(store.query, ann, authUse.actionId);
 
     expect(
-      await proposePassUse(query, {
+      await proposePassUse(store, {
         ...authUse,
         arguments: { url: "https://api.example.com/me", method: "GET" },
       }),
@@ -21,18 +21,18 @@ describe("proposePassUse", () => {
   });
 
   it("refuses other arguments for the same action", async () => {
-    const query = await database();
+    const store = await database();
 
-    for (const use of [authUse, provisionUse]) await proposePassUse(query, use);
+    for (const use of [authUse, provisionUse]) await proposePassUse(store, use);
 
     expect(
-      await proposePassUse(query, {
+      await proposePassUse(store, {
         ...authUse,
         arguments: { method: "GET", url: "https://api.example.com/other" },
       }),
     ).toBe("conflict");
     expect(
-      await proposePassUse(query, {
+      await proposePassUse(store, {
         ...provisionUse,
         with: { itemId: provisionUse.itemId, revision: 1, field: "token" },
       }),
@@ -40,11 +40,11 @@ describe("proposePassUse", () => {
   });
 
   it("stores nothing for a person being deleted", async () => {
-    const query = await database();
+    const store = await database();
 
-    await closePerson(query, ann);
+    await closePerson(store, ann);
 
-    expect(await proposePassUse(query, authUse)).toBe("closed");
-    expect(await query("select 1 from pass_use")).toEqual([]);
+    expect(await proposePassUse(store, authUse)).toBe("closed");
+    expect(await store.query("select 1 from pass_use")).toEqual([]);
   });
 });

@@ -7,23 +7,23 @@ import { markGrantUnresolved } from "./mark-grant-unresolved";
 
 describe("markGrantUnresolved", () => {
   it("marks the grant of the person", async () => {
-    const query = await passDatabase();
-    const { id } = await insertPassGrant(query, grantKey());
+    const store = await passDatabase();
+    const { id } = await insertPassGrant(store, grantKey());
 
-    await markGrantUnresolved(query, bob, id);
-    expect(await grantOf(query, grantKey())).toEqual({ id, unresolved: false });
+    await markGrantUnresolved(store.query, bob, id);
+    expect(await grantOf(store, grantKey())).toEqual({ id, unresolved: false });
 
-    await markGrantUnresolved(query, ann, id);
-    expect(await grantOf(query, grantKey())).toEqual({ id, unresolved: true });
+    await markGrantUnresolved(store.query, ann, id);
+    expect(await grantOf(store, grantKey())).toEqual({ id, unresolved: true });
   });
 
   it("keeps the mark when the same grant is inserted again", async () => {
-    const query = await passDatabase();
-    const { id } = await insertPassGrant(query, grantKey());
+    const store = await passDatabase();
+    const { id } = await insertPassGrant(store, grantKey());
 
-    await markGrantUnresolved(query, ann, id);
-    await insertPassGrant(query, grantKey());
+    await markGrantUnresolved(store.query, ann, id);
+    await insertPassGrant(store, grantKey());
 
-    expect(await grantOf(query, grantKey())).toEqual({ id, unresolved: true });
+    expect(await grantOf(store, grantKey())).toEqual({ id, unresolved: true });
   });
 });
