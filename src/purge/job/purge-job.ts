@@ -1,0 +1,31 @@
+export type PurgeWhat = "file" | "memory" | "signal" | "app" | "account";
+
+export type PurgeInventory = {
+  keys: string[];
+  prefixes: string[];
+  appIds: string[];
+  workspaceScopes: string[];
+  // Polar's customer external_id is the Better Auth user id, so these are the billing ids too.
+  authUserIds: string[];
+};
+
+// target: the file, memory, signal or app id, or the person id for an account job
+export type NewPurgeJob = {
+  personId: string;
+  id: string;
+  what: PurgeWhat;
+  target: string;
+  inventory: PurgeInventory;
+};
+
+export type PurgeJob = NewPurgeJob & {
+  step: number;
+  state: "open" | "done";
+  attempts: number;
+  error: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export const columns = `person_id as "personId", id, what, target, inventory, step, state, attempts,
+  error, created_at as "createdAt", updated_at as "updatedAt"`;
