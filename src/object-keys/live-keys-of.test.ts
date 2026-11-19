@@ -101,6 +101,27 @@ describe("liveKeysOf", () => {
     ).toEqual([output, manifest, asked].toSorted());
   });
 
+  it("answers a push manifest only while its question is open or its action has not ended", async () => {
+    const query = await database();
+    const manifest = `actions/${ann}/${action}.objects.json`;
+    const args = { manifestKey: manifest };
+    const question = await addThreadRow(query, "question", { action: { id: action, args } });
+
+    expect(await liveKeysOf(query, [manifest])).toEqual([manifest]);
+
+    await addThreadRow(query, "answer", { target: question });
+
+    expect(await liveKeysOf(query, [manifest])).toEqual([]);
+
+    await addThreadRow(query, "action", { actionId: action, args, state: "pending" });
+
+    expect(await liveKeysOf(query, [manifest])).toEqual([manifest]);
+
+    await addThreadRow(query, "action", { actionId: action, args, state: "done" });
+
+    expect(await liveKeysOf(query, [manifest])).toEqual([]);
+  });
+
   it("answers nothing for keys outside every place", async () => {
     const query = await database();
 

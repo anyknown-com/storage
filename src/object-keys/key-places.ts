@@ -8,6 +8,10 @@ const isOpen = `not exists (select from thread as a where a.person_id = q.person
   and (a.kind = 'answer' and a.body->>'target' = q.id::text
     or a.kind = 'input' and a.body->>'question' = q.id::text))`;
 
+const notEnded = `not exists (select from thread as e where e.person_id = t.person_id
+  and e.kind = 'action' and e.body->>'actionId' = t.body->>'actionId'
+  and e.body->>'state' not in ('pending', 'sending', 'waiting'))`;
+
 export const keyPlaces = {
   file: {
     column: "file.key",
@@ -51,9 +55,11 @@ export const keyPlaces = {
   "push-manifest": {
     column: "thread.body",
     names: `k.part[1] = 'actions'
-      and exists (select from thread as t
-        where t.person_id = k.second_id
-          and (t.kind = 'action' and t.body->'args'->>'manifestKey' = k.key
-            or t.kind = 'question' and t.body->'action'->'args'->>'manifestKey' = k.key))`,
+      and (exists (select from thread as q
+          where q.person_id = k.second_id and q.kind = 'question'
+            and q.body->'action'->'args'->>'manifestKey' = k.key and ${isOpen})
+        or exists (select from thread as t
+          where t.person_id = k.second_id and t.kind = 'action'
+            and t.body->'args'->>'manifestKey' = k.key and ${notEnded}))`,
   },
 } as const satisfies Record<string, KeyPlace>;
