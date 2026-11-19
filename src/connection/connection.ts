@@ -1,4 +1,4 @@
-export type ConnectionMethod = "key" | "subscription";
+export type ConnectionMethod = "key" | "subscription" | "oauth";
 
 export type ConnectionState = "ok" | "failed";
 
