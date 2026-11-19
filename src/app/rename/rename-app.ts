@@ -4,7 +4,7 @@ import { writeReceipt } from "../receipt/write-receipt";
 import { slugHeldByOther } from "../slug-held";
 import type { AppRename, AppRenameResult } from "./types";
 
-const statement = `with ${receiptOf("app-rename", "select id from app where person_id = $1 and id = $3")},
+const statement = `with ${receiptOf("app-rename", "select id from app where person_id = $1 and id = $3 and not purge_pending")},
   old as (select slug from app where id = (select app_id from receipt)),
   moved as (
     update app set slug = $4, updated_at = now() where id = (select app_id from receipt)

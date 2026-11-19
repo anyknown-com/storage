@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { createPurgeJob } from "../../purge/job/create-purge-job";
 import type { Query } from "../../query";
 import { readRows } from "../../thread/read-rows";
 import { applyMemory } from "../apply-memory/apply-memory";
 import { ann, bob, bus, busBoth, database, goal, note } from "../apply-memory/fixture";
+import { readMemories } from "../read-memories/read-memories";
+import { searchMemories } from "../search-memories/search-memories";
 import { readMemory } from "./read-memory";
 
 const third = "00000000-0000-0000-0000-0000000000d3";
@@ -119,5 +122,23 @@ describe("readMemory", () => {
     const query = await stored();
 
     expect(await readMemory(query, bob, bus)).toBeNull();
+  });
+
+  it("reads every version of a memory as gone once its purge is pending", async () => {
+    const query = await stored();
+
+    await replace(query, bus, busBoth, "306 和 307 都看");
+    await createPurgeJob(query, {
+      personId: ann,
+      id: crypto.randomUUID(),
+      what: "memory",
+      target: bus,
+      inventory: { keys: [], prefixes: [], appIds: [], workspaceScopes: [], authUserIds: [] },
+    });
+
+    expect(await readMemory(query, ann, bus)).toBeNull();
+    expect(await readMemory(query, ann, busBoth)).toBeNull();
+    expect(await readMemories(query, ann)).toEqual([]);
+    expect(await searchMemories(query, ann, ["307"], null, 10)).toEqual([]);
   });
 });

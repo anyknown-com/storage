@@ -28,7 +28,7 @@ const chain = `with recursive chain (id, depth) as (
   )
   ${memorySelect(null)}
   join chain as c on c.id = m.id
-  where m.person_id = $1
+  where m.person_id = $1 and not m.purge_pending
   order by c.depth`;
 
 const from = `select ${columns} from thread where person_id = $1 and seq = $2`;

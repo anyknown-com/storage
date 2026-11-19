@@ -14,7 +14,7 @@ const select = `with recursive shown (item_id, parent_id) as (
     where person_id = $1
       and (state in ('todo', 'doing')
         or id = $2::uuid
-        or id in (select scope_id from memory where person_id = $1))
+        or id in (select scope_id from memory where person_id = $1 and not purge_pending))
     union
     select p.id, p.parent_id from item as p join shown as s on p.id = s.parent_id
     where p.person_id = $1

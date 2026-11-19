@@ -40,7 +40,7 @@ export type Memory = {
 };
 
 const select = `${memorySelect(300)}
-  where m.person_id = $1 and m.state = 'live'
+  where m.person_id = $1 and m.state = 'live' and not m.purge_pending
   order by m.created_at desc, m.id`;
 
 export async function readMemories(query: Query, personId: string): Promise<Memory[]> {

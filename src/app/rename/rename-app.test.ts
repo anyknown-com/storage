@@ -56,4 +56,15 @@ describe("renameApp", () => {
     expect(await readAppBySlug(query, "last-flow")).toMatchObject({ id: flow });
     expect(await readAppBySlug(query, "taken-one")).toMatchObject({ id: other });
   });
+
+  it("refuses an app whose purge is pending", async () => {
+    const query = await withApp();
+
+    await query("update app set purge_pending = true where id = $1", [flow]);
+
+    expect(await renameApp(query, rename("new-flow"))).toBeNull();
+    expect(await query("select slug from app where id = $1", [flow])).toEqual([
+      { slug: "loop-flow" },
+    ]);
+  });
 });

@@ -13,7 +13,7 @@ const select = `select a.id, a.visibility, a.version, a.shared_version as "share
     coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'resolved', c.resolved_at is not null)
         order by c.created_at, c.id)
       from app_comment as c where c.app_id = a.id), '[]') as comments
-  from app as a where a.person_id = $1 and a.id = $2`;
+  from app as a where a.person_id = $1 and a.id = $2 and not a.purge_pending`;
 
 export async function readAppState(
   query: Query,

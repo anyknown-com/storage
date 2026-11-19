@@ -9,6 +9,7 @@ const select = `with ranked as (
       select array(
         select f.name from memory_file as mf
         join file as f on f.person_id = mf.person_id and f.id = mf.file_id
+          and not f.purge_pending
         where mf.person_id = m.person_id and mf.memory_id = m.id
         union all
         select l->>'name' from jsonb_array_elements(m.links) as l
@@ -25,7 +26,7 @@ const select = `with ranked as (
         or exists (select 1 from unnest(n.names) as x(name)
           where position(lower(t.term) in lower(x.name)) > 0)
     ) as h
-    where m.person_id = $1 and m.state = 'live' and h.found > 0
+    where m.person_id = $1 and m.state = 'live' and not m.purge_pending and h.found > 0
       and ($3::uuid[] is null
         or exists (select 1 from unnest($3::uuid[]) as s(id) where s.id is not distinct from m.scope_id))
     order by h.found desc, h.titled desc, m.created_at desc, m.id

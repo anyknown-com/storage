@@ -1,7 +1,7 @@
 import type { Query } from "../query";
 import { columns, type StoredApp } from "./app";
 
-const select = `select ${columns} from app where person_id = $1 and id = $2`;
+const select = `select ${columns} from app where person_id = $1 and id = $2 and not purge_pending`;
 
 export async function readApp(
   query: Query,

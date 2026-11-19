@@ -118,6 +118,16 @@ describe("readMemories", () => {
     expect(await readMemories(query, bob)).toEqual([]);
   });
 
+  it("leaves out an attached file whose purge is pending", async () => {
+    const query = await stored();
+
+    await query("update file set purge_pending = true where id = $1", [prompt]);
+
+    const [memory] = await readMemories(query, ann);
+
+    expect(memory.attachments.map(({ kind }) => kind)).toEqual(["link"]);
+  });
+
   it("counts uses through the thread_memory_opened index", async () => {
     const query = await stored();
     const statements: string[] = [];

@@ -7,7 +7,7 @@ import type { AppResolution } from "./types";
 const statement = `with ${receiptOf(
   "app-resolve",
   `select c.id from app_comment as c join app as a on a.id = c.app_id
-    where a.person_id = $1 and c.app_id = $3 and c.id = $4`,
+    where a.person_id = $1 and c.app_id = $3 and c.id = $4 and not a.purge_pending`,
 )},
   resolved as (
     update app_comment set resolved_at = case when $5 then coalesce(resolved_at, now()) end

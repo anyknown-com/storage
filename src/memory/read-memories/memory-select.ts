@@ -13,6 +13,7 @@ export function memorySelect(cut: number | null): string {
           'file', jsonb_build_object('id', f.id, 'name', f.name, 'mediaType', f.media_type,
             'size', f.size, 'width', f.width, 'height', f.height)) as attachment
         from memory_file as mf join file as f on f.person_id = mf.person_id and f.id = mf.file_id
+          and not f.purge_pending
         where mf.person_id = m.person_id and mf.memory_id = m.id
         union all
         select (l->>'addedAt')::timestamptz, l->>'name', jsonb_build_object('kind', 'link',

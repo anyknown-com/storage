@@ -23,4 +23,12 @@ describe("takeDownApp", () => {
     ]);
     expect(await takeDownApp(query, crypto.randomUUID(), "phishing")).toBeNull();
   });
+
+  it("refuses an app whose purge is pending", async () => {
+    const query = await withApp();
+
+    await query("update app set purge_pending = true where id = $1", [flow]);
+
+    expect(await takeDownApp(query, flow, "phishing")).toBeNull();
+  });
 });
