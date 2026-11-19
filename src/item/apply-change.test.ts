@@ -208,6 +208,22 @@ describe("applyChange", () => {
     );
   });
 
+  it("keeps the origin on a person move, which only approves a move the ai asked for", async () => {
+    const query = await database();
+    const origin = { signal: "00000000-0000-0000-0000-0000000000c1" };
+
+    await applyChange(query, add(ann, first, { origin }));
+
+    const moved = await applyChange(query, {
+      ...add(ann, second, { rank: "b" }),
+      op: "move",
+      by: "person",
+      fields: ["rank"],
+    });
+
+    expect(moved.item.origin).toEqual(origin);
+  });
+
   it("updates the item with a second outline row and its seq", async () => {
     const query = await database();
 

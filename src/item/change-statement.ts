@@ -11,7 +11,7 @@ const ctes = `with next as (
       case when prev.state = $11::text then prev.state_at
         else ${nowAtJsDatePrecision} end as state_at,
       coalesce(prev.created_at, ${nowAtJsDatePrecision}) as created_at,
-      case when $19::text = 'person' then null
+      case when $19::text = 'person' and $18::text = 'set' then null
         else coalesce($23::jsonb, prev.origin, case when $18::text = 'add' then parent.origin end)
         end as origin
     from (values (1)) as one (x)
