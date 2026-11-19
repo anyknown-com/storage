@@ -79,8 +79,8 @@ describe("liveKeysOf", () => {
 
   it("answers an action's output key and a push manifest key an action or question names", async () => {
     const query = await database();
-    const output = `actions/${ann}/${action}`;
-    const manifest = `${output}.objects.json`;
+    const output = `actions/${ann}/${action}/${other}`;
+    const manifest = `actions/${ann}/${action}.objects.json`;
     const asked = `actions/${ann}/${other}.objects.json`;
 
     await addThreadRow(query, "action", {
@@ -91,7 +91,15 @@ describe("liveKeysOf", () => {
     await addThreadRow(query, "question", { action: { id: other, args: { manifestKey: asked } } });
 
     expect(
-      (await liveKeysOf(query, [output, manifest, asked, `actions/${ann}/${other}`])).toSorted(),
+      (
+        await liveKeysOf(query, [
+          output,
+          manifest,
+          asked,
+          `actions/${ann}/${other}`,
+          `actions/${ann}/${action}/${file}`,
+        ])
+      ).toSorted(),
     ).toEqual([output, manifest, asked].toSorted());
   });
 

@@ -6,6 +6,7 @@ export type {
   ActionSummary,
 } from "./action/action";
 export { readOpenActions } from "./action/read-open-actions";
+export { readOutputKey } from "./action/read-output-key";
 export type {
   AppBody,
   AppBy,
