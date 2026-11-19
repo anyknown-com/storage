@@ -125,4 +125,25 @@ describe("commitWorkspaceAction", () => {
     });
     expect(await query("select key from pending_bytes")).toEqual([]);
   });
+
+  it("stores a row that names an output only while the output's intent is there, and consumes it", async () => {
+    const query = await database();
+    const stored = await insertWorkspace(query, emptyRow);
+    const outputKey = `actions/${ann}/${action}/output`;
+    const row = actionRow();
+    const named = { ...row, body: { ...row.body, outputKey } };
+    const revision = stored?.revision ?? stale;
+
+    expect(await commitWorkspaceAction(query, emptyRow, revision, named)).toBeNull();
+
+    await query("insert into pending_bytes (person_id, key, bytes) values ($1, $2, 1)", [
+      ann,
+      outputKey,
+    ]);
+
+    expect(await commitWorkspaceAction(query, emptyRow, revision, named)).toMatchObject({
+      row: { body: { outputKey } },
+    });
+    expect(await query("select key from pending_bytes")).toEqual([]);
+  });
 });
