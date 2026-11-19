@@ -139,6 +139,7 @@ export type { Plan } from "./person-plan/person-plan";
 export { setAuthUser } from "./person-plan/set-auth-user";
 export { setPlan } from "./person-plan/set-plan";
 export { setTerms } from "./person-plan/set-terms";
+export { readPersonOf, type ExistingPerson } from "./person/read-person/read-person-of";
 export { advanceJob } from "./purge/job/advance-job";
 export { createPurgeJob } from "./purge/job/create-purge-job";
 export { failJob } from "./purge/job/fail-job";
