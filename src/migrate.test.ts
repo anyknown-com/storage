@@ -128,6 +128,7 @@ describe("migrate", () => {
       "0021_app_version_shared_at",
       "0022_person_key",
       "0023_file_markers",
+      "0025_auth_rows_unreadable",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(await query("select name from migration order by name")).toEqual([
@@ -149,6 +150,7 @@ describe("migrate", () => {
       { name: "0021_app_version_shared_at" },
       { name: "0022_person_key" },
       { name: "0023_file_markers" },
+      { name: "0025_auth_rows_unreadable" },
     ]);
   });
 
@@ -175,6 +177,7 @@ describe("migrate", () => {
       "0021_app_version_shared_at",
       "0022_person_key",
       "0023_file_markers",
+      "0025_auth_rows_unreadable",
     ]);
     expect(await migrate(query)).toEqual([]);
   });
@@ -201,6 +204,7 @@ describe("migrate", () => {
       "0021_app_version_shared_at",
       "0022_person_key",
       "0023_file_markers",
+      "0025_auth_rows_unreadable",
     ]);
     expect(await migrate(query)).toEqual([]);
   });
@@ -225,6 +229,7 @@ describe("migrate", () => {
       "0021_app_version_shared_at",
       "0022_person_key",
       "0023_file_markers",
+      "0025_auth_rows_unreadable",
     ]);
     expect(await query("select indexdef from pg_indexes where indexname = 'thread_kind'")).toEqual([
       { indexdef: "CREATE INDEX thread_kind ON public.thread USING btree (person_id, kind, seq)" },
@@ -248,6 +253,7 @@ describe("migrate", () => {
       "0021_app_version_shared_at",
       "0022_person_key",
       "0023_file_markers",
+      "0025_auth_rows_unreadable",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_action'"),
@@ -275,6 +281,7 @@ describe("migrate", () => {
       "0021_app_version_shared_at",
       "0022_person_key",
       "0023_file_markers",
+      "0025_auth_rows_unreadable",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_memory_opened'"),
@@ -300,6 +307,7 @@ describe("migrate", () => {
       "0021_app_version_shared_at",
       "0022_person_key",
       "0023_file_markers",
+      "0025_auth_rows_unreadable",
     ]);
     expect(
       await query<{ table_name: string }>(
@@ -377,6 +385,7 @@ describe("migrate", () => {
       "0021_app_version_shared_at",
       "0022_person_key",
       "0023_file_markers",
+      "0025_auth_rows_unreadable",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(
@@ -556,6 +565,34 @@ describe("migrate", () => {
     await expect(insertApp(query, row, 1, 2)).rejects.toThrow(/app_shared_not_after_newest/);
     await insertApp(query, row, 2, 2);
     await expect(insertApp(query, other, 1, null)).rejects.toThrow(/app_slug_key/);
+  });
+
+  it("clears the stored Google tokens and the outstanding sign-in codes when it adds 0025", async () => {
+    const query = database();
+
+    await applyOnly(
+      query,
+      migrations.map(({ name }) => name).filter((name) => name !== "0025_auth_rows_unreadable"),
+    );
+    await query(
+      `insert into "user" (id, name, email, "emailVerified") values ('u', 'Me', 'me@example.com', true)`,
+    );
+    await query(
+      `insert into "account" (id, "accountId", "providerId", "userId", "accessToken", "refreshToken", "idToken", "updatedAt")
+       values ('a', 'g', 'google', 'u', 'access', 'refresh', 'id', now())`,
+    );
+    await query(
+      `insert into "verification" (id, identifier, value, "expiresAt") values
+       ('code', 'sign-in-otp-me@example.com', 'hash:0', now()),
+       ('token', 'one-time-token:abc', 'session', now()),
+       ('desktop', 'desktop-attempt:state', 'verifier', now())`,
+    );
+
+    expect(await migrate(query)).toEqual(["0025_auth_rows_unreadable"]);
+    expect(
+      await query(`select "providerId", "accessToken", "refreshToken", "idToken" from "account"`),
+    ).toEqual([{ providerId: "google", accessToken: null, refreshToken: null, idToken: null }]);
+    expect(await query(`select id from "verification"`)).toEqual([{ id: "desktop" }]);
   });
 
   it("creates the Better Auth tables with their columns", async () => {

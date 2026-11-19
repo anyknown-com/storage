@@ -581,4 +581,11 @@ from app as a where a.id = v.app_id and a.shared_version = v.version;
 create index file_lost_unreported on file (person_id) where lost_at is not null and lost_reported_at is null;
 `,
   },
+  {
+    name: "0025_auth_rows_unreadable",
+    sql: `update "account" set "accessToken" = null, "refreshToken" = null, "idToken" = null;
+
+delete from "verification" where "identifier" like 'sign-in-otp-%' or "identifier" like 'one-time-token:%';
+`,
+  },
 ];
