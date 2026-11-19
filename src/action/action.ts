@@ -10,7 +10,9 @@ export type ActionState =
   | "denied"
   | "canceled"
   | "interrupted"
-  | "unknown";
+  | "unknown"
+  | "waiting"
+  | "refused";
 
 export type ActionSummary = {
   files?: { path: string; added: number; removed: number }[];
@@ -32,6 +34,7 @@ export type ActionBody = {
   state: ActionState;
   at?: string;
   reason?: "never" | "connection" | "stale";
+  code?: string;
   summary?: ActionSummary;
   output?: string;
   outputKey?: string;

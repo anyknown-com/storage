@@ -34,6 +34,18 @@ describe("readOpenActions", () => {
     });
   });
 
+  it("returns an action whose newest row is waiting, with no outcome yet", async () => {
+    const query = await database();
+
+    await appended(query, ann, "action", actionBody(mail, "waiting"));
+    await appended(query, ann, "action", actionBody(push, "waiting"));
+    await appended(query, ann, "action", { ...actionBody(push, "refused"), code: "stale" });
+
+    const open = await readOpenActions(query, ann);
+
+    expect(open.map(({ body }) => [body.actionId, body.state])).toEqual([[mail, "waiting"]]);
+  });
+
   it("does not return an action whose newest row is done", async () => {
     const query = await database();
 

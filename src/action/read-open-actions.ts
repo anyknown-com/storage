@@ -7,7 +7,7 @@ const select = `select * from (
     where person_id = $1 and kind = 'action'
     order by body->>'actionId', seq desc
   ) as a
-  where body->>'state' in ('pending', 'sending')
+  where body->>'state' in ('pending', 'sending', 'waiting')
   order by seq`;
 
 export function readOpenActions(query: Query, personId: string): Promise<ActionRow[]> {
