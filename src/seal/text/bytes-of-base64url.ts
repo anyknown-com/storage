@@ -1,5 +1,8 @@
 export function bytesOfBase64url(text: string) {
   const binary = atob(text.replaceAll("-", "+").replaceAll("_", "/"));
+  const bytes = new Uint8Array(binary.length);
 
-  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+
+  return bytes;
 }
