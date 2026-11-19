@@ -22,7 +22,7 @@ export function stateStatement(
     ),
     inserted as (
       insert into thread (person_id, seq, id, kind, item_id, run_id, model, body)
-      select $1, u.seq, $2, 'memory', u."scopeId", $3, $4, ${memoryBody(action, "u")}
+      select $1, u.seq, $2, 'memory', u."scopeId", $3, $4, ${memoryBody(action, "u", "$8")}
       from updated as u
       returning ${rowColumns}
     )`,

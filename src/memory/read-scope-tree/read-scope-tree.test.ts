@@ -1,9 +1,11 @@
 import { PGlite } from "@electric-sql/pglite";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { readItems } from "../../item/read-items";
 import { migrate } from "../../migrate";
 import { pgWireQuery } from "../../pg-wire-query";
-import type { Query } from "../../query";
+import { expectSealed } from "../../seal/expect-sealed";
+import { testStore } from "../../seal/test-store";
+import type { Store } from "../../store";
 import { readScopeTree } from "./read-scope-tree";
 
 const ann = "00000000-0000-0000-0000-000000000001";
@@ -15,8 +17,15 @@ const bus = "00000000-0000-0000-0000-0000000000b4";
 const old = "00000000-0000-0000-0000-0000000000b5";
 const other = "00000000-0000-0000-0000-0000000000b6";
 
-async function database(): Promise<Query> {
+async function database(): Promise<Store> {
   const query = pgWireQuery(new PGlite());
+  const store = await testStore(query);
+  const seal = (personId: string, value: string) => store.vault.seal(personId, value);
+
+  onTestFinished(async () => {
+    await expectSealed(query, "item");
+    await expectSealed(query, "memory");
+  });
 
   await migrate(query);
   await query("insert into person (id, email) values ($1, $2), ($3, $4)", [
@@ -32,28 +41,43 @@ async function database(): Promise<Query> {
   );
   await query(
     `insert into item (person_id, id, parent_id, goal, title, owner, state, priority, rank, seq, state_at)
-     values ($1, $3, null, true, '京都旅行', 'person', 'done', 'normal', 'a0', 1, now() - interval '30 days'),
-       ($1, $4, $3, false, '訂車票', 'ai', 'done', 'normal', 'a0', 1, now() - interval '30 days'),
-       ($1, $5, null, true, '日常', 'person', 'todo', 'normal', 'a1', 1, now()),
-       ($1, $6, $5, false, '看公車', 'ai', 'doing', 'normal', 'a0', 1, now()),
-       ($1, $7, null, true, '舊目標', 'person', 'dropped', 'normal', 'a2', 1, now() - interval '30 days'),
-       ($2, $8, null, true, 'bob 的目標', 'person', 'todo', 'normal', 'a0', 1, now())`,
-    [ann, bob, trip, tickets, daily, bus, old, other],
+     values ($1, $3, null, true, $9, 'person', 'done', 'normal', 'a0', 1, now() - interval '30 days'),
+       ($1, $4, $3, false, $10, 'ai', 'done', 'normal', 'a0', 1, now() - interval '30 days'),
+       ($1, $5, null, true, $11, 'person', 'todo', 'normal', 'a1', 1, now()),
+       ($1, $6, $5, false, $12, 'ai', 'doing', 'normal', 'a0', 1, now()),
+       ($1, $7, null, true, $13, 'person', 'dropped', 'normal', 'a2', 1, now() - interval '30 days'),
+       ($2, $8, null, true, $14, 'person', 'todo', 'normal', 'a0', 1, now())`,
+    [
+      ann,
+      bob,
+      trip,
+      tickets,
+      daily,
+      bus,
+      old,
+      other,
+      await seal(ann, "京都旅行"),
+      await seal(ann, "訂車票"),
+      await seal(ann, "日常"),
+      await seal(ann, "看公車"),
+      await seal(ann, "舊目標"),
+      await seal(bob, "bob 的目標"),
+    ],
   );
   await query(
-    `insert into memory (person_id, id, scope_id, read, title, source, scope_by, read_by, state, seq)
-     values ($1, gen_random_uuid(), $2, 'search', '車票訂在 JR 西日本', 'ai', 'ai', 'ai', 'live', 1)`,
-    [ann, tickets],
+    `insert into memory (person_id, id, scope_id, read, title, body, source, scope_by, read_by, state, seq)
+     values ($1, gen_random_uuid(), $2, 'search', $3, $4, 'ai', 'ai', 'ai', 'live', 1)`,
+    [ann, tickets, await seal(ann, "車票訂在 JR 西日本"), await seal(ann, "")],
   );
 
-  return query;
+  return store;
 }
 
 describe("readScopeTree", () => {
   it("returns a closed goal and its child with a memory, which readItems leaves out", async () => {
-    const query = await database();
+    const store = await database();
 
-    const tree = await readScopeTree(query, ann, null);
+    const tree = await readScopeTree(store, ann, null);
 
     expect(tree).toContainEqual({
       id: trip,
@@ -69,13 +93,13 @@ describe("readScopeTree", () => {
       state: "done",
       goal: false,
     });
-    expect((await readItems(query, ann)).map(({ id }) => id)).toEqual([daily, bus]);
+    expect((await readItems(store, ann)).map(({ id }) => id)).toEqual([daily, bus]);
   });
 
   it("returns an open goal with no memory and its open child", async () => {
-    const query = await database();
+    const store = await database();
 
-    const tree = await readScopeTree(query, ann, null);
+    const tree = await readScopeTree(store, ann, null);
 
     expect(tree).toContainEqual({
       id: daily,
@@ -94,14 +118,14 @@ describe("readScopeTree", () => {
   });
 
   it("leaves out a closed item with no memory on it or below it unless it is given", async () => {
-    const query = await database();
+    const store = await database();
 
-    expect((await readScopeTree(query, ann, null)).map(({ id }) => id)).toEqual([
+    expect((await readScopeTree(store, ann, null)).map(({ id }) => id)).toEqual([
       trip,
       tickets,
       daily,
       bus,
     ]);
-    expect((await readScopeTree(query, ann, old)).map(({ id }) => id)).toContain(old);
+    expect((await readScopeTree(store, ann, old)).map(({ id }) => id)).toContain(old);
   });
 });

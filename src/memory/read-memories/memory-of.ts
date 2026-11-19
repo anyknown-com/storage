@@ -1,27 +1,42 @@
-import type { MemoryFileKind } from "../memory";
+import type { Store } from "../../store";
+import { type JsonAttachment, attachmentOf } from "./attachment-of";
 import type { Memory, MemoryAttachment } from "./read-memories";
 
-type FileAttachment = Extract<MemoryAttachment, { kind: MemoryFileKind }>;
+export type JsonMemory = Omit<Memory, "attachments" | "bodyCut"> & {
+  attachments: JsonAttachment[];
+};
 
-type LinkAttachment = Extract<MemoryAttachment, { kind: "link" }>;
+const nameOf = (attachment: MemoryAttachment) =>
+  attachment.kind === "link" ? attachment.name : attachment.file.name;
 
-type JsonAttachment =
-  | (Omit<FileAttachment, "addedAt"> & { addedAt: string })
-  | (Omit<LinkAttachment, "addedAt" | "changedAt"> & { addedAt: string; changedAt: string | null });
+const byAddedThenName = (a: MemoryAttachment, b: MemoryAttachment) =>
+  a.addedAt.getTime() - b.addedAt.getTime() ||
+  (nameOf(a) < nameOf(b) ? -1 : nameOf(a) > nameOf(b) ? 1 : 0);
 
-export type JsonMemory = Omit<Memory, "attachments"> & { attachments: JsonAttachment[] };
+export async function memoryOf(
+  { vault }: Store,
+  personId: string,
+  { attachments, ...memory }: JsonMemory,
+  cut: number | null,
+): Promise<Memory> {
+  const open = (token: string) => vault.open(personId, token);
+  const body = Array.from((await open(memory.body)) as string);
+  const bodyCut = cut !== null && body.length > cut;
 
-export function memoryOf({ attachments, ...memory }: JsonMemory): Memory {
+  const scope = memory.scope && {
+    ...memory.scope,
+    title: (await open(memory.scope.title)) as string,
+  };
+
+  const opened = await Promise.all(attachments.map((attachment) => attachmentOf(attachment, open)));
+
   return {
     ...memory,
-    attachments: attachments.map((attachment) =>
-      attachment.kind === "link"
-        ? {
-            ...attachment,
-            addedAt: new Date(attachment.addedAt),
-            changedAt: attachment.changedAt === null ? null : new Date(attachment.changedAt),
-          }
-        : { ...attachment, addedAt: new Date(attachment.addedAt) },
-    ),
+    scope,
+    title: (await open(memory.title)) as string,
+    when: (await open(memory.when as string)) as string | null,
+    body: body.slice(0, cut ?? undefined).join(""),
+    bodyCut,
+    attachments: opened.toSorted(byAddedThenName),
   };
 }

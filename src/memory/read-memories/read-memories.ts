@@ -1,5 +1,5 @@
 import type { StoredFile } from "../../file/file";
-import type { Query } from "../../query";
+import type { Store } from "../../store";
 import type { MemoryFileKind, MemoryLink, MemoryRead, MemoryState, MemoryWho } from "../memory";
 import { type JsonMemory, memoryOf } from "./memory-of";
 import { memorySelect } from "./memory-select";
@@ -39,10 +39,12 @@ export type Memory = {
   stateAt: Date;
 };
 
-const select = `${memorySelect(300)}
+const select = `${memorySelect}
   where m.person_id = $1 and m.state = 'live' and not m.purge_pending
   order by m.created_at desc, m.id`;
 
-export async function readMemories(query: Query, personId: string): Promise<Memory[]> {
-  return (await query<JsonMemory>(select, [personId])).map(memoryOf);
+export async function readMemories(store: Store, personId: string): Promise<Memory[]> {
+  const rows = await store.query<JsonMemory>(select, [personId]);
+
+  return Promise.all(rows.map((row) => memoryOf(store, personId, row, 300)));
 }

@@ -19,7 +19,7 @@ export const addStatement = withReplay(
   ),
   inserted as (
     insert into thread (person_id, seq, id, kind, item_id, run_id, model, body)
-    select $1, a.seq, $2, 'memory', a."scopeId", $3, $4, ${memoryBody("add", "a")}
+    select $1, a.seq, $2, 'memory', a."scopeId", $3, $4, ${memoryBody("add", "a", "$20")}
     from added as a
     returning ${rowColumns}
   )`,

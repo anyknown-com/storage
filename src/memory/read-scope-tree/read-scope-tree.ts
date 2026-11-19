@@ -1,5 +1,5 @@
 import type { ItemState } from "../../item/item";
-import type { Query } from "../../query";
+import type { Store } from "../../store";
 
 export type ScopeNode = {
   id: string;
@@ -23,10 +23,17 @@ const select = `with recursive shown (item_id, parent_id) as (
   from shown join item on item.person_id = $1 and item.id = shown.item_id
   order by item.seq, item.id`;
 
-export function readScopeTree(
-  query: Query,
+export async function readScopeTree(
+  { query, vault }: Store,
   personId: string,
   itemId: string | null,
 ): Promise<ScopeNode[]> {
-  return query<ScopeNode>(select, [personId, itemId]);
+  const nodes = await query<ScopeNode>(select, [personId, itemId]);
+
+  return Promise.all(
+    nodes.map(async (node) => ({
+      ...node,
+      title: (await vault.open(personId, node.title)) as string,
+    })),
+  );
 }

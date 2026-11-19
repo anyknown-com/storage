@@ -1,7 +1,9 @@
-import type { Query } from "../../query";
+import type { Store } from "../../store";
 import { lostSeqRace } from "../../thread/lost-seq-race";
+import { openRow } from "../../thread/open-row";
 import type { ThreadRow } from "../../thread/row";
 import type { MemoryChange, MemoryRow, MemoryWrite, StoredMemory } from "../memory";
+import { openMemory } from "../seal-memory";
 import type { MemoryEdit } from "./memory-edit";
 import { memoryStatement } from "./memory-statement";
 
@@ -10,11 +12,11 @@ type Written = ThreadRow & {
 };
 
 export async function applyMemory(
-  query: Query,
+  store: Store,
   change: MemoryChange | MemoryEdit,
   row: MemoryRow,
 ): Promise<MemoryWrite | null> {
-  const { statement, params: changeParams } = memoryStatement(change);
+  const { statement, params: changeParams } = await memoryStatement(store, change);
 
   const params = [
     change.personId,
@@ -25,8 +27,8 @@ export async function applyMemory(
     ...changeParams,
   ];
 
-  const [written] = await query<Written>(statement, params).catch((error: unknown) => {
-    if (lostSeqRace(error)) return query<Written>(statement, params);
+  const [written] = await store.query<Written>(statement, params).catch((error: unknown) => {
+    if (lostSeqRace(error)) return store.query<Written>(statement, params);
 
     throw error;
   });
@@ -36,7 +38,11 @@ export async function applyMemory(
   const { memory, ...stored } = written;
 
   return {
-    row: stored,
-    memory: { ...memory, createdAt: new Date(memory.createdAt), stateAt: new Date(memory.stateAt) },
+    row: await openRow(store, change.personId, stored),
+    memory: await openMemory(store, change.personId, {
+      ...memory,
+      createdAt: new Date(memory.createdAt),
+      stateAt: new Date(memory.stateAt),
+    }),
   };
 }
