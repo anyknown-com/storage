@@ -188,6 +188,7 @@ export type { DataKey, DataKeyRow } from "./person-key/data-key";
 export { deletePersonKeys } from "./person-key/delete-person-keys";
 export { insertDataKey } from "./person-key/insert-data-key";
 export { readDataKeys } from "./person-key/read-data-keys";
+export { rewrapDataKey } from "./person-key/rewrap-data-key";
 export { readPersonOf, type ExistingPerson } from "./person/read-person/read-person-of";
 export { advanceJob } from "./purge/job/advance-job";
 export { countStalePurgeJobs } from "./purge/job/count-stale-purge-jobs";
