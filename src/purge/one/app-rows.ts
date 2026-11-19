@@ -1,7 +1,8 @@
+import { slugHoldLength } from "../../app/slug-hold-length";
 import { scrubbed } from "../../file/file";
 
 export const appRows = `with target as (
-    select id from app where person_id = $1 and id = $2::uuid
+    select id, slug from app where person_id = $1 and id = $2::uuid
   ),
   feedback as (
     select seq from thread
@@ -10,6 +11,12 @@ export const appRows = `with target as (
   ),
   attached as (
     select id from file where person_id = $1 and input_seq in (select seq from feedback)
+  ),
+  held as (
+    insert into app_slug_hold (slug, person_id, held_until)
+    select slug, $1, now() + ${slugHoldLength} from target
+    on conflict (slug) do update
+      set person_id = excluded.person_id, held_until = excluded.held_until
   ),
   versions as (delete from app_version where app_id in (select id from target)),
   viewers as (delete from app_viewer where app_id in (select id from target)),

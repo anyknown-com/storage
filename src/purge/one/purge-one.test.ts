@@ -177,4 +177,20 @@ describe("purgeOne", () => {
       "pending_bytes",
     ]);
   });
+
+  it("holds a purged app's slug for its owner only until the hold ends", async () => {
+    const query = await database();
+    const bobFlow = newApp({ personId: bob, id: bobApp, itemId: null });
+
+    await intend(query, "a");
+    await intend(query, "a", bob);
+    await createApp(query, newApp(), appRow());
+    await purgeOne(query, ann, "app", flow);
+
+    expect(await createApp(query, bobFlow, appRow())).toBeNull();
+
+    await query("update app_slug_hold set held_until = now() - interval '1 second'");
+
+    expect(await createApp(query, bobFlow, appRow())).not.toBeNull();
+  });
 });
