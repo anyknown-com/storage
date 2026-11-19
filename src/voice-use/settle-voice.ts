@@ -7,10 +7,8 @@ const statement = `update voice_use set amount = greatest(0, amount::bigint + $5
 export async function settleVoice(
   query: Query,
   reservation: VoiceReservation,
-  used: number | null,
+  used: number,
 ): Promise<void> {
-  if (used === null) return;
-
   const { personId, day, kind, amount } = reservation;
 
   await query(statement, [personId, day, kind, amount, used]);

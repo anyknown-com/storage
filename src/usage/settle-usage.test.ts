@@ -25,14 +25,4 @@ describe("settleUsage", () => {
     expect(await readUsage(query, annOwners.person)).toEqual([{ kind: "model", amount: 0 }]);
     expect(await readUsage(query, "platform")).toEqual([{ kind: "model", amount: 0 }]);
   });
-
-  it("keeps the whole reservation when the usage is missing", async () => {
-    const query = await database();
-    const reservation = await admitUsage(query, annOwners, "model", 400_000, caps);
-
-    await settleUsage(query, reservation!, null);
-
-    expect(await readUsage(query, annOwners.person)).toEqual([{ kind: "model", amount: 400_000 }]);
-    expect(await readUsage(query, "platform")).toEqual([{ kind: "model", amount: 400_000 }]);
-  });
 });

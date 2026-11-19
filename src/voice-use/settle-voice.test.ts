@@ -26,13 +26,4 @@ describe("settleVoice", () => {
 
     expect(await query(balances)).toEqual([{ amount: 0 }]);
   });
-
-  it("keeps the reservation when usage is unknown", async () => {
-    const query = await database();
-    const reservation = await reserveVoice(query, ann, day, "openai", 60, 60);
-
-    await settleVoice(query, reservation!, null);
-
-    expect(await query(balances)).toEqual([{ amount: 60 }]);
-  });
 });
