@@ -12,7 +12,9 @@ describe("grantOf", () => {
     expect(
       await grantOf(
         query,
-        grantKey({ recipient: { url: "https://api.example.com/me?a=1", method: "GET" } }),
+        grantKey({
+          recipient: { headers: {}, url: "https://api.example.com/me?a=1", method: "GET" },
+        }),
       ),
     ).toEqual({ id, unresolved: false });
   });

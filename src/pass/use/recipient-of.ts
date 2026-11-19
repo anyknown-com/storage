@@ -9,7 +9,7 @@ export function recipientOf(use: {
 
   if (use.kind === "auth")
     return args.method === "GET" || args.method === "HEAD"
-      ? { method: args.method, url: args.url }
+      ? { method: args.method, url: args.url, headers: args.headers ?? {} }
       : null;
 
   if (!use.with) return null;

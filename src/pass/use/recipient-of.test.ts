@@ -4,7 +4,11 @@ import { recipientOf } from "./recipient-of";
 
 describe("recipientOf", () => {
   it("is the method and exact URL for GET and HEAD, and nothing for other methods", () => {
-    expect(recipientOf(authUse)).toEqual({ method: "GET", url: "https://api.example.com/me" });
+    expect(recipientOf(authUse)).toEqual({
+      method: "GET",
+      url: "https://api.example.com/me",
+      headers: {},
+    });
     expect(
       recipientOf({ ...authUse, arguments: { method: "POST", url: "https://a.example" } }),
     ).toBeNull();

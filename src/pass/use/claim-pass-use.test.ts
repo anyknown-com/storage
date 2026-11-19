@@ -114,6 +114,28 @@ describe("claimPassUse", () => {
     });
   });
 
+  it("does not claim a GET with an extra header on a grant for the same GET without it", async () => {
+    const query = await database();
+    const headers = { "notion-version": "2022-06-28" };
+
+    const headed = {
+      ...authUse,
+      actionId: crypto.randomUUID(),
+      arguments: { ...authUse.arguments, headers },
+    };
+
+    for (const use of [authUse, headed]) await proposePassUse(query, use);
+
+    await insertPassGrant(query, keyOf(authUse));
+
+    expect(await claimPassUse(query, ann, goal, headed.actionId)).toEqual({
+      refused: "not-approved",
+    });
+    expect(await claimPassUse(query, ann, goal, authUse.actionId)).toMatchObject({
+      item: siteClaimed,
+    });
+  });
+
   it("does not claim for another person, a missing use or a person being deleted", async () => {
     const query = await database();
 

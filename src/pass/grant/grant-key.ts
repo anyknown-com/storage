@@ -8,6 +8,6 @@ export const grantKey = (change: Partial<PassGrantKey> = {}): PassGrantKey => ({
   revision: 1,
   field: "password",
   kind: "auth",
-  recipient: { method: "GET", url: "https://api.example.com/me?a=1" },
+  recipient: { method: "GET", url: "https://api.example.com/me?a=1", headers: {} },
   ...change,
 });
