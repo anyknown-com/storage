@@ -19,6 +19,7 @@ describe("purgePerson", () => {
       app_comment: ["bob on bob"],
       app_viewer: ["cy@example.com"],
       app_receipt: [bob],
+      app_slug_hold: ["bob-old"],
       user: ["user-bob"],
       session: ["token-bob"],
       account: [],

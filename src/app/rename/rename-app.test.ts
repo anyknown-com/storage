@@ -14,15 +14,32 @@ const rename = (slug: string) => ({
 });
 
 describe("renameApp", () => {
-  it("moves the slug and frees the old one for another app", async () => {
+  it("moves the slug and holds the old one 30 days for its owner only", async () => {
     const query = await withApp();
+    const bobApp = newApp({ personId: bob, id: other, slug: "loop-flow", itemId: null });
 
     expect(await renameApp(query, rename("new-flow"))).toBe("written");
     expect(await readAppBySlug(query, "loop-flow")).toBeNull();
     expect(await readAppBySlug(query, "new-flow")).toMatchObject({ id: flow });
-    expect(
-      await createApp(query, newApp({ id: other, slug: "loop-flow" }), { id: crypto.randomUUID() }),
-    ).not.toBeNull();
+    expect(await createApp(query, bobApp, { id: crypto.randomUUID() })).toBeNull();
+
+    await query("update app_slug_hold set held_until = now() - interval '1 second'");
+
+    expect(await createApp(query, bobApp, { id: crypto.randomUUID() })).not.toBeNull();
+  });
+
+  it("refuses a slug another person holds and gives a held slug back to its owner", async () => {
+    const query = await withApp();
+
+    await createApp(query, newApp({ personId: bob, id: other, slug: "bob-flow", itemId: null }), {
+      id: crypto.randomUUID(),
+    });
+    await renameApp(query, { ...rename("bob-new"), personId: bob, appId: other });
+
+    expect(await renameApp(query, rename("bob-flow"))).toBe("taken");
+    expect(await renameApp(query, rename("new-flow"))).toBe("written");
+    expect(await renameApp(query, rename("loop-flow"))).toBe("written");
+    expect(await readAppBySlug(query, "loop-flow")).toMatchObject({ id: flow });
   });
 
   it("refuses a taken slug and another person's app, and knows a replayed frame", async () => {

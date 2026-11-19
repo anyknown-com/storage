@@ -124,6 +124,7 @@ describe("migrate", () => {
       "0013_voice_use",
       "0015_release",
       "0019_pass",
+      "0020_app_slug_hold",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(await query("select name from migration order by name")).toEqual([
@@ -141,6 +142,7 @@ describe("migrate", () => {
       { name: "0013_voice_use" },
       { name: "0015_release" },
       { name: "0019_pass" },
+      { name: "0020_app_slug_hold" },
     ]);
   });
 
@@ -163,6 +165,7 @@ describe("migrate", () => {
       "0013_voice_use",
       "0015_release",
       "0019_pass",
+      "0020_app_slug_hold",
     ]);
     expect(await migrate(query)).toEqual([]);
   });
@@ -185,6 +188,7 @@ describe("migrate", () => {
       "0013_voice_use",
       "0015_release",
       "0019_pass",
+      "0020_app_slug_hold",
     ]);
     expect(await migrate(query)).toEqual([]);
   });
@@ -205,6 +209,7 @@ describe("migrate", () => {
       "0013_voice_use",
       "0015_release",
       "0019_pass",
+      "0020_app_slug_hold",
     ]);
     expect(await query("select indexdef from pg_indexes where indexname = 'thread_kind'")).toEqual([
       { indexdef: "CREATE INDEX thread_kind ON public.thread USING btree (person_id, kind, seq)" },
@@ -224,6 +229,7 @@ describe("migrate", () => {
       "0013_voice_use",
       "0015_release",
       "0019_pass",
+      "0020_app_slug_hold",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_action'"),
@@ -247,6 +253,7 @@ describe("migrate", () => {
       "0013_voice_use",
       "0015_release",
       "0019_pass",
+      "0020_app_slug_hold",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_memory_opened'"),
@@ -268,6 +275,7 @@ describe("migrate", () => {
       "0013_voice_use",
       "0015_release",
       "0019_pass",
+      "0020_app_slug_hold",
     ]);
     expect(
       await query<{ table_name: string }>(
@@ -279,6 +287,7 @@ describe("migrate", () => {
       { table_name: "app_comment" },
       { table_name: "app_receipt" },
       { table_name: "app_report" },
+      { table_name: "app_slug_hold" },
       { table_name: "app_version" },
       { table_name: "app_viewer" },
     ]);
@@ -291,10 +300,18 @@ describe("migrate", () => {
       query,
       migrations
         .map(({ name }) => name)
-        .filter((name) => !["0011_signal", "0013_voice_use", "0015_release"].includes(name)),
+        .filter(
+          (name) =>
+            !["0011_signal", "0013_voice_use", "0015_release", "0020_app_slug_hold"].includes(name),
+        ),
     );
 
-    expect(await migrate(query)).toEqual(["0011_signal", "0013_voice_use", "0015_release"]);
+    expect(await migrate(query)).toEqual([
+      "0011_signal",
+      "0013_voice_use",
+      "0015_release",
+      "0020_app_slug_hold",
+    ]);
     expect(await migrate(query)).toEqual([]);
     expect(
       await query<{ indexname: string }>(
@@ -328,7 +345,12 @@ describe("migrate", () => {
 
     await applyFirst(query, 11);
 
-    expect(await migrate(query)).toEqual(["0013_voice_use", "0015_release", "0019_pass"]);
+    expect(await migrate(query)).toEqual([
+      "0013_voice_use",
+      "0015_release",
+      "0019_pass",
+      "0020_app_slug_hold",
+    ]);
     expect(await migrate(query)).toEqual([]);
     expect(
       await query<{ table_name: string }>(
@@ -440,10 +462,18 @@ describe("migrate", () => {
       query,
       migrations
         .map(({ name }) => name)
-        .filter((name) => !["0010_memory", "0013_voice_use", "0015_release"].includes(name)),
+        .filter(
+          (name) =>
+            !["0010_memory", "0013_voice_use", "0015_release", "0020_app_slug_hold"].includes(name),
+        ),
     );
 
-    expect(await migrate(query)).toEqual(["0010_memory", "0013_voice_use", "0015_release"]);
+    expect(await migrate(query)).toEqual([
+      "0010_memory",
+      "0013_voice_use",
+      "0015_release",
+      "0020_app_slug_hold",
+    ]);
     expect(await migrate(query)).toEqual([]);
   });
 

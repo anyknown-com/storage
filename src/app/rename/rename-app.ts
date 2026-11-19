@@ -1,18 +1,35 @@
 import type { Query } from "../../query";
 import { receiptOf } from "../receipt/receipt-of";
 import { writeReceipt } from "../receipt/write-receipt";
+import { slugHeldByOther } from "../slug-held";
 import type { AppRename, AppRenameResult } from "./types";
 
 const statement = `with ${receiptOf("app-rename", "select id from app where person_id = $1 and id = $3")},
+  old as (select slug from app where id = (select app_id from receipt)),
   moved as (
     update app set slug = $4, updated_at = now() where id = (select app_id from receipt)
+  ),
+  held as (
+    insert into app_slug_hold (slug, person_id, held_until)
+    select slug, $1, now() + interval '30 days' from old where slug <> $4
+    on conflict (slug) do update
+      set person_id = excluded.person_id, held_until = excluded.held_until
   )
   select app_id from receipt`;
+
+const held = `select ${slugHeldByOther("$1", "$2")} as held`;
 
 const slugTaken = (error: unknown) =>
   error instanceof Error && error.message.includes("app_slug_key");
 
-export function renameApp(query: Query, rename: AppRename): Promise<AppRenameResult> {
+export async function renameApp(query: Query, rename: AppRename): Promise<AppRenameResult> {
+  const [{ held: heldByOther }] = await query<{ held: boolean }>(held, [
+    rename.slug,
+    rename.personId,
+  ]);
+
+  if (heldByOther) return "taken";
+
   return writeReceipt(query, statement, rename, [rename.slug]).catch((error: unknown) => {
     if (slugTaken(error)) return "taken";
 

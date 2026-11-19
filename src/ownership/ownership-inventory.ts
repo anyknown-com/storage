@@ -11,6 +11,7 @@ export const ownershipInventory = {
     { kind: "person-id", column: "person_id" },
     { kind: "parent", column: "app_id", table: "app", referencedColumn: "id" },
   ],
+  app_slug_hold: [{ kind: "person-id", column: "person_id" }],
   app_version: [{ kind: "parent", column: "app_id", table: "app", referencedColumn: "id" }],
   app_viewer: [
     { kind: "parent", column: "app_id", table: "app", referencedColumn: "id" },

@@ -93,3 +93,7 @@ export type AppChange = AppWrite | "known" | null;
 
 export const columns = `id, slug, title, visibility, version, shared_version as "sharedVersion",
   item_id as "itemId", created_at as "createdAt", updated_at as "updatedAt"`;
+
+export const slugAppSelect = `select ${columns}, person_id as "personId", taken_down_at as "takenDownAt",
+    (select email from person where person.id = app.person_id) as "ownerEmail"
+  from app`;

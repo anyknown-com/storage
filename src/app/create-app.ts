@@ -2,11 +2,12 @@ import type { Query } from "../query";
 import { columns as rowColumns } from "../thread/row";
 import { columns, type AppRow, type AppWrite, type NewApp } from "./app";
 import { appBody } from "./app-body";
+import { slugHeldByOther } from "./slug-held";
 import { writeApp } from "./write-app";
 
 const create = `with created as (
     insert into app (id, person_id, slug, title, version, item_id)
-    values ($2, $1, $3, $4, 1, $5)
+    select $2, $1, $3, $4, 1, $5 where not ${slugHeldByOther("$3", "$1")}
     on conflict (slug) do nothing
     returning ${columns}
   ),

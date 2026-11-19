@@ -64,6 +64,11 @@ const seed: [string, string[]][] = [
     [bobApp, annApp, ann, bob],
   ],
   [
+    `insert into app_slug_hold (slug, person_id, held_until)
+    values ('ann-old', $1, now()), ('bob-old', $2, now())`,
+    [ann, bob],
+  ],
+  [
     `insert into "user" (id, name, email, "emailVerified")
     values ('user-ann', 'Ann', 'ann@example.com', true), ('user-bob', 'Bob', 'bob@example.com', true)`,
     [],
@@ -127,6 +132,7 @@ const shown = {
   app_comment: "text",
   app_viewer: "email",
   app_receipt: "person_id",
+  app_slug_hold: "slug",
   user: "id",
   session: "token",
   account: "id",

@@ -5,23 +5,25 @@ import { insertAppReport } from "./insert-app-report";
 const report = () => ({
   id: crypto.randomUUID(),
   slug: "flow",
+  appId: "00000000-0000-0000-0000-0000000000e1",
   reason: "copies another site",
   email: "Ann@Example.com",
   ipHash: "hash-a",
 });
 
-const stored = `select slug, reason, email, ip_hash from app_report order by email nulls last`;
+const stored = `select slug, app_id, reason, email, ip_hash from app_report order by email nulls last`;
 
 describe("insertAppReport", () => {
-  it("stores a lowercased email or none, with the ip hash", async () => {
+  it("stores the app id or none, a lowercased email or none, with the ip hash", async () => {
     const query = await database();
+    const row = { slug: "flow", reason: "copies another site", ip_hash: "hash-a" };
 
     await insertAppReport(query, report());
-    await insertAppReport(query, { ...report(), email: null });
+    await insertAppReport(query, { ...report(), appId: null, email: null });
 
     expect(await query(stored)).toEqual([
-      { slug: "flow", reason: "copies another site", email: "ann@example.com", ip_hash: "hash-a" },
-      { slug: "flow", reason: "copies another site", email: null, ip_hash: "hash-a" },
+      { ...row, app_id: report().appId, email: "ann@example.com" },
+      { ...row, app_id: null, email: null },
     ]);
   });
 

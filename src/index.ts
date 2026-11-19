@@ -48,6 +48,7 @@ export type {
 export { createApp } from "./app/create-app";
 export { publishVersion } from "./app/publish-version";
 export { readApp } from "./app/read-app";
+export { readAppById } from "./app/read-app-by-id";
 export { readAppBySlug } from "./app/read-app-by-slug";
 export { readAppState } from "./app/read-app-state";
 export { readApps } from "./app/read-apps";
