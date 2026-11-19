@@ -48,6 +48,7 @@ export type {
   NewComment,
 } from "./app/comment/types";
 export { createApp } from "./app/create-app";
+export { deleteEndedSlugHolds } from "./app/delete-ended-slug-holds";
 export { publishVersion } from "./app/publish-version";
 export { readApp } from "./app/read-app";
 export { readAppById } from "./app/read-app-by-id";
