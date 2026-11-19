@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Query } from "../../query";
-import { ann, bob, goal, item, key, passDatabase } from "../grant/fixture";
+import { ann, bob, goal, item, passDatabase } from "../grant/fixture";
+import { grantKey } from "../grant/grant-key";
 import { insertPassGrant } from "../grant/insert-pass-grant";
 import { purgePass } from "./purge-pass";
 
@@ -15,12 +16,14 @@ async function filled(): Promise<Query> {
       values ($1, $2, 'password', 'k1', '\\x00', '\\x03')`,
       [person, item],
     );
+
     await query(
       `insert into pass_use (person_id, goal_id, action_id, item_id, revision, field, kind, arguments)
       values ($1, $2, gen_random_uuid(), $3, 1, 'password', 'auth', '{}')`,
       [person, goal, item],
     );
-    await insertPassGrant(query, key({ personId: person }));
+
+    await insertPassGrant(query, grantKey({ personId: person }));
   }
 
   return query;
