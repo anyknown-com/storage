@@ -7,6 +7,9 @@ const insert = `with open as (
     select $3 <> 'input' or not exists (
       select 1 from person where id = $1 and deleting_at is not null) as ok
   ),
+  intent as (
+    delete from pending_bytes where person_id = $1 and key = $9::text returning key
+  ),
   listed as (
     select id, name, media_type, size, width, height, input_seq from file
     where person_id = $1 and id = any($8::uuid[])
@@ -29,6 +32,7 @@ const insert = `with open as (
       $6, case when cardinality($8::uuid[]) = 0 then $7::jsonb
         else $7::jsonb || jsonb_build_object('files', (select files from refs)) end
     where (select ok from allowed) and (select ok from open)
+      and ($9::text is null or exists (select from intent))
     on conflict (person_id, id) do nothing
     returning ${columns}
   ),
@@ -36,13 +40,22 @@ const insert = `with open as (
     update file set input_seq = inserted.seq from inserted
     where file.person_id = $1 and file.id = any($8::uuid[])
   )
-  select r.*, o.ok as open from open as o left join (
+  select r.*, o.ok as open, $9::text is null or exists (select from intent) as consumed
+  from open as o left join (
     select * from inserted
     union all
     select ${columns} from thread where person_id = $1 and id = $2 and (select ok from allowed)
   ) as r on true`;
 
-type Stored = { [Key in keyof ThreadRow]: ThreadRow[Key] | null } & { open: boolean };
+type Stored = { [Key in keyof ThreadRow]: ThreadRow[Key] | null } & {
+  open: boolean;
+  consumed: boolean;
+};
+
+export async function appendRow(
+  query: Query,
+  row: NewThreadRow & { consumes: string },
+): Promise<ThreadRow | "intent-gone" | "deleting">;
 
 export async function appendRow(
   query: Query,
@@ -59,9 +72,9 @@ export async function appendRow(
 
 export async function appendRow(
   query: Query,
-  row: NewThreadRow,
+  row: NewThreadRow & { consumes?: string },
   fileIds: string[] = [],
-): Promise<ThreadRow | "unknown-file" | "deleting"> {
+): Promise<ThreadRow | "unknown-file" | "intent-gone" | "deleting"> {
   const params = [
     row.personId,
     row.id,
@@ -71,15 +84,20 @@ export async function appendRow(
     row.model ?? null,
     JSON.stringify(row.body),
     fileIds,
+    row.consumes ?? null,
   ];
 
-  const [{ open, ...stored }] = await query<Stored>(insert, params).catch((error: unknown) => {
-    if (lostSeqRace(error)) return query<Stored>(insert, params);
+  const [{ open, consumed, ...stored }] = await query<Stored>(insert, params).catch(
+    (error: unknown) => {
+      if (lostSeqRace(error)) return query<Stored>(insert, params);
 
-    throw error;
-  });
+      throw error;
+    },
+  );
 
   if (stored.id !== null) return stored as ThreadRow;
 
-  return open ? "unknown-file" : "deleting";
+  if (!open) return "deleting";
+
+  return consumed ? "unknown-file" : "intent-gone";
 }

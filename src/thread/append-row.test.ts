@@ -4,6 +4,7 @@ import { migrate } from "../migrate";
 import { pgWireQuery } from "../pg-wire-query";
 import { newFile, storeFile } from "../file/fixture";
 import type { Query } from "../query";
+import { admitBytes } from "../pending-bytes/admit-bytes";
 import { markDeleting } from "../person-plan/mark-deleting";
 import { appendRow } from "./append-row";
 import { readRows } from "./read-rows";
@@ -16,6 +17,7 @@ const second = "00000000-0000-0000-0000-0000000000a2";
 const third = "00000000-0000-0000-0000-0000000000a3";
 const photo = "00000000-0000-0000-0000-0000000000f1";
 const report = "00000000-0000-0000-0000-0000000000f2";
+const manifestKey = `actions/${ann}/a1/manifest.json`;
 
 async function database(): Promise<Query> {
   const query = pgWireQuery(new PGlite());
@@ -42,6 +44,19 @@ async function storedRow(appended: Promise<ThreadRow | "deleting">) {
 
   return row;
 }
+
+function question(id: string) {
+  return {
+    personId: ann,
+    id,
+    kind: "question" as const,
+    body: { manifestKey },
+    consumes: manifestKey,
+  };
+}
+
+const intents = (query: Query) =>
+  query<{ key: string }>("select key from pending_bytes where person_id = $1", [ann]);
 
 async function inputSeqs(query: Query) {
   return query<{ id: string; inputSeq: number | null }>(
@@ -263,5 +278,22 @@ describe("appendRow", () => {
 
     expect(await appendRow(query, input(ann, first))).toMatchObject({ seq: 1, kind: "input" });
     expect((await readRows(query, ann, 0)).map(({ id }) => id)).toEqual([first]);
+  });
+
+  it("stores the row and consumes the intent it names in the same statement", async () => {
+    const query = await database();
+
+    await admitBytes(query, ann, manifestKey, 3000, 1_000_000);
+
+    expect(await appendRow(query, question(first))).toMatchObject({ seq: 1, kind: "question" });
+    expect(await appendRow(query, question(first))).toMatchObject({ seq: 1, kind: "question" });
+    expect(await intents(query)).toEqual([]);
+  });
+
+  it("stores nothing and says intent-gone when the intent it consumes is gone", async () => {
+    const query = await database();
+
+    expect(await appendRow(query, question(first))).toBe("intent-gone");
+    expect(await readRows(query, ann, 0)).toEqual([]);
   });
 });
