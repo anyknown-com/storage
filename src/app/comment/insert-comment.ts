@@ -1,10 +1,15 @@
-import type { Query } from "../../query";
+import type { Json } from "../../seal";
+import type { Store } from "../../store";
+import { openRow } from "../../thread/open-row";
 import { columns as rowColumns, type ThreadRow } from "../../thread/row";
 import { columns } from "./columns";
+import { openComment } from "./open-comment";
 import type { AppComment, CommentWrite, NewComment } from "./types";
 import { writeComment } from "./write-comment";
 
 type Written = AppComment & { row: (Omit<ThreadRow, "createdAt"> & { createdAt: string }) | null };
+
+const ownerOf = `select person_id as "ownerId" from app where id = $1`;
 
 const statement = `with existing as (
     select ${columns} from app_comment as c where c.app_id = $1 and c.id = $2
@@ -35,20 +40,30 @@ const statement = `with existing as (
   union all
   select existing.*, null from existing where author = $3 and "parentId" is null`;
 
-export async function insertComment(query: Query, input: NewComment): Promise<CommentWrite | null> {
-  const written = await writeComment<Written>(query, statement, [
+export async function insertComment(store: Store, input: NewComment): Promise<CommentWrite | null> {
+  const [owner] = await store.query<{ ownerId: string }>(ownerOf, [input.appId]);
+
+  if (!owner) return null;
+
+  const seal = (value: unknown) => store.vault.seal(owner.ownerId, (value ?? null) as Json);
+
+  const written = await writeComment<Written>(store.query, statement, [
     input.appId,
     input.id,
     input.author,
-    input.text,
-    JSON.stringify(input.target ?? null),
+    await seal(input.text),
+    JSON.stringify(await seal(input.target)),
     input.version,
-    JSON.stringify(input.targetLabel ?? null),
+    JSON.stringify(await seal(input.targetLabel)),
   ]);
 
   if (!written) return null;
 
   const { row, ...comment } = written;
 
-  return { comment, row: row && { ...row, createdAt: new Date(row.createdAt) } };
+  return {
+    comment: await openComment(store, owner.ownerId, comment),
+    row:
+      row && (await openRow(store, owner.ownerId, { ...row, createdAt: new Date(row.createdAt) })),
+  };
 }

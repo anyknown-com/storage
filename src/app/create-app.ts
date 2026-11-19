@@ -1,9 +1,10 @@
-import type { Query } from "../query";
+import type { Store } from "../store";
 import { columns as rowColumns } from "../thread/row";
 import { columns, type AppRow, type AppWrite, type NewApp } from "./app";
 import { appBody } from "./app-body";
 import { freshAttempts } from "./fresh-attempts";
 import { liveOwner } from "./live-owner";
+import { sealManifest } from "./seal-manifest";
 import { slugHeldByOther } from "./slug-held";
 import { writeApp } from "./write-app";
 
@@ -42,18 +43,20 @@ const create = `with owner as (${liveOwner}),
 const taken = `select ${slugTaken("$1", "$2")} as taken`;
 
 export async function createApp(
-  query: Query,
+  store: Store,
   app: NewApp,
   row: Omit<AppRow, "itemId">,
 ): Promise<AppWrite | null> {
-  const written = await writeApp(query, create, [
+  const seal = (value: string) => store.vault.seal(app.personId, value);
+
+  const written = await writeApp(store, app.personId, create, [
     app.personId,
     app.id,
     app.slug,
-    app.title,
+    await seal(app.title),
     app.itemId,
-    JSON.stringify(app.manifest),
-    app.note,
+    JSON.stringify(await sealManifest(store, app.personId, app.manifest)),
+    await seal(app.note),
     row.id,
     row.runId ?? null,
     row.model ?? null,
@@ -61,7 +64,10 @@ export async function createApp(
 
   if (written) return written;
 
-  const [{ taken: slugIsTaken }] = await query<{ taken: boolean }>(taken, [app.slug, app.personId]);
+  const [{ taken: slugIsTaken }] = await store.query<{ taken: boolean }>(taken, [
+    app.slug,
+    app.personId,
+  ]);
 
   if (slugIsTaken) return null;
 

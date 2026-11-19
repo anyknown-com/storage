@@ -1,14 +1,15 @@
-import type { Query } from "../../query";
+import type { Store } from "../../store";
 import { receiptOf } from "../receipt/receipt-of";
 import type { AppReceiptResult } from "../receipt/types";
 import { writeReceipt } from "../receipt/write-receipt";
+import { charLength } from "./char-length";
 import type { AppReply } from "./types";
 
 const statement = `with parent as (
     select c.version from app_comment as c join app as a on a.id = c.app_id
     where a.person_id = $1 and c.app_id = $3 and c.id = $4 and c.parent_id is null
       and not a.purge_pending
-      and char_length($5::text) between 1 and 2000
+      and $6::int between 1 and 2000
   ),
   ${receiptOf("app-reply", "select version from parent")},
   added as (
@@ -17,6 +18,10 @@ const statement = `with parent as (
   )
   select app_id from receipt`;
 
-export function insertReply(query: Query, reply: AppReply): Promise<AppReceiptResult> {
-  return writeReceipt(query, statement, reply, [reply.commentId, reply.text]);
+export async function insertReply(store: Store, reply: AppReply): Promise<AppReceiptResult> {
+  return writeReceipt(store, statement, reply, [
+    reply.commentId,
+    await store.vault.seal(reply.personId, reply.text),
+    charLength(reply.text),
+  ]);
 }

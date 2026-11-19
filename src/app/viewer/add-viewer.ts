@@ -1,4 +1,4 @@
-import type { Query } from "../../query";
+import type { Store } from "../../store";
 import { receiptOf } from "../receipt/receipt-of";
 import type { AppReceiptResult } from "../receipt/types";
 import { writeReceipt } from "../receipt/write-receipt";
@@ -11,6 +11,6 @@ const statement = `with ${receiptOf("app-viewer", "select id from app where pers
   )
   select app_id from receipt`;
 
-export function addViewer(query: Query, change: AppViewerChange): Promise<AppReceiptResult> {
-  return writeReceipt(query, statement, change, [change.email]);
+export function addViewer(store: Store, change: AppViewerChange): Promise<AppReceiptResult> {
+  return writeReceipt(store, statement, change, [change.email]);
 }

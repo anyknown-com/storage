@@ -1,13 +1,14 @@
-import type { Query } from "../../query";
+import type { Store } from "../../store";
 import { columns } from "../../thread/row";
 import { receiptOf } from "../receipt/receipt-of";
+import { charLength } from "./char-length";
 import type { AppAdoption, AppInputWrite } from "./types";
 import { writeInput } from "./write-input";
 
 const statement = `with source as (
     select c.version, a.item_id from app_comment as c join app as a on a.id = c.app_id
     where a.person_id = $1 and c.app_id = $3 and c.id = $6 and c.author <> $1
-      and c.parent_id is null and char_length($4::text) <= 2000 and not a.purge_pending
+      and c.parent_id is null and $7::int <= 2000 and not a.purge_pending
       and not exists (select 1 from thread where person_id = $1 and id = $2)
   ),
   ${receiptOf("app-adopt", "select item_id from source")},
@@ -25,6 +26,6 @@ const statement = `with source as (
   )
   select * from inserted`;
 
-export function adoptComment(query: Query, adoption: AppAdoption): Promise<AppInputWrite | null> {
-  return writeInput(query, statement, adoption, [adoption.commentId]);
+export function adoptComment(store: Store, adoption: AppAdoption): Promise<AppInputWrite | null> {
+  return writeInput(store, statement, adoption, [adoption.commentId, charLength(adoption.text)]);
 }

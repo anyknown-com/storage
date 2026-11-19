@@ -130,6 +130,7 @@ describe("migrate", () => {
       "0023_file_markers",
       "0024_sweep_state",
       "0025_auth_rows_unreadable",
+      "0026_app_comment_text_sealed",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(await query("select name from migration order by name")).toEqual([
@@ -153,6 +154,7 @@ describe("migrate", () => {
       { name: "0023_file_markers" },
       { name: "0024_sweep_state" },
       { name: "0025_auth_rows_unreadable" },
+      { name: "0026_app_comment_text_sealed" },
     ]);
   });
 
@@ -181,6 +183,7 @@ describe("migrate", () => {
       "0023_file_markers",
       "0024_sweep_state",
       "0025_auth_rows_unreadable",
+      "0026_app_comment_text_sealed",
     ]);
     expect(await migrate(query)).toEqual([]);
   });
@@ -209,6 +212,7 @@ describe("migrate", () => {
       "0023_file_markers",
       "0024_sweep_state",
       "0025_auth_rows_unreadable",
+      "0026_app_comment_text_sealed",
     ]);
     expect(await migrate(query)).toEqual([]);
   });
@@ -235,6 +239,7 @@ describe("migrate", () => {
       "0023_file_markers",
       "0024_sweep_state",
       "0025_auth_rows_unreadable",
+      "0026_app_comment_text_sealed",
     ]);
     expect(await query("select indexdef from pg_indexes where indexname = 'thread_kind'")).toEqual([
       { indexdef: "CREATE INDEX thread_kind ON public.thread USING btree (person_id, kind, seq)" },
@@ -260,6 +265,7 @@ describe("migrate", () => {
       "0023_file_markers",
       "0024_sweep_state",
       "0025_auth_rows_unreadable",
+      "0026_app_comment_text_sealed",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_action'"),
@@ -289,6 +295,7 @@ describe("migrate", () => {
       "0023_file_markers",
       "0024_sweep_state",
       "0025_auth_rows_unreadable",
+      "0026_app_comment_text_sealed",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_memory_opened'"),
@@ -316,6 +323,7 @@ describe("migrate", () => {
       "0023_file_markers",
       "0024_sweep_state",
       "0025_auth_rows_unreadable",
+      "0026_app_comment_text_sealed",
     ]);
     expect(
       await query<{ table_name: string }>(
@@ -395,6 +403,7 @@ describe("migrate", () => {
       "0023_file_markers",
       "0024_sweep_state",
       "0025_auth_rows_unreadable",
+      "0026_app_comment_text_sealed",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(

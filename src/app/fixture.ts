@@ -1,7 +1,11 @@
 import { PGlite } from "@electric-sql/pglite";
+import { onTestFinished } from "vitest";
 import { migrate } from "../migrate";
 import { pgWireQuery } from "../pg-wire-query";
 import type { Query } from "../query";
+import { expectSealed } from "../seal/expect-sealed";
+import type { Store } from "../store";
+import { checkedStore } from "../thread/fixture";
 import type { AppManifest, NewApp } from "./app";
 import { createApp } from "./create-app";
 import { publishVersion } from "./publish-version";
@@ -61,8 +65,15 @@ export function newApp(app: Partial<NewApp> = {}): NewApp {
   };
 }
 
-export async function database(): Promise<Query> {
+export async function database(): Promise<Store> {
   const query = pgWireQuery(new PGlite());
+  const store = await checkedStore(query);
+
+  onTestFinished(async () => {
+    for (const table of ["app", "app_version", "app_comment"] as const) {
+      await expectSealed(query, table);
+    }
+  });
 
   await migrate(query);
   await query("insert into person (id, email) values ($1, $2), ($3, $4)", [
@@ -78,33 +89,33 @@ export async function database(): Promise<Query> {
   );
   await query(
     `insert into item (person_id, id, goal, title, owner, state, priority, rank, seq, state_at)
-     values ($1, $2, true, 'loop', 'person', 'todo', 'normal', 'a0', 1, now())`,
-    [ann, goal],
+     values ($1, $2, true, $3, 'person', 'todo', 'normal', 'a0', 1, now())`,
+    [ann, goal, await store.vault.seal(ann, "loop")],
   );
 
-  return query;
+  return store;
 }
 
-export async function withApp(): Promise<Query> {
-  const query = await database();
+export async function withApp(): Promise<Store> {
+  const store = await database();
 
-  await intend(query, "a");
-  await createApp(query, newApp(), { id: crypto.randomUUID(), runId: run, model: "fake" });
+  await intend(store.query, "a");
+  await createApp(store, newApp(), { id: crypto.randomUUID(), runId: run, model: "fake" });
 
-  return query;
+  return store;
 }
 
-export async function withTwoVersions(): Promise<Query> {
-  const query = await withApp();
+export async function withTwoVersions(): Promise<Store> {
+  const store = await withApp();
 
-  await intend(query, "b");
+  await intend(store.query, "b");
   await publishVersion(
-    query,
+    store,
     { personId: ann, appId: flow, base: 1, manifest: manifest("b"), note: "v2", resolves: [] },
     { id: crypto.randomUUID() },
   );
 
-  return query;
+  return store;
 }
 
 export async function makePublic(query: Query, appId = flow) {

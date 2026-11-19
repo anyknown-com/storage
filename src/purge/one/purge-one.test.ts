@@ -146,9 +146,9 @@ describe("purgeOne", () => {
 
     await intend(query, "a");
     await intend(query, "a", bob);
-    await createApp(query, newApp(), appRow());
+    await createApp(store, newApp(), appRow());
     await createApp(
-      query,
+      store,
       newApp({ personId: bob, id: bobApp, slug: "bob", itemId: null }),
       appRow(),
     );

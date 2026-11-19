@@ -1,4 +1,4 @@
-import type { Query } from "../query";
+import type { Store } from "../store";
 import { columns as rowColumns } from "../thread/row";
 import { columns, type AppChange, type AppRestore, type AppRow } from "./app";
 import { appBody } from "./app-body";
@@ -29,7 +29,7 @@ const statement = `with owner as (${liveOwner}),
   added as (
     insert into app_version (app_id, version, manifest, note, restored_from, run_id, model,
       shared_at)
-    select m.id, m.version, s.manifest, '', $4, $7, $8,
+    select m.id, m.version, s.manifest, $9, $4, $7, $8,
       case when m."sharedVersion" = m.version then now() end
     from moved as m cross join source as s
   ),
@@ -38,7 +38,7 @@ const statement = `with owner as (${liveOwner}),
     select $1, (select coalesce(max(seq), 0) + 1 from thread where person_id = $1), $5, 'app',
       $6, $7, $8, ${appBody("m", {
         version: "m.version",
-        note: "''",
+        note: "$9::text",
         restoredFrom: "$4::int",
         shared: 'case when m."sharedVersion" = m.version then m.version end',
         by: "'person'",
@@ -49,11 +49,11 @@ const statement = `with owner as (${liveOwner}),
   select i.*, to_jsonb(m) as app from inserted as i cross join moved as m`;
 
 export async function restoreVersion(
-  query: Query,
+  store: Store,
   restore: AppRestore,
   row: AppRow,
 ): Promise<AppChange> {
-  const written = await writeApp(query, statement, [
+  const written = await writeApp(store, restore.personId, statement, [
     restore.personId,
     restore.frameId,
     restore.appId,
@@ -62,9 +62,10 @@ export async function restoreVersion(
     row.itemId ?? null,
     row.runId ?? null,
     row.model ?? null,
+    await store.vault.seal(restore.personId, ""),
   ]);
 
   if (written) return written;
 
-  return (await knownFrame(query, restore.personId, restore.frameId)) ? "known" : null;
+  return (await knownFrame(store.query, restore.personId, restore.frameId)) ? "known" : null;
 }

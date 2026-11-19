@@ -1,9 +1,10 @@
-import type { Query } from "../query";
+import type { Store } from "../store";
 import { columns as rowColumns } from "../thread/row";
 import { columns, type AppPublish, type AppRow, type AppWrite } from "./app";
 import { appBody } from "./app-body";
 import { freshAttempts } from "./fresh-attempts";
 import { liveOwner } from "./live-owner";
+import { sealManifest } from "./seal-manifest";
 import { writeApp } from "./write-app";
 
 const statement = `with owner as (${liveOwner}),
@@ -42,17 +43,17 @@ const statement = `with owner as (${liveOwner}),
   )
   select i.*, to_jsonb(m) as app from inserted as i cross join moved as m`;
 
-export function publishVersion(
-  query: Query,
+export async function publishVersion(
+  store: Store,
   publish: AppPublish,
   row: AppRow,
 ): Promise<AppWrite | null> {
-  return writeApp(query, statement, [
+  return writeApp(store, publish.personId, statement, [
     publish.personId,
     publish.appId,
     publish.base,
-    JSON.stringify(publish.manifest),
-    publish.note,
+    JSON.stringify(await sealManifest(store, publish.personId, publish.manifest)),
+    await store.vault.seal(publish.personId, publish.note),
     publish.resolves,
     row.id,
     row.itemId ?? null,

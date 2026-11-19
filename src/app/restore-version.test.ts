@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Query } from "../query";
+import type { Store } from "../store";
 import { readRows } from "../thread/read-rows";
 import type { AppRestore } from "./app";
 import { ann, bob, flow, intend, makePublic, manifest, withTwoVersions } from "./fixture";
@@ -13,9 +13,9 @@ const frame = "00000000-0000-0000-0000-0000000000f1";
 
 const restore: AppRestore = { personId: ann, frameId: frame, appId: flow, version: 1 };
 
-function share(query: Query, version: number) {
+function share(store: Store, version: number) {
   return shareVersion(
-    query,
+    store,
     { personId: ann, frameId: crypto.randomUUID(), appId: flow, version, by: "person" },
     { id: crypto.randomUUID() },
   );
@@ -23,9 +23,9 @@ function share(query: Query, version: number) {
 
 describe("restoreVersion", () => {
   it("copies the manifest of the old version as a new version", async () => {
-    const query = await withTwoVersions();
+    const store = await withTwoVersions();
 
-    const written = await restoreVersion(query, restore, { id: crypto.randomUUID() });
+    const written = await restoreVersion(store, restore, { id: crypto.randomUUID() });
 
     expect(written).toMatchObject({
       app: { version: 3, sharedVersion: null },
@@ -33,7 +33,7 @@ describe("restoreVersion", () => {
     });
     expect(written).not.toHaveProperty("row.body.shared");
     expect(
-      (await readVersions(query, flow)).map(({ version, manifest: files, restoredFrom }) => ({
+      (await readVersions(store, flow)).map(({ version, manifest: files, restoredFrom }) => ({
         version,
         files,
         restoredFrom,
@@ -46,32 +46,34 @@ describe("restoreVersion", () => {
   });
 
   it("shares the restored version when viewers have seen it", async () => {
-    const query = await withTwoVersions();
+    const store = await withTwoVersions();
+    const { query } = store;
 
     await makePublic(query);
-    await share(query, 1);
-    await share(query, 2);
+    await share(store, 1);
+    await share(store, 2);
 
-    expect(await restoreVersion(query, restore, { id: crypto.randomUUID() })).toMatchObject({
+    expect(await restoreVersion(store, restore, { id: crypto.randomUUID() })).toMatchObject({
       app: { version: 3, sharedVersion: 3 },
       row: { body: { version: 3, restoredFrom: 1, shared: 3 } },
     });
   });
 
   it("keeps the shared version when the restored version was never shared", async () => {
-    const query = await withTwoVersions();
+    const store = await withTwoVersions();
+    const { query } = store;
 
     await makePublic(query);
-    await share(query, 1);
+    await share(store, 1);
     await intend(query, "c");
     await publishVersion(
-      query,
+      store,
       { personId: ann, appId: flow, base: 2, manifest: manifest("c"), note: "v3", resolves: [] },
       { id: crypto.randomUUID() },
     );
 
     const written = await restoreVersion(
-      query,
+      store,
       { ...restore, version: 2 },
       { id: crypto.randomUUID() },
     );
@@ -81,20 +83,21 @@ describe("restoreVersion", () => {
   });
 
   it("keeps the shared version when the restored version was skipped", async () => {
-    const query = await withTwoVersions();
+    const store = await withTwoVersions();
+    const { query } = store;
 
     await makePublic(query);
-    await share(query, 1);
+    await share(store, 1);
     await intend(query, "c");
     await publishVersion(
-      query,
+      store,
       { personId: ann, appId: flow, base: 2, manifest: manifest("c"), note: "v3", resolves: [] },
       { id: crypto.randomUUID() },
     );
-    await share(query, 3);
+    await share(store, 3);
 
     const written = await restoreVersion(
-      query,
+      store,
       { ...restore, version: 2 },
       { id: crypto.randomUUID() },
     );
@@ -104,30 +107,31 @@ describe("restoreVersion", () => {
   });
 
   it("changes nothing for a known frame id", async () => {
-    const query = await withTwoVersions();
+    const store = await withTwoVersions();
 
-    await restoreVersion(query, restore, { id: crypto.randomUUID() });
+    await restoreVersion(store, restore, { id: crypto.randomUUID() });
 
-    const rows = await readRows(query, ann, 0);
+    const rows = await readRows(store, ann, 0);
 
-    expect(await restoreVersion(query, restore, { id: crypto.randomUUID() })).toBe("known");
-    expect(await readVersions(query, flow)).toHaveLength(3);
-    expect(await readRows(query, ann, 0)).toEqual(rows);
+    expect(await restoreVersion(store, restore, { id: crypto.randomUUID() })).toBe("known");
+    expect(await readVersions(store, flow)).toHaveLength(3);
+    expect(await readRows(store, ann, 0)).toEqual(rows);
   });
 
   it("refuses the newest version, an unknown version and another person's app", async () => {
-    const query = await withTwoVersions();
-    const before = await readApp(query, ann, flow);
+    const store = await withTwoVersions();
+    const { query } = store;
+    const before = await readApp(store, ann, flow);
 
     for (const refused of [
       { ...restore, version: 2 },
       { ...restore, version: 7 },
       { ...restore, personId: bob },
     ]) {
-      expect(await restoreVersion(query, refused, { id: crypto.randomUUID() })).toBeNull();
+      expect(await restoreVersion(store, refused, { id: crypto.randomUUID() })).toBeNull();
     }
 
-    expect(await readApp(query, ann, flow)).toEqual(before);
+    expect(await readApp(store, ann, flow)).toEqual(before);
     expect(await query("select count(*)::int as n from app_receipt")).toEqual([{ n: 0 }]);
   });
 
@@ -136,11 +140,12 @@ describe("restoreVersion", () => {
       "update app set purge_pending = true",
       "update person set deleting_at = now()",
     ]) {
-      const query = await withTwoVersions();
+      const store = await withTwoVersions();
+      const { query } = store;
 
       await query(fence);
 
-      expect(await restoreVersion(query, restore, { id: crypto.randomUUID() })).toBeNull();
+      expect(await restoreVersion(store, restore, { id: crypto.randomUUID() })).toBeNull();
       expect(await query("select version from app_version")).toHaveLength(2);
     }
   });

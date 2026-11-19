@@ -103,7 +103,7 @@ describe("purgeOne leaves no row that names the thing", () => {
     const { query } = store;
 
     await intend(query, "a");
-    await createApp(query, newApp(), { id: crypto.randomUUID(), runId: run, model: "fake" });
+    await createApp(store, newApp(), { id: crypto.randomUUID(), runId: run, model: "fake" });
     await append(store, ann, "comment", { appId: flow, title: "loop 流程圖", number: 1 });
     await append(store, ann, "takedown", { appId: flow, title: "loop 流程圖" });
 

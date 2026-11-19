@@ -598,4 +598,9 @@ create index file_lost_unreported on file (person_id) where lost_at is not null 
 delete from "verification" where "identifier" like 'sign-in-otp-%' or "identifier" like 'one-time-token:%';
 `,
   },
+  {
+    name: "0026_app_comment_text_sealed",
+    sql: `alter table app_comment drop constraint app_comment_text_check;
+`,
+  },
 ];

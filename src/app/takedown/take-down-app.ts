@@ -1,4 +1,5 @@
-import type { Query } from "../../query";
+import type { Store } from "../../store";
+import { openApp } from "../open-app";
 import type { TakenDownApp } from "./types";
 
 const statement = `update app
@@ -8,11 +9,11 @@ const statement = `update app
   returning id, person_id as "personId", slug, title, taken_down_at as "takenDownAt"`;
 
 export async function takeDownApp(
-  query: Query,
+  store: Store,
   appId: string,
   reason: string,
 ): Promise<TakenDownApp | null> {
-  const [app] = await query<TakenDownApp>(statement, [appId, reason]);
+  const [app] = await store.query<TakenDownApp>(statement, [appId, reason]);
 
-  return app ?? null;
+  return app ? openApp(store, app.personId, app) : null;
 }

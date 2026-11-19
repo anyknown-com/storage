@@ -1,4 +1,4 @@
-import type { Query } from "../query";
+import type { Store } from "../store";
 import type { AppState, AppViewerState } from "./app";
 
 type JsonState = Omit<AppState, "viewers"> & {
@@ -16,11 +16,11 @@ const select = `select a.id, a.visibility, a.version, a.shared_version as "share
   from app as a where a.person_id = $1 and a.id = $2 and not a.purge_pending`;
 
 export async function readAppState(
-  query: Query,
+  store: Store,
   personId: string,
   appId: string,
 ): Promise<AppState | null> {
-  const [state] = await query<JsonState>(select, [personId, appId]);
+  const [state] = await store.query<JsonState>(select, [personId, appId]);
 
   if (!state) return null;
 

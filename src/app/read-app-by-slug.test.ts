@@ -4,9 +4,9 @@ import { readAppBySlug } from "./read-app-by-slug";
 
 describe("readAppBySlug", () => {
   it("reads any person's app by slug with its owner", async () => {
-    const query = await withApp();
+    const store = await withApp();
 
-    expect(await readAppBySlug(query, "loop-flow")).toMatchObject({
+    expect(await readAppBySlug(store, "loop-flow")).toMatchObject({
       id: flow,
       visibility: "private",
       sharedVersion: null,
@@ -14,6 +14,6 @@ describe("readAppBySlug", () => {
       ownerEmail: "ann@example.com",
       takenDownAt: null,
     });
-    expect(await readAppBySlug(query, "nothing-here")).toBeNull();
+    expect(await readAppBySlug(store, "nothing-here")).toBeNull();
   });
 });

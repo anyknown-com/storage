@@ -14,31 +14,32 @@ const comment = "00000000-0000-0000-0000-0000000000c9";
 
 describe("readApp", () => {
   it("reads the app of its owner and nobody else", async () => {
-    const query = await withApp();
+    const store = await withApp();
 
-    expect(await readApp(query, ann, flow)).toMatchObject({ id: flow, slug: "loop-flow" });
-    expect(await readApp(query, bob, flow)).toBeNull();
-    expect(await readApp(query, ann, crypto.randomUUID())).toBeNull();
+    expect(await readApp(store, ann, flow)).toMatchObject({ id: flow, slug: "loop-flow" });
+    expect(await readApp(store, bob, flow)).toBeNull();
+    expect(await readApp(store, ann, crypto.randomUUID())).toBeNull();
   });
 
   it("reads an app as gone, with its versions, comments and viewers, once its purge is pending", async () => {
-    const query = await withApp();
+    const store = await withApp();
+    const { query } = store;
 
     await query("insert into app_viewer (app_id, email) values ($1, 'bob@example.com')", [flow]);
     await query(
-      `insert into app_comment (app_id, id, author, text, version) values ($1, $2, $3, '看不懂', 1)`,
-      [flow, comment, bob],
+      `insert into app_comment (app_id, id, author, text, version) values ($1, $2, $3, $4, 1)`,
+      [flow, comment, bob, await store.vault.seal(ann, "看不懂")],
     );
     await query("update app set purge_pending = true where id = $1", [flow]);
 
-    expect(await readApp(query, ann, flow)).toBeNull();
-    expect(await readAppState(query, ann, flow)).toBeNull();
-    expect(await readAppBySlug(query, "loop-flow")).toBeNull();
-    expect(await readAppById(query, flow)).toBeNull();
-    expect(await readApps(query, ann)).toEqual([]);
-    expect(await readVersions(query, flow)).toEqual([]);
-    expect(await readComments(query, flow)).toEqual([]);
-    expect(await readCommentApp(query, ann, comment)).toBeNull();
-    expect(await readViewers(query, flow)).toEqual([]);
+    expect(await readApp(store, ann, flow)).toBeNull();
+    expect(await readAppState(store, ann, flow)).toBeNull();
+    expect(await readAppBySlug(store, "loop-flow")).toBeNull();
+    expect(await readAppById(store, flow)).toBeNull();
+    expect(await readApps(store, ann)).toEqual([]);
+    expect(await readVersions(store, flow)).toEqual([]);
+    expect(await readComments(store, flow)).toEqual([]);
+    expect(await readCommentApp(store, ann, comment)).toBeNull();
+    expect(await readViewers(store, flow)).toEqual([]);
   });
 });

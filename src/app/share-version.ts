@@ -1,4 +1,4 @@
-import type { Query } from "../query";
+import type { Store } from "../store";
 import { columns as rowColumns } from "../thread/row";
 import { columns, type AppChange, type AppRow, type AppShare } from "./app";
 import { appBody } from "./app-body";
@@ -38,8 +38,8 @@ const statement = `with target as (
   )
   select i.*, to_jsonb(m) as app from inserted as i cross join moved as m`;
 
-export async function shareVersion(query: Query, share: AppShare, row: AppRow): Promise<AppChange> {
-  const written = await writeApp(query, statement, [
+export async function shareVersion(store: Store, share: AppShare, row: AppRow): Promise<AppChange> {
+  const written = await writeApp(store, share.personId, statement, [
     share.personId,
     share.frameId,
     share.appId,
@@ -53,5 +53,5 @@ export async function shareVersion(query: Query, share: AppShare, row: AppRow): 
 
   if (written) return written;
 
-  return (await knownFrame(query, share.personId, share.frameId)) ? "known" : null;
+  return (await knownFrame(store.query, share.personId, share.frameId)) ? "known" : null;
 }
