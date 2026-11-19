@@ -52,7 +52,8 @@ export const appTables = {
     version: "clear",
     manifest: {
       walk: {
-        "files.*.sha256": "object-keys app-version-blob, storedBytes, loop sweepAppsOf",
+        "files.*.sha256": "storedBytes, loop sweepAppsOf",
+        "files.*.key": "object-keys app-version-blob, publishVersion, loop blobsOf",
         "files.*.size": "storedBytes",
       },
     },

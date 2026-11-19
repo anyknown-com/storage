@@ -2,12 +2,27 @@ import type { Query } from "../query";
 import { columns as rowColumns } from "../thread/row";
 import { columns, type AppRow, type AppWrite, type NewApp } from "./app";
 import { appBody } from "./app-body";
+import { freshAttempts } from "./fresh-attempts";
+import { liveOwner } from "./live-owner";
 import { slugHeldByOther } from "./slug-held";
 import { writeApp } from "./write-app";
 
-const create = `with created as (
+const slugTaken = (slug: string, personId: string) =>
+  `(${slugHeldByOther(slug, personId)} or exists (select from app where slug = ${slug}))`;
+
+const create = `with owner as (${liveOwner}),
+  fresh as (${freshAttempts("$6::jsonb", "null::jsonb")}),
+  consumed as (
+    delete from pending_bytes
+    where person_id = $1 and key in (select key from fresh) and exists (select from owner)
+      and not ${slugTaken("$3", "$1")}
+    returning key
+  ),
+  created as (
     insert into app (id, person_id, slug, title, version, item_id)
-    select $2, $1, $3, $4, 1, $5 where not ${slugHeldByOther("$3", "$1")}
+    select $2, id, $3, $4, 1, $5 from owner
+    where (select count(*) from consumed) = (select count(*) from fresh)
+      and not ${slugHeldByOther("$3", "$1")}
     on conflict (slug) do nothing
     returning ${columns}
   ),
@@ -24,12 +39,14 @@ const create = `with created as (
   )
   select i.*, to_jsonb(c) as app from inserted as i cross join created as c`;
 
-export function createApp(
+const taken = `select ${slugTaken("$1", "$2")} as taken`;
+
+export async function createApp(
   query: Query,
   app: NewApp,
   row: Omit<AppRow, "itemId">,
 ): Promise<AppWrite | null> {
-  return writeApp(query, create, [
+  const written = await writeApp(query, create, [
     app.personId,
     app.id,
     app.slug,
@@ -41,4 +58,12 @@ export function createApp(
     row.runId ?? null,
     row.model ?? null,
   ]);
+
+  if (written) return written;
+
+  const [{ taken: slugIsTaken }] = await query<{ taken: boolean }>(taken, [app.slug, app.personId]);
+
+  if (slugIsTaken) return null;
+
+  throw new Error(`App ${app.id} was not created: its owner or the intents of its blobs are gone.`);
 }

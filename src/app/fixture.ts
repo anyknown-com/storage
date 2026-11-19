@@ -16,14 +16,36 @@ export const run = "00000000-0000-0000-0000-0000000000c1";
 
 export const flow = "00000000-0000-0000-0000-0000000000e1";
 
+export const attemptOf = (sha: string, appId = flow) =>
+  `apps/${appId}/${sha.repeat(8)}-0000-4000-8000-000000000000/`;
+
 export function manifest(sha: string): AppManifest {
   return {
     entry: "index.html",
     files: [
-      { path: "index.html", size: 812, type: "text/html", sha256: sha.repeat(64) },
-      { path: "app.js", size: 2048, type: "text/javascript", sha256: "f".repeat(64) },
+      {
+        path: "index.html",
+        size: 812,
+        type: "text/html",
+        sha256: sha.repeat(64),
+        key: `${attemptOf(sha)}${sha.repeat(64)}`,
+      },
+      {
+        path: "app.js",
+        size: 2048,
+        type: "text/javascript",
+        sha256: "f".repeat(64),
+        key: `${attemptOf("a")}${"f".repeat(64)}`,
+      },
     ],
   };
+}
+
+export async function intend(query: Query, sha: string, personId = ann): Promise<void> {
+  await query("insert into pending_bytes (person_id, key, bytes) values ($1, $2, 2860)", [
+    personId,
+    attemptOf(sha),
+  ]);
 }
 
 export function newApp(app: Partial<NewApp> = {}): NewApp {
@@ -66,6 +88,7 @@ export async function database(): Promise<Query> {
 export async function withApp(): Promise<Query> {
   const query = await database();
 
+  await intend(query, "a");
   await createApp(query, newApp(), { id: crypto.randomUUID(), runId: run, model: "fake" });
 
   return query;
@@ -74,6 +97,7 @@ export async function withApp(): Promise<Query> {
 export async function withTwoVersions(): Promise<Query> {
   const query = await withApp();
 
+  await intend(query, "b");
   await publishVersion(
     query,
     { personId: ann, appId: flow, base: 1, manifest: manifest("b"), note: "v2", resolves: [] },

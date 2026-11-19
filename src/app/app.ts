@@ -4,7 +4,7 @@ export type AppVisibility = "private" | "named" | "public";
 
 export type AppBy = "ai" | "person";
 
-export type AppFile = { path: string; size: number; type: string; sha256: string };
+export type AppFile = { path: string; size: number; type: string; sha256: string; key: string };
 
 export type AppManifest = { entry: string; files: AppFile[] };
 

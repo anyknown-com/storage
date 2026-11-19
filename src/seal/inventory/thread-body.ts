@@ -68,7 +68,7 @@ export const threadBody = {
     "action.id": "loop sweepWorkspacesOf",
     "action.tool": "object-keys app-proposal-blob, loop sweepAppsOf",
     "action.args.app": "object-keys app-proposal-blob, loop sweepAppsOf",
-    "action.args.manifest.files.*.sha256": "object-keys app-proposal-blob",
+    "action.args.manifest.files.*.key": "object-keys app-proposal-blob",
     "action.args.manifestKey": "object-keys push-manifest",
   },
   memory: {
