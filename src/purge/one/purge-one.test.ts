@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../app/create-app";
-import { flow, newApp, run } from "../../app/fixture";
+import { flow, intend, newApp, run } from "../../app/fixture";
 import { applyMemory } from "../../memory/apply-memory/apply-memory";
 import {
   ann,
@@ -139,6 +139,8 @@ describe("purgeOne", () => {
   it("removes an app with its versions, viewers, comments, receipts and blob rows", async () => {
     const query = await database();
 
+    await intend(query, "a");
+    await intend(query, "a", bob);
     await createApp(query, newApp(), appRow());
     await createApp(
       query,

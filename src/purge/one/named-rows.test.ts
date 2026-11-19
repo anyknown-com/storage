@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../app/create-app";
-import { flow, newApp, run } from "../../app/fixture";
+import { flow, intend, newApp, run } from "../../app/fixture";
 import { newFile, storeFile } from "../../file/fixture";
 import { applyMemory } from "../../memory/apply-memory/apply-memory";
 import { ann, bus, database, note } from "../../memory/apply-memory/fixture";
@@ -98,6 +98,7 @@ describe("purgeOne leaves no row that names the thing", () => {
   it("removes an app's comment, takedown and feedback rows with their files, not its app rows", async () => {
     const query = await database();
 
+    await intend(query, "a");
     await createApp(query, newApp(), { id: crypto.randomUUID(), runId: run, model: "fake" });
     await append(query, ann, "comment", { appId: flow, title: "loop 流程圖", number: 1 });
     await append(query, ann, "takedown", { appId: flow, title: "loop 流程圖" });
