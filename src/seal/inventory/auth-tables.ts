@@ -1,0 +1,46 @@
+import type { TableSeal } from "../types";
+
+export const authTables = {
+  account: {
+    id: "clear",
+    accountId: "clear",
+    providerId: "clear",
+    userId: "clear",
+    accessToken: "sealed-elsewhere",
+    refreshToken: "sealed-elsewhere",
+    idToken: "clear",
+    accessTokenExpiresAt: "clear",
+    refreshTokenExpiresAt: "clear",
+    scope: "clear",
+    password: "clear",
+    createdAt: "clear",
+    updatedAt: "clear",
+  },
+  session: {
+    id: "clear",
+    expiresAt: "clear",
+    token: "clear",
+    createdAt: "clear",
+    updatedAt: "clear",
+    ipAddress: "clear",
+    userAgent: "clear",
+    userId: "clear",
+  },
+  user: {
+    id: "clear",
+    name: "clear",
+    email: "clear",
+    emailVerified: "clear",
+    image: "clear",
+    createdAt: "clear",
+    updatedAt: "clear",
+  },
+  verification: {
+    id: "clear",
+    identifier: "clear",
+    value: "clear",
+    expiresAt: "clear",
+    createdAt: "clear",
+    updatedAt: "clear",
+  },
+} as const satisfies Record<string, TableSeal>;

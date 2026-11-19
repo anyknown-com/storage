@@ -209,6 +209,13 @@ export { readOpenJobs, type OpenJobsFilter } from "./purge/job/read-open-jobs";
 export { purgeOne, type PurgeOneWhat } from "./purge/one/purge-one";
 export { purgePerson } from "./purge/person/purge-person";
 export type { Query } from "./query";
+export {
+  clearPathsOf,
+  type ColumnSeal,
+  sealInventory,
+  type TableSeal,
+  type WalkedColumn,
+} from "./seal";
 export { readSettings } from "./setting/read-settings";
 export type { SettingWrite, StoredSetting } from "./setting/setting";
 export { applySignal } from "./signal/apply-signal/apply-signal";
@@ -259,6 +266,7 @@ export type {
   StoredSignal,
 } from "./signal/signal";
 export { writeSetting } from "./setting/write-setting";
+export type { Store, Vault } from "./store";
 export { appendAnswer } from "./thread/append-answer";
 export { appendRow } from "./thread/append-row";
 export { ensurePerson, type Person } from "./thread/ensure-person";
