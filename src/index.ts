@@ -99,8 +99,16 @@ export { readScopeTree, type ScopeNode } from "./memory/read-scope-tree/read-sco
 export { searchMemories } from "./memory/search-memories/search-memories";
 export { searchThread, type ThreadMentions } from "./memory/search-thread/search-thread";
 export { migrate } from "./migrate";
+export { admitBytes } from "./pending-bytes/admit-bytes";
+export type { BytesReservation } from "./pending-bytes/pending-bytes";
+export { settleBytes } from "./pending-bytes/settle-bytes";
 export type { Permission, PermissionBody } from "./permission/permission";
 export { readPermissions } from "./permission/read-permissions";
+export { markDeleting } from "./person-plan/mark-deleting";
+export type { Plan } from "./person-plan/person-plan";
+export { setAuthUser } from "./person-plan/set-auth-user";
+export { setPlan } from "./person-plan/set-plan";
+export { setTerms } from "./person-plan/set-terms";
 export type { Query } from "./query";
 export { readSettings } from "./setting/read-settings";
 export type { SettingWrite, StoredSetting } from "./setting/setting";
