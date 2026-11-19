@@ -5,6 +5,7 @@ export type {
   ActionState,
   ActionSummary,
 } from "./action/action";
+export { appendOutputRow, type NewOutputRow } from "./action/append-output-row";
 export { readOpenActions } from "./action/read-open-actions";
 export { readOutputKey } from "./action/read-output-key";
 export type {
