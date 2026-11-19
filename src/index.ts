@@ -224,6 +224,7 @@ export {
   readSignalByHook,
   type HookSignal,
 } from "./signal/read-signal-by-hook/read-signal-by-hook";
+export { readSignal } from "./signal/read-signal/read-signal";
 export { readSignals, type Signal } from "./signal/read-signals/read-signals";
 export type {
   SignalBody,
