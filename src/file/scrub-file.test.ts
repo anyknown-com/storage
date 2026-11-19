@@ -10,9 +10,9 @@ const marker = `select name, key, media_type as "mediaType", size, width, height
 
 describe("scrubFile", () => {
   it("clears the row to a marker, also when run twice", async () => {
-    const query = await database();
+    const { query, store } = await database();
 
-    await storeFile(query, newFile(id));
+    await storeFile(store, newFile(id));
     await scrubFile(query, ann, id);
     await scrubFile(query, ann, id);
 
@@ -28,6 +28,6 @@ describe("scrubFile", () => {
         purged: true,
       },
     ]);
-    expect(await readFile(query, ann, id)).toBeNull();
+    expect(await readFile(store, ann, id)).toBeNull();
   });
 });

@@ -10,9 +10,9 @@ const markers = `select id, key, purge_pending as "purgePending", purged_at is n
 
 describe("upsertPurged", () => {
   it("makes a marker for an unknown id and scrubs a known one", async () => {
-    const query = await database();
+    const { query, store } = await database();
 
-    await storeFile(query, newFile(known));
+    await storeFile(store, newFile(known));
     await upsertPurged(query, ann, id);
     await upsertPurged(query, ann, known);
 

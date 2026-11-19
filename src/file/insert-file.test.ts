@@ -10,9 +10,9 @@ const attempt = (name: string) => ({ ...newFile(id), key: `${ann}/${id}/${name}`
 
 describe("insertFile", () => {
   it("stores a new file, consumes its intent and says it won", async () => {
-    const query = await database();
+    const { query, store } = await database();
 
-    expect(await insertIntended(query, newFile(id))).toEqual({
+    expect(await insertIntended(store, newFile(id))).toEqual({
       answer: "won",
       file: {
         id,
@@ -30,51 +30,51 @@ describe("insertFile", () => {
   });
 
   it("says won again for its own row when run twice", async () => {
-    const query = await database();
-    const first = await insertIntended(query, newFile(id));
+    const { store } = await database();
+    const first = await insertIntended(store, newFile(id));
 
-    expect(await insertFile(query, newFile(id))).toEqual(first);
+    expect(await insertFile(store, newFile(id))).toEqual(first);
   });
 
   it("returns the other attempt's row and says it lost when the id is known", async () => {
-    const query = await database();
-    const first = await insertIntended(query, newFile(id));
+    const { store } = await database();
+    const first = await insertIntended(store, newFile(id));
 
-    expect(await insertIntended(query, { ...attempt("attempt-2"), size: 10 })).toEqual({
+    expect(await insertIntended(store, { ...attempt("attempt-2"), size: 10 })).toEqual({
       ...first,
       answer: "lost",
     });
-    expect((await insertIntended(query, newFile(id, bob))).answer).toBe("won");
+    expect((await insertIntended(store, newFile(id, bob))).answer).toBe("won");
   });
 
   it("writes nothing when its intent is already revoked", async () => {
-    const query = await database();
+    const { query, store } = await database();
 
     await intend(query, newFile(id));
     await query("delete from pending_bytes");
 
-    expect(await insertFile(query, newFile(id))).toEqual({ answer: "no-intent" });
-    expect(await readFile(query, ann, id)).toBeNull();
+    expect(await insertFile(store, newFile(id))).toEqual({ answer: "no-intent" });
+    expect(await readFile(store, ann, id)).toBeNull();
   });
 
   it("writes nothing for a revoked attempt and keeps the intent of the next one", async () => {
-    const query = await database();
+    const { query, store } = await database();
 
     await intend(query, attempt("a"));
     await query("delete from pending_bytes where key = $1", [attempt("a").key]);
     await intend(query, attempt("b"));
 
-    expect(await insertFile(query, attempt("a"))).toEqual({ answer: "no-intent" });
-    expect(await readFile(query, ann, id)).toBeNull();
+    expect(await insertFile(store, attempt("a"))).toEqual({ answer: "no-intent" });
+    expect(await readFile(store, ann, id)).toBeNull();
     expect(await intents(query)).toEqual([attempt("b").key]);
   });
 
   it("answers gone for a purged id", async () => {
-    const query = await database();
+    const { query, store } = await database();
 
-    await insertIntended(query, newFile(id));
+    await insertIntended(store, newFile(id));
     await scrubFile(query, ann, id);
 
-    expect(await insertIntended(query, attempt("attempt-2"))).toEqual({ answer: "gone" });
+    expect(await insertIntended(store, attempt("attempt-2"))).toEqual({ answer: "gone" });
   });
 });

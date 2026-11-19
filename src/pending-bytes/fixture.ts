@@ -1,7 +1,11 @@
 import { PGlite } from "@electric-sql/pglite";
+import { onTestFinished } from "vitest";
 import { migrate } from "../migrate";
 import { pgWireQuery } from "../pg-wire-query";
 import type { Query } from "../query";
+import { clearPathsOf, type Json, sealInventory, sealWalk } from "../seal";
+import { expectSealed } from "../seal/expect-sealed";
+import { testStore } from "../seal/test-store";
 
 export const ann = "00000000-0000-0000-0000-000000000001";
 
@@ -22,6 +26,12 @@ export async function database(): Promise<Query> {
   await migrate(query);
   await query("insert into person (id, email) values ($1, $2)", [ann, "ann@example.com"]);
 
+  onTestFinished(async () => {
+    for (const table of ["pending_bytes", "file", "app", "app_version"] as const) {
+      await expectSealed(query, table);
+    }
+  });
+
   return query;
 }
 
@@ -33,31 +43,37 @@ export async function pending(query: Query): Promise<{ key: string; bytes: numbe
 }
 
 export async function storeBytes(query: Query): Promise<void> {
+  const { vault } = await testStore(query);
+  const seal = (value: Json) => vault.seal(ann, value);
+  const paths = clearPathsOf(sealInventory.app_version.manifest);
+  const sealedManifest = (sizes: [string, number][]) => sealWalk(manifest(sizes), paths, seal);
+
   await query(
     `insert into file (person_id, id, name, key, media_type, size)
-    values ($1, gen_random_uuid(), 'a.txt', 'k', 'text/plain', 300000)`,
-    [ann],
+    values ($1, gen_random_uuid(), $2, 'k', 'text/plain', 300000)`,
+    [ann, await seal("a.txt")],
   );
   await query(
     `insert into workspace (person_id, scope, revision, bytes) values ($1, 'main', gen_random_uuid(), 200000)`,
     [ann],
   );
   await query(
-    `insert into app (id, person_id, slug, title, version) values ($1, $2, 'notes', 'Notes', 2)`,
-    [app, ann],
+    `insert into app (id, person_id, slug, title, version) values ($1, $2, 'notes', $3, 2)`,
+    [app, ann, await seal("Notes")],
   );
   await query(
     `insert into app_version (app_id, version, manifest, note)
-    values ($1, 1, $2, ''), ($1, 2, $3, '')`,
+    values ($1, 1, $2, $4), ($1, 2, $3, $4)`,
     [
       app,
-      JSON.stringify(manifest([["a", 100_000]])),
+      JSON.stringify(await sealedManifest([["a", 100_000]])),
       JSON.stringify(
-        manifest([
+        await sealedManifest([
           ["a", 100_000],
           ["b", 100_000],
         ]),
       ),
+      await seal(""),
     ],
   );
 }

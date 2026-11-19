@@ -8,31 +8,31 @@ const id = "00000000-0000-0000-0000-0000000000f1";
 
 describe("markLost", () => {
   it("marks a row that still names the key once and queues its report", async () => {
-    const query = await database();
+    const { query, store } = await database();
 
-    await storeFile(query, newFile(id));
+    await storeFile(store, newFile(id));
 
     expect(await markLost(query, ann, id, newFile(id).key)).toBe(true);
     expect(await markLost(query, ann, id, newFile(id).key)).toBe(false);
     expect(await readUnreportedLost(query)).toEqual([
       { personId: ann, id, lostAt: expect.any(Date) },
     ]);
-    expect(await readFile(query, ann, id)).toBeNull();
+    expect(await readFile(store, ann, id)).toBeNull();
   });
 
   it("changes nothing for an old key", async () => {
-    const query = await database();
+    const { query, store } = await database();
 
-    await storeFile(query, newFile(id));
+    await storeFile(store, newFile(id));
 
     expect(await markLost(query, ann, id, `${ann}/${id}/attempt-0`)).toBe(false);
     expect(await readUnreportedLost(query)).toEqual([]);
   });
 
   it("changes nothing for a row that waits to be purged", async () => {
-    const query = await database();
+    const { query, store } = await database();
 
-    await storeFile(query, newFile(id));
+    await storeFile(store, newFile(id));
     await query("update file set purge_pending = true where id = $1", [id]);
 
     expect(await markLost(query, ann, id, newFile(id).key)).toBe(false);

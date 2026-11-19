@@ -6,28 +6,28 @@ const id = "00000000-0000-0000-0000-0000000000f1";
 
 describe("readFile", () => {
   it("reads a file of its person only", async () => {
-    const query = await database();
-    const file = await storeFile(query, newFile(id));
+    const { store } = await database();
+    const file = await storeFile(store, newFile(id));
 
-    expect(await readFile(query, newFile(id).personId, id)).toEqual(file);
-    expect(await readFile(query, bob, id)).toBeNull();
+    expect(await readFile(store, newFile(id).personId, id)).toEqual(file);
+    expect(await readFile(store, bob, id)).toBeNull();
   });
 
   it("reads a purge-pending file as none", async () => {
-    const query = await database();
+    const { query, store } = await database();
 
-    await storeFile(query, newFile(id));
+    await storeFile(store, newFile(id));
     await query("update file set purge_pending = true where id = $1", [id]);
 
-    expect(await readFile(query, newFile(id).personId, id)).toBeNull();
+    expect(await readFile(store, newFile(id).personId, id)).toBeNull();
   });
 
   it("reads a file of a deleting person as none", async () => {
-    const query = await database();
+    const { query, store } = await database();
 
-    await storeFile(query, newFile(id));
+    await storeFile(store, newFile(id));
     await query("update person set deleting_at = now() where id = $1", [newFile(id).personId]);
 
-    expect(await readFile(query, newFile(id).personId, id)).toBeNull();
+    expect(await readFile(store, newFile(id).personId, id)).toBeNull();
   });
 });

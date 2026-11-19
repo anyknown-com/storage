@@ -1,6 +1,10 @@
 import { PGlite } from "@electric-sql/pglite";
+import { onTestFinished } from "vitest";
 import { migrate } from "../migrate";
 import type { Query } from "../query";
+import { expectSealed } from "../seal/expect-sealed";
+import { testStore } from "../seal/test-store";
+import type { Store } from "../store";
 import type { NewFile, StoredFile } from "./file";
 import { insertFile } from "./insert-file";
 
@@ -21,7 +25,7 @@ export function newFile(id: string, personId = ann): NewFile {
   };
 }
 
-export async function database(): Promise<Query> {
+export async function database(): Promise<{ query: Query; store: Store }> {
   const db = new PGlite();
 
   const query: Query = async <Row>(sql: string, params?: unknown[]) =>
@@ -35,7 +39,9 @@ export async function database(): Promise<Query> {
     "bob@example.com",
   ]);
 
-  return query;
+  onTestFinished(() => expectSealed(query, "file"));
+
+  return { query, store: await testStore(query) };
 }
 
 export async function attach(query: Query, seq: number, ids: string[]) {
@@ -58,14 +64,14 @@ export async function intend(query: Query, file: NewFile): Promise<void> {
   ]);
 }
 
-export async function insertIntended(query: Query, file: NewFile) {
-  await intend(query, file);
+export async function insertIntended(store: Store, file: NewFile) {
+  await intend(store.query, file);
 
-  return insertFile(query, file);
+  return insertFile(store, file);
 }
 
-export async function storeFile(query: Query, file: NewFile): Promise<StoredFile> {
-  const inserted = await insertIntended(query, file);
+export async function storeFile(store: Store, file: NewFile): Promise<StoredFile> {
+  const inserted = await insertIntended(store, file);
 
   if (inserted.answer !== "won") throw new Error(inserted.answer);
 
