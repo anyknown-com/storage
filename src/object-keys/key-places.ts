@@ -39,7 +39,7 @@ export const keyPlaces = {
     names: `k.part[1] = 'workspaces'
       and exists (select from workspace as w
         where w.person_id = k.second_id and w.scope = k.part[3]
-          and k.key = 'workspaces/' || w.person_id || '/' || w.scope || '/' || (w.backup->>'id') || '.tar.zst')`,
+          and k.key = w.backup->>'key')`,
   },
   "action-output": {
     column: "thread.body",

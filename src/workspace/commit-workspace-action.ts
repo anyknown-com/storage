@@ -9,10 +9,24 @@ import {
   type WorkspaceRow,
 } from "./workspace";
 
-const commit = `with updated as (
+const commit = `with base as (
+    select backup from workspace where person_id = $1 and scope = $2 and revision = $7
+  ),
+  fresh as (
+    select regexp_replace($3::jsonb->>'key', '[^/]+$', '') as key
+    where $3::jsonb->>'key' is distinct from (select backup->>'key' from base)
+      and $3::jsonb->>'key' is not null
+  ),
+  consumed as (
+    delete from pending_bytes
+    where person_id = $1 and key in (select key from fresh) and exists (select from base)
+    returning key
+  ),
+  updated as (
     update workspace set backup = $3::jsonb, bytes = coalesce(($3::jsonb->>'size')::bigint, 0),
       repo = $4, base_ref = $5, base_sha = $6, revision = gen_random_uuid(), updated_at = now()
     where person_id = $1 and scope = $2 and revision = $7
+      and (select count(*) from consumed) = (select count(*) from fresh)
     returning ${columns}
   ),
   inserted as (

@@ -62,17 +62,17 @@ describe("liveKeysOf", () => {
   it("answers the archive a workspace's backup names", async () => {
     const query = await database();
 
+    const named = `workspaces/${ann}/main/${attempt}/${attempt}.tar.zst`;
+
     await query(
       `insert into workspace (person_id, scope, backup, revision)
       values ($1, 'main', $2, gen_random_uuid())`,
-      [ann, JSON.stringify({ id: attempt })],
+      [ann, JSON.stringify({ id: attempt, key: named })],
     );
 
-    const named = `workspaces/${ann}/main/${attempt}.tar.zst`;
-
-    expect(await liveKeysOf(query, [named, `workspaces/${ann}/main/${other}.tar.zst`])).toEqual([
-      named,
-    ]);
+    expect(
+      await liveKeysOf(query, [named, `workspaces/${ann}/main/${other}/${attempt}.tar.zst`]),
+    ).toEqual([named]);
   });
 
   it("answers an action's output key and a push manifest key an action or question names", async () => {
