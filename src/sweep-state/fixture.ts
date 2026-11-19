@@ -10,12 +10,3 @@ export async function database(): Promise<Query> {
 
   return query;
 }
-
-export async function startedAt(query: Query, name: string): Promise<Date> {
-  const [row] = await query<{ startedAt: Date }>(
-    `select started_at as "startedAt" from sweep_state where name = $1`,
-    [name],
-  );
-
-  return row!.startedAt;
-}
