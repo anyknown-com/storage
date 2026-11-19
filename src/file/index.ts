@@ -10,6 +10,7 @@ export type {
   StoredFile,
 } from "./file";
 export { insertFile } from "./insert-file";
+export { isUnsentBefore } from "./is-unsent-before";
 export { markLost } from "./mark-lost";
 export { markLostReported } from "./mark-lost-reported";
 export { readFile } from "./read-file";
