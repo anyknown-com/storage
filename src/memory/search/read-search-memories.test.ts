@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Store } from "../../store";
+import { readRows } from "../../thread/read-rows";
+import { sealBody } from "../../thread/seal-body";
 import { applyMemory } from "../apply-memory/apply-memory";
 import { ann, bob, bus, busBoth, database, note, prompt } from "../apply-memory/fixture";
 import type { MemoryEdit } from "../apply-memory/memory-edit";
@@ -13,6 +15,32 @@ const free = "00000000-0000-0000-0000-0000000000d4";
 async function applied(store: Store, change: MemoryChange | MemoryEdit) {
   await applyMemory(store, change, { id: crypto.randomUUID() });
 }
+
+async function used(store: Store, personId: string, kind: "response" | "input", opened: string[]) {
+  const body = await sealBody(store, personId, kind, { text: "", read: { opened } });
+
+  await store.query(
+    `insert into thread (person_id, seq, id, kind, body)
+     values ($1, (select coalesce(max(seq), 0) + 1 from thread where person_id = $1),
+       gen_random_uuid(), $2, $3::jsonb)`,
+    [personId, kind, JSON.stringify(body)],
+  );
+}
+
+const seedMemories = `with rows as (
+    insert into thread (person_id, seq, id, kind, body)
+    select $1, (select max(seq) from thread where person_id = $1) + g, gen_random_uuid(), 'memory', '{}'
+    from generate_series(1, 200) as g
+    returning seq
+  )
+  insert into memory (person_id, id, read, title, "when", body, source, scope_by, read_by, state, seq)
+  select $1, gen_random_uuid(), 'search', $2, $3, $2, 'ai', 'ai', 'ai', 'live', seq from rows`;
+
+const seedUses = `with ids as (select array_agg(id::text) as ids from memory where person_id = $1)
+  insert into thread (person_id, seq, id, kind, body)
+  select $1, (select max(seq) from thread where person_id = $1) + g, gen_random_uuid(), 'response',
+    jsonb_build_object('read', jsonb_build_object('opened', jsonb_build_array(ids[1 + g % 200])))
+  from ids, generate_series(1, 20000) as g`;
 
 describe("readSearchMemories", () => {
   it("opens the live memories of the person changed after the seq, with the whole body", async () => {
@@ -72,5 +100,38 @@ describe("readSearchMemories", () => {
     expect(found.memories.map(({ id }) => id)).toEqual([free]);
     expect(found.gone.toSorted()).toEqual([bus, busBoth, other]);
     expect((await readSearchMemories(store, ann, found.memories[0].rev)).gone).toEqual([other]);
+  });
+
+  it("counts the response and result rows that opened each memory once and dates the newest", async () => {
+    const store = await database();
+
+    for (const id of [bus, busBoth])
+      await applied(store, { action: "add", personId: ann, by: "ai", memory: note(id), files: [] });
+    await used(store, ann, "response", [bus, bus]);
+    await used(store, ann, "response", [busBoth, bus]);
+    await used(store, ann, "input", [bus]);
+    await used(store, bob, "response", [bus]);
+
+    const rows = await readRows(store, ann, 0);
+    const { memories } = await readSearchMemories(store, ann, 0);
+
+    expect(memories).toMatchObject([
+      { id: busBoth, uses: 1, usedAt: rows.at(-2)?.createdAt },
+      { id: bus, uses: 2, usedAt: rows.at(-2)?.createdAt },
+    ]);
+  });
+
+  it("reads 200 memories over 20,000 thread rows in under half a second", async () => {
+    const store = await database();
+    const sealed = await store.vault.seal(ann, "通勤路線");
+
+    await store.query(seedMemories, [ann, sealed, await store.vault.seal(ann, null)]);
+    await store.query(seedUses, [ann]);
+
+    const start = performance.now();
+    const { memories } = await readSearchMemories(store, ann, 0);
+
+    expect(performance.now() - start).toBeLessThan(500);
+    expect(memories.map(({ uses }) => uses)).toEqual(Array(200).fill(100));
   });
 });

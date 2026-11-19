@@ -1,9 +1,9 @@
 import type { Store } from "../../store";
 import { type JsonMemory, memoryOf } from "../read-memories/memory-of";
-import { memorySelect } from "../read-memories/memory-select";
+import { personMemorySelect } from "../read-memories/memory-select";
 import type { SearchMemories } from "./types";
 
-const live = `${memorySelect}
+const live = `${personMemorySelect}
   where m.person_id = $1 and m.seq > $2 and m.state = 'live' and not m.purge_pending
   order by m.created_at desc, m.id`;
 
