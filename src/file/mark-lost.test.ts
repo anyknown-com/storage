@@ -37,4 +37,14 @@ describe("markLost", () => {
 
     expect(await markLost(query, ann, id, newFile(id).key)).toBe(false);
   });
+
+  it("changes nothing for a row of a person whose account is being deleted", async () => {
+    const query = await database();
+
+    await storeFile(query, newFile(id));
+    await query("update person set deleting_at = now() where id = $1", [ann]);
+
+    expect(await markLost(query, ann, id, newFile(id).key)).toBe(false);
+    expect(await readUnreportedLost(query)).toEqual([]);
+  });
 });
