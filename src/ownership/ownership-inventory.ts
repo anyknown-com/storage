@@ -39,5 +39,6 @@ export const ownershipInventory = {
     { kind: "email-otp", column: "identifier", format: "<type>-otp-<email>" },
     { kind: "session-token", column: "value", identifierPrefix: "one-time-token:" },
   ],
+  voice_use: [{ kind: "person-id", column: "person_id" }],
   workspace: [{ kind: "person-id", column: "person_id" }],
 } as const satisfies Record<string, TableOwnership>;

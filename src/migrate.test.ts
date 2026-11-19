@@ -121,6 +121,7 @@ describe("migrate", () => {
       "0010_memory",
       "0011_signal",
       "0012_app",
+      "0013_voice_use",
       "0015_release",
     ]);
     expect(await migrate(query)).toEqual([]);
@@ -136,6 +137,7 @@ describe("migrate", () => {
       { name: "0010_memory" },
       { name: "0011_signal" },
       { name: "0012_app" },
+      { name: "0013_voice_use" },
       { name: "0015_release" },
     ]);
   });
@@ -156,6 +158,7 @@ describe("migrate", () => {
       "0010_memory",
       "0011_signal",
       "0012_app",
+      "0013_voice_use",
       "0015_release",
     ]);
     expect(await migrate(query)).toEqual([]);
@@ -176,6 +179,7 @@ describe("migrate", () => {
       "0010_memory",
       "0011_signal",
       "0012_app",
+      "0013_voice_use",
       "0015_release",
     ]);
     expect(await migrate(query)).toEqual([]);
@@ -194,6 +198,7 @@ describe("migrate", () => {
       "0010_memory",
       "0011_signal",
       "0012_app",
+      "0013_voice_use",
       "0015_release",
     ]);
     expect(await query("select indexdef from pg_indexes where indexname = 'thread_kind'")).toEqual([
@@ -211,6 +216,7 @@ describe("migrate", () => {
       "0010_memory",
       "0011_signal",
       "0012_app",
+      "0013_voice_use",
       "0015_release",
     ]);
     expect(
@@ -232,6 +238,7 @@ describe("migrate", () => {
       "0010_memory",
       "0011_signal",
       "0012_app",
+      "0013_voice_use",
       "0015_release",
     ]);
     expect(
@@ -249,7 +256,7 @@ describe("migrate", () => {
 
     await applyFirst(query, 10);
 
-    expect(await migrate(query)).toEqual(["0012_app", "0015_release"]);
+    expect(await migrate(query)).toEqual(["0012_app", "0013_voice_use", "0015_release"]);
     expect(
       await query<{ table_name: string }>(
         `select table_name from information_schema.tables
@@ -272,10 +279,10 @@ describe("migrate", () => {
       query,
       migrations
         .map(({ name }) => name)
-        .filter((name) => !["0011_signal", "0015_release"].includes(name)),
+        .filter((name) => !["0011_signal", "0013_voice_use", "0015_release"].includes(name)),
     );
 
-    expect(await migrate(query)).toEqual(["0011_signal", "0015_release"]);
+    expect(await migrate(query)).toEqual(["0011_signal", "0013_voice_use", "0015_release"]);
     expect(await migrate(query)).toEqual([]);
     expect(
       await query<{ indexname: string }>(
@@ -291,12 +298,25 @@ describe("migrate", () => {
     ).toEqual([{ data_type: "jsonb" }]);
   });
 
-  it("applies only 0015_release on a database that has 0001 to 0012", async () => {
+  it("applies only 0013_voice_use on a database that already has 0015_release", async () => {
+    const query = database();
+
+    await applyOnly(
+      query,
+      migrations.map(({ name }) => name).filter((name) => name !== "0013_voice_use"),
+    );
+
+    expect(await migrate(query)).toEqual(["0013_voice_use"]);
+    expect(await migrate(query)).toEqual([]);
+    expect(await query("select person_id, day, kind, amount from voice_use")).toEqual([]);
+  });
+
+  it("applies only 0013_voice_use and 0015_release on a database that has 0001 to 0012", async () => {
     const query = database();
 
     await applyFirst(query, 11);
 
-    expect(await migrate(query)).toEqual(["0015_release"]);
+    expect(await migrate(query)).toEqual(["0013_voice_use", "0015_release"]);
     expect(await migrate(query)).toEqual([]);
     expect(
       await query<{ table_name: string }>(
@@ -375,10 +395,10 @@ describe("migrate", () => {
       query,
       migrations
         .map(({ name }) => name)
-        .filter((name) => !["0010_memory", "0015_release"].includes(name)),
+        .filter((name) => !["0010_memory", "0013_voice_use", "0015_release"].includes(name)),
     );
 
-    expect(await migrate(query)).toEqual(["0010_memory", "0015_release"]);
+    expect(await migrate(query)).toEqual(["0010_memory", "0013_voice_use", "0015_release"]);
     expect(await migrate(query)).toEqual([]);
   });
 
