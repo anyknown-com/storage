@@ -28,6 +28,7 @@ export const ownershipInventory = {
   pass_value: [{ kind: "person-cascade", column: "person_id" }],
   pending_bytes: [{ kind: "person-id", column: "person_id" }],
   person: [{ kind: "person-id", column: "id" }],
+  person_key: [{ kind: "person-id", column: "person_id" }],
   purge_job: [{ kind: "person-id", column: "person_id" }],
   push_subscription: [{ kind: "person-id", column: "person_id" }],
   session: [{ kind: "parent", column: "userId", table: "user", referencedColumn: "id" }],

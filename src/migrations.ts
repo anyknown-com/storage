@@ -549,4 +549,18 @@ update app_version as v set shared_at = now()
 from app as a where a.id = v.app_id and a.shared_version = v.version;
 `,
   },
+  {
+    name: "0022_person_key",
+    sql: `create table person_key (
+  person_id uuid not null,
+  n integer not null,
+  wrapped bytea not null,
+  iv bytea not null,
+  ring_key_id text not null,
+  created_at timestamptz not null default now(),
+  primary key (person_id, n),
+  constraint person_key_n_positive check (n >= 1)
+);
+`,
+  },
 ];

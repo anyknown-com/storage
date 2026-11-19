@@ -126,6 +126,7 @@ describe("migrate", () => {
       "0019_pass",
       "0020_app_slug_hold",
       "0021_app_version_shared_at",
+      "0022_person_key",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(await query("select name from migration order by name")).toEqual([
@@ -145,6 +146,7 @@ describe("migrate", () => {
       { name: "0019_pass" },
       { name: "0020_app_slug_hold" },
       { name: "0021_app_version_shared_at" },
+      { name: "0022_person_key" },
     ]);
   });
 
@@ -169,6 +171,7 @@ describe("migrate", () => {
       "0019_pass",
       "0020_app_slug_hold",
       "0021_app_version_shared_at",
+      "0022_person_key",
     ]);
     expect(await migrate(query)).toEqual([]);
   });
@@ -193,6 +196,7 @@ describe("migrate", () => {
       "0019_pass",
       "0020_app_slug_hold",
       "0021_app_version_shared_at",
+      "0022_person_key",
     ]);
     expect(await migrate(query)).toEqual([]);
   });
@@ -215,6 +219,7 @@ describe("migrate", () => {
       "0019_pass",
       "0020_app_slug_hold",
       "0021_app_version_shared_at",
+      "0022_person_key",
     ]);
     expect(await query("select indexdef from pg_indexes where indexname = 'thread_kind'")).toEqual([
       { indexdef: "CREATE INDEX thread_kind ON public.thread USING btree (person_id, kind, seq)" },
@@ -236,6 +241,7 @@ describe("migrate", () => {
       "0019_pass",
       "0020_app_slug_hold",
       "0021_app_version_shared_at",
+      "0022_person_key",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_action'"),
@@ -261,6 +267,7 @@ describe("migrate", () => {
       "0019_pass",
       "0020_app_slug_hold",
       "0021_app_version_shared_at",
+      "0022_person_key",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_memory_opened'"),
@@ -284,6 +291,7 @@ describe("migrate", () => {
       "0019_pass",
       "0020_app_slug_hold",
       "0021_app_version_shared_at",
+      "0022_person_key",
     ]);
     expect(
       await query<{ table_name: string }>(
@@ -359,6 +367,7 @@ describe("migrate", () => {
       "0019_pass",
       "0020_app_slug_hold",
       "0021_app_version_shared_at",
+      "0022_person_key",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(
@@ -489,7 +498,10 @@ describe("migrate", () => {
   it("marks only the shared version of each app as shared when it adds shared_at", async () => {
     const query = database();
 
-    await applyFirst(query, migrations.length - 1);
+    await applyOnly(
+      query,
+      migrations.map(({ name }) => name).filter((name) => name !== "0021_app_version_shared_at"),
+    );
     await query("insert into person (id, email) values ($1, $2)", [ann, "ann@example.com"]);
     await insertApp(query, row, 3, 2);
     await query(
