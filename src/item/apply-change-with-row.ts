@@ -9,7 +9,7 @@ const tail = `,
     insert into thread (person_id, seq, id, kind, item_id, run_id, model, body)
     select $1, a.seq + e.n, (e.value->>'id')::uuid, e.value->>'kind', (e.value->>'itemId')::uuid,
       (e.value->>'runId')::uuid, e.value->>'model', e.value->'body'
-    from added as a cross join jsonb_array_elements($22::jsonb) with ordinality as e (value, n)
+    from added as a cross join jsonb_array_elements($23::jsonb) with ordinality as e (value, n)
     returning ${rowColumns}
   )
   select a.*, to_jsonb(s) as item,

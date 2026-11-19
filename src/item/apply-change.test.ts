@@ -148,6 +148,21 @@ describe("applyChange", () => {
     expect(new Date(body.item.createdAt)).toEqual(createdAt);
   });
 
+  it("writes the proof into the body only when the change has one", async () => {
+    const query = await database();
+
+    const { row: plain } = await applyChange(query, add(ann, first));
+
+    const { row: proved } = await applyChange(query, {
+      ...add(ann, second, { state: "done" }),
+      op: "set",
+      proof: "All four tests pass.",
+    });
+
+    expect(plain.body).not.toHaveProperty("proof");
+    expect(proved.body).toMatchObject({ op: "set", proof: "All four tests pass." });
+  });
+
   it("updates the item with a second outline row and its seq", async () => {
     const query = await database();
 

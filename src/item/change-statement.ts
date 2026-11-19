@@ -25,6 +25,8 @@ const ctes = `with next as (
           'priority', n.priority, 'startDate', n.start_date, 'dueDate', n.due_date,
           'expireDate', n.expire_date, 'said', to_jsonb(n.said), 'rank', n.rank,
           'stateAt', n.state_at, 'createdAt', n.created_at))
+        || case when $22::text is null then '{}'::jsonb
+          else jsonb_build_object('proof', $22::text) end
     from next as n
     on conflict (person_id, id) do nothing
     returning ${rowColumns}
@@ -55,6 +57,7 @@ export function changeStatement({
   input,
   fields,
   item,
+  proof,
 }: ItemChange): { ctes: string; params: unknown[] } {
   const params = [
     personId,
@@ -78,6 +81,7 @@ export function changeStatement({
     by,
     input,
     fields,
+    proof ?? null,
   ];
 
   return { ctes, params };

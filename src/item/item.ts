@@ -34,6 +34,7 @@ export type ItemChange = {
   input: number | null;
   fields: string[];
   item: Omit<Item, "personId" | "seq" | "stateAt" | "createdAt">;
+  proof?: string;
 };
 
 export const columns = `person_id as "personId", id, parent_id as "parentId", goal, title,
