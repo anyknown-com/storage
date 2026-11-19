@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { ann, bytesOf, closePerson, database, githubItem, storedValues } from "./fixture";
+import {
+  ann,
+  bob,
+  bytesOf,
+  closePerson,
+  database,
+  figma,
+  githubItem,
+  storedValues,
+} from "./fixture";
 import { insertPassItem } from "./insert-pass-item";
 import { readPassItem } from "./read-pass-item";
 
@@ -14,6 +23,24 @@ describe("insertPassItem", () => {
     expect(stored).toMatchObject({ itemId: githubItem.itemId, revision: 1, usedAt: null });
     expect(bytesOf(stored!.card)).toEqual(githubItem.card);
     expect(await storedValues(query, ann, githubItem.itemId)).toEqual(githubItem.values);
+  });
+
+  it("is name-taken and stores nothing when the person already has the name", async () => {
+    const query = await database();
+
+    await insertPassItem(query, githubItem);
+
+    expect(await insertPassItem(query, { ...githubItem, itemId: figma })).toBe("name-taken");
+    expect(await readPassItem(query, ann, figma)).toBeNull();
+    expect(await storedValues(query, ann, figma)).toEqual([]);
+  });
+
+  it("stores the same name for another person", async () => {
+    const query = await database();
+
+    await insertPassItem(query, githubItem);
+
+    expect(await insertPassItem(query, { ...githubItem, personId: bob })).toEqual({ revision: 1 });
   });
 
   it("fails and stores nothing after the person is marked for deletion", async () => {

@@ -4,8 +4,9 @@ import { valueParams } from "./value-params";
 
 const insert = `with opened as (select pass_person_open($1)),
   item as (
-    insert into pass_item (person_id, id, revision, key_id, iv, card)
-    select $1, $2, 1, $3, $4, $5 from opened
+    insert into pass_item (person_id, id, revision, key_id, iv, card, name_key)
+    select $1, $2, 1, $3, $4, $5, $10 from opened
+    on conflict (person_id, name_key) do nothing
     returning person_id, id
   ),
   stored as (
@@ -16,15 +17,19 @@ const insert = `with opened as (select pass_person_open($1)),
   )
   select 1 from item`;
 
-export async function insertPassItem(query: Query, item: NewPassItem): Promise<{ revision: 1 }> {
-  await query(insert, [
+export async function insertPassItem(
+  query: Query,
+  item: NewPassItem,
+): Promise<{ revision: 1 } | "name-taken"> {
+  const inserted = await query(insert, [
     item.personId,
     item.itemId,
     item.card.keyId,
     item.card.iv,
     item.card.sealed,
     ...valueParams(item.values),
+    item.nameKey,
   ]);
 
-  return { revision: 1 };
+  return inserted.length > 0 ? { revision: 1 } : "name-taken";
 }

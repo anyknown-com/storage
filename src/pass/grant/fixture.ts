@@ -22,8 +22,8 @@ export async function passDatabase(): Promise<Query> {
   );
 
   await query(
-    `insert into pass_item (person_id, id, revision, key_id, iv, card)
-    values ($1, $3, 1, 'k1', '\\x00', '\\x01'), ($2, $3, 1, 'k1', '\\x00', '\\x02')`,
+    `insert into pass_item (person_id, id, revision, key_id, iv, card, name_key)
+    values ($1, $3, 1, 'k1', '\\x00', '\\x01', '\\x01'), ($2, $3, 1, 'k1', '\\x00', '\\x02', '\\x01')`,
     [ann, bob, item],
   );
 

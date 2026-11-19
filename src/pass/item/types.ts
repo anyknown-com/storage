@@ -5,6 +5,7 @@ export type PassValue = { field: string; value: SealedBytes };
 export type NewPassItem = {
   personId: string;
   itemId: string;
+  nameKey: Uint8Array;
   card: SealedBytes;
   values: PassValue[];
 };

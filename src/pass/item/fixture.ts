@@ -23,6 +23,7 @@ export function sealed(byte: number): SealedBytes {
 export const githubItem: NewPassItem = {
   personId: ann,
   itemId: github,
+  nameKey: new Uint8Array([1]),
   card: sealed(1),
   values: [
     { field: "password", value: sealed(2) },

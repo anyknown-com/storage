@@ -452,9 +452,11 @@ alter table workspace
   key_id text not null,
   iv bytea not null,
   card bytea not null,
+  name_key bytea not null,
   created_at timestamptz not null default now(),
   used_at timestamptz,
-  primary key (person_id, id)
+  primary key (person_id, id),
+  constraint pass_item_name_unique unique (person_id, name_key)
 );
 
 create table pass_value (

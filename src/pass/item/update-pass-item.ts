@@ -1,10 +1,12 @@
 import type { Query } from "../../query";
 import type { PassItemChange } from "./types";
+import { nameTaken } from "./name-taken";
 import { valueParams } from "./value-params";
 
 const update = `with opened as (select pass_person_open($1)),
   moved as (
-    update pass_item set revision = revision + 1, key_id = $4, iv = $5, card = $6
+    update pass_item set revision = revision + 1, key_id = $4, iv = $5, card = $6,
+      name_key = $11
     from opened
     where person_id = $1 and id = $2 and revision = $3
     returning id, revision
@@ -26,8 +28,8 @@ const update = `with opened as (select pass_person_open($1)),
 export async function updatePassItem(
   query: Query,
   change: PassItemChange,
-): Promise<{ revision: number } | "stale"> {
-  const [moved] = await query<{ revision: number }>(update, [
+): Promise<{ revision: number } | "stale" | "name-taken"> {
+  const params = [
     change.personId,
     change.itemId,
     change.fromRevision,
@@ -35,7 +37,16 @@ export async function updatePassItem(
     change.card.iv,
     change.card.sealed,
     ...valueParams(change.values),
-  ]);
+    change.nameKey,
+  ];
 
-  return moved ?? "stale";
+  try {
+    const [moved] = await query<{ revision: number }>(update, params);
+
+    return moved ?? "stale";
+  } catch (error) {
+    if (nameTaken(error)) return "name-taken";
+
+    throw error;
+  }
 }

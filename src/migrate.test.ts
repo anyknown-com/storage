@@ -398,8 +398,8 @@ describe("migrate", () => {
     const query = await withPeople();
 
     await query(
-      `insert into pass_item (person_id, id, revision, key_id, iv, card)
-       values ($1, $2, 1, 'k1', '\\x00', '\\x01')`,
+      `insert into pass_item (person_id, id, revision, key_id, iv, card, name_key)
+       values ($1, $2, 1, 'k1', '\\x00', '\\x01', '\\x01')`,
       [ann, row],
     );
 

@@ -8,7 +8,13 @@ describe("readPassItems", () => {
     const query = await database();
 
     await insertPassItem(query, githubItem);
-    await insertPassItem(query, { personId: ann, itemId: figma, card: sealed(5), values: [] });
+    await insertPassItem(query, {
+      personId: ann,
+      itemId: figma,
+      nameKey: new Uint8Array([2]),
+      card: sealed(5),
+      values: [],
+    });
     await insertPassItem(query, { ...githubItem, personId: bob });
 
     const items = await readPassItems(query, ann);

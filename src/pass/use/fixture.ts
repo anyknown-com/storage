@@ -48,8 +48,8 @@ const seed: [string, unknown[]][] = [
     [ann, bob],
   ],
   [
-    `insert into pass_item (person_id, id, revision, key_id, iv, card)
-    values ($1, $2, 1, 'k1', '\\x01', '\\x02'), ($1, $3, 1, 'k1', '\\x03', '\\x04')`,
+    `insert into pass_item (person_id, id, revision, key_id, iv, card, name_key)
+    values ($1, $2, 1, 'k1', '\\x01', '\\x02', '\\x01'), ($1, $3, 1, 'k1', '\\x03', '\\x04', '\\x02')`,
     [ann, site, cloudflare],
   ],
   [
