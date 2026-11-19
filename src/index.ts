@@ -208,6 +208,7 @@ export type { NewPurgeJob, PurgeInventory, PurgeJob, PurgeWhat } from "./purge/j
 export { readOpenJobs, type OpenJobsFilter } from "./purge/job/read-open-jobs";
 export { purgeOne, type PurgeOneWhat } from "./purge/one/purge-one";
 export { purgePerson } from "./purge/person/purge-person";
+export { UnreportedLossError } from "./purge/person/unreported-loss-error";
 export type { Query } from "./query";
 export {
   clearPathsOf,

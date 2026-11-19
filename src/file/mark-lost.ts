@@ -1,3 +1,4 @@
+import { withPersonLock } from "../purge/lock/with-person-lock";
 import type { Query } from "../query";
 
 const statement = `update file set lost_at = now()
@@ -10,7 +11,7 @@ export async function markLost(
   id: string,
   key: string,
 ): Promise<boolean> {
-  const marked = await query(statement, [personId, id, key]);
+  const marked = await withPersonLock(query, personId, () => query(statement, [personId, id, key]));
 
   return marked.length > 0;
 }

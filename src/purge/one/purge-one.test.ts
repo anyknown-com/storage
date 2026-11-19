@@ -120,7 +120,7 @@ describe("purgeOne", () => {
     expect(await query("select file_id from memory_file where person_id = $1", [ann])).toEqual([]);
   });
 
-  it("removes a file with its memory links, once, and only the person's own", async () => {
+  it("scrubs a file to its marker and removes its memory links, once, and only the person's own", async () => {
     const query = await database();
 
     await applyMemory(query, add, { id: crypto.randomUUID() });
@@ -129,6 +129,9 @@ describe("purgeOne", () => {
       "file",
       "memory_file",
     ]);
+    expect(
+      await query(`select key, purged_at is not null as purged from file where id = $1`, [prompt]),
+    ).toEqual([{ key: null, purged: true }]);
     expect(await removedBy(query, () => purgeOne(query, ann, "file", prompt))).toEqual([]);
     expect(await removedBy(query, () => purgeOne(query, ann, "file", foreign))).toEqual([]);
   });

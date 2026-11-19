@@ -1,7 +1,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { migrate } from "../../migrate";
-import { pgWireQuery } from "../../pg-wire-query";
 import type { Query } from "../../query";
+import { connectionsOf } from "./connections-of";
 
 export const ann = "00000000-0000-0000-0000-000000000001";
 
@@ -125,6 +125,7 @@ const seed: [string, string[]][] = [
 
 const shown = {
   person: "id",
+  file: "id",
   thread: "person_id",
   item: "id",
   app: "slug",
@@ -152,14 +153,19 @@ const remainingStatement = `select jsonb_build_object(${Object.entries(shown)
   )
   .join(", ")}) as remaining`;
 
-export async function abDatabase(): Promise<Query> {
-  const query = pgWireQuery(new PGlite());
+export async function abConnections(): Promise<() => Query> {
+  const connect = connectionsOf(new PGlite());
+  const query = connect();
 
   await migrate(query);
 
   for (const [statement, params] of seed) await query(statement, params);
 
-  return query;
+  return connect;
+}
+
+export async function abDatabase(): Promise<Query> {
+  return (await abConnections())();
 }
 
 export async function remaining(query: Query): Promise<Record<string, unknown[]>> {
