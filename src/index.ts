@@ -183,6 +183,7 @@ export { insertDataKey } from "./person-key/insert-data-key";
 export { readDataKeys } from "./person-key/read-data-keys";
 export { readPersonOf, type ExistingPerson } from "./person/read-person/read-person-of";
 export { advanceJob } from "./purge/job/advance-job";
+export { countStalePurgeJobs } from "./purge/job/count-stale-purge-jobs";
 export { createPurgeJob } from "./purge/job/create-purge-job";
 export { failJob } from "./purge/job/fail-job";
 export { inventoryOf } from "./purge/job/inventory-of";
@@ -255,7 +256,7 @@ export type {
 } from "./signal/signal";
 export { writeSetting } from "./setting/write-setting";
 export type { Store, Vault } from "./store";
-export { readSweepCursor, saveSweepCursor } from "./sweep-state";
+export { readSweepCursor, readSweepStartedAt, saveSweepCursor } from "./sweep-state";
 export { appendAnswer } from "./thread/append-answer";
 export { appendRow } from "./thread/append-row";
 export { ensurePerson, type Person } from "./thread/ensure-person";
