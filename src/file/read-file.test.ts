@@ -22,4 +22,13 @@ describe("readFile", () => {
 
     expect(await readFile(query, newFile(id).personId, id)).toBeNull();
   });
+
+  it("reads a file of a deleting person as none", async () => {
+    const query = await database();
+
+    await insertFile(query, newFile(id));
+    await query("update person set deleting_at = now() where id = $1", [newFile(id).personId]);
+
+    expect(await readFile(query, newFile(id).personId, id)).toBeNull();
+  });
 });
