@@ -1,7 +1,8 @@
-import { clearPathsOf, type Json, openWalk, sealInventory, sealWalk } from "../seal";
 import type { Store } from "../store";
 import { lostSeqRace } from "../thread/lost-seq-race";
+import { openRow } from "../thread/open-row";
 import { columns as rowColumns, type NewThreadRow, type ThreadRow } from "../thread/row";
+import { sealBody } from "../thread/seal-body";
 import { openWorkspace } from "./open-workspace";
 import { rowParams } from "./row-params";
 import {
@@ -37,11 +38,7 @@ export async function commitWorkspaceAction(
   row: Omit<NewThreadRow, "personId">,
 ): Promise<WorkspaceCommit | null> {
   const { personId } = workspace;
-  const bodyPaths = clearPathsOf(sealInventory.thread.body, row.kind);
-
-  const body = await sealWalk(row.body as Json, bodyPaths, (value) =>
-    store.vault.seal(personId, value),
-  );
+  const body = await sealBody(store, personId, row.kind, row.body);
 
   const params = [
     ...(await rowParams(store, workspace)),
@@ -69,11 +66,6 @@ export async function commitWorkspaceAction(
       ...stored,
       updatedAt: new Date(stored.updatedAt),
     }),
-    row: {
-      ...added,
-      body: await openWalk(added.body as Json, bodyPaths, (token) =>
-        store.vault.open(personId, token),
-      ),
-    },
+    row: await openRow(store, personId, added),
   };
 }
