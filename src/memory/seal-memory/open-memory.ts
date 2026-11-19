@@ -15,7 +15,7 @@ export async function openMemory<Memory extends Sealed>(
   return {
     ...memory,
     title: (await open(memory.title)) as string,
-    when: (await open(memory.when as string)) as string | null,
+    when: memory.when === null ? null : ((await open(memory.when)) as string),
     body: (await open(memory.body)) as string,
     links: (await openWalk(memory.links as Json, linkPaths, open)) as MemoryLink[],
   };

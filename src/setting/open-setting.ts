@@ -5,4 +5,7 @@ export const openSetting = async (
   { vault }: Store,
   personId: string,
   { version, value }: StoredSetting,
-): Promise<StoredSetting> => ({ version, value: await vault.open(personId, value as string) });
+): Promise<StoredSetting> => ({
+  version,
+  value: value === null ? null : await vault.open(personId, value as string),
+});

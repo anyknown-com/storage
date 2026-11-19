@@ -34,7 +34,7 @@ export async function memoryOf(
     ...memory,
     scope,
     title: (await open(memory.title)) as string,
-    when: (await open(memory.when as string)) as string | null,
+    when: memory.when === null ? null : ((await open(memory.when)) as string),
     body: body.slice(0, cut ?? undefined).join(""),
     bodyCut,
     attachments: opened.toSorted(byAddedThenName),

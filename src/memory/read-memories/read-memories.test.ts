@@ -122,6 +122,14 @@ describe("readMemories", () => {
     expect(await readMemories(store, bob)).toEqual([]);
   });
 
+  it("reads a SQL null when of a search memory as null", async () => {
+    const store = await stored();
+
+    await store.query(`update memory set read = 'search', "when" = null where id = $1`, [bus]);
+
+    expect(await readMemories(store, ann)).toMatchObject([{ id: bus, read: "search", when: null }]);
+  });
+
   it("leaves out an attached file whose purge is pending", async () => {
     const store = await stored();
 
