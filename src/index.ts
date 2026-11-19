@@ -129,6 +129,19 @@ export { nonPersonTables } from "./ownership/non-person-tables";
 export { objectNamespaces } from "./ownership/object-namespaces";
 export { ownershipInventory } from "./ownership/ownership-inventory";
 export type { OwnershipRule, TableOwnership } from "./ownership/types";
+export { deletePassItem } from "./pass/item/delete-pass-item";
+export { insertPassItem } from "./pass/item/insert-pass-item";
+export { readPassItem } from "./pass/item/read-pass-item";
+export { readPassItems } from "./pass/item/read-pass-items";
+export { touchPassItem } from "./pass/item/touch-pass-item";
+export type {
+  NewPassItem,
+  PassItemChange,
+  PassValue,
+  SealedBytes,
+  StoredPassItem,
+} from "./pass/item/types";
+export { updatePassItem } from "./pass/item/update-pass-item";
 export { admitBytes } from "./pending-bytes/admit-bytes";
 export type { BytesReservation } from "./pending-bytes/pending-bytes";
 export { settleBytes } from "./pending-bytes/settle-bytes";
