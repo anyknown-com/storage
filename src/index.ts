@@ -185,6 +185,7 @@ export { setAuthUser } from "./person-plan/set-auth-user";
 export { setPlan } from "./person-plan/set-plan";
 export { setTerms } from "./person-plan/set-terms";
 export type { DataKey, DataKeyRow } from "./person-key/data-key";
+export { deletePersonKeys } from "./person-key/delete-person-keys";
 export { insertDataKey } from "./person-key/insert-data-key";
 export { readDataKeys } from "./person-key/read-data-keys";
 export { readPersonOf, type ExistingPerson } from "./person/read-person/read-person-of";
