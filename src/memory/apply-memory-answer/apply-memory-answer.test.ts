@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Query } from "../../query";
+import { markDeleting } from "../../person-plan/mark-deleting";
 import { readRows } from "../../thread/read-rows";
 import { applyMemory } from "../apply-memory/apply-memory";
 import { ann, bus, busBoth, database, goal, note, prompt, run } from "../apply-memory/fixture";
@@ -56,6 +57,14 @@ const replace = {
   memory: note(busBoth, { title: "306 和 307 都看", read: "always" }),
 } as const;
 
+async function applied(answering: ReturnType<typeof applyMemoryAnswer>) {
+  const result = await answering;
+
+  if (result === "deleting") throw new Error("refused while deleting");
+
+  return result;
+}
+
 describe("applyMemoryAnswer", () => {
   it("stores 對 and the exact set-to-always grant in one statement", async () => {
     const query = await withMemory();
@@ -67,7 +76,7 @@ describe("applyMemoryAnswer", () => {
       return query<Row>(...args);
     };
 
-    const result = await applyMemoryAnswer(counted, input, grant, row);
+    const result = await applied(applyMemoryAnswer(counted, input, grant, row));
 
     expect(calls).toBe(1);
     expect(result.input).toMatchObject({ ...input, seq: 4 });
@@ -114,7 +123,7 @@ describe("applyMemoryAnswer", () => {
     );
     const before = await memories(query);
 
-    const result = await applyMemoryAnswer(query, input, grant, row);
+    const result = await applied(applyMemoryAnswer(query, input, grant, row));
 
     expect(result).toMatchObject({ input: { ...input, seq: 5 }, write: null, stale: true });
     expect(await memories(query)).toEqual(before);
@@ -124,7 +133,7 @@ describe("applyMemoryAnswer", () => {
   it("does not apply a stale revision even when the target is still live", async () => {
     const query = await withMemory();
 
-    const result = await applyMemoryAnswer(query, input, { ...grant, rev: 2 }, row);
+    const result = await applied(applyMemoryAnswer(query, input, { ...grant, rev: 2 }, row));
 
     expect(result).toMatchObject({ input: { ...input, seq: 4 }, write: null, stale: true });
     expect(await readRows(query, ann, 3)).toEqual([result.input]);
@@ -133,9 +142,12 @@ describe("applyMemoryAnswer", () => {
 
   it("stores a second answer to an add proposal without adding another memory or row", async () => {
     const query = await database();
-    const first = await applyMemoryAnswer(query, input, add, row);
+    const first = await applied(applyMemoryAnswer(query, input, add, row));
     const secondInput = { ...input, id: crypto.randomUUID() };
-    const second = await applyMemoryAnswer(query, secondInput, add, { id: crypto.randomUUID() });
+
+    const second = await applied(
+      applyMemoryAnswer(query, secondInput, add, { id: crypto.randomUUID() }),
+    );
 
     expect(first.write?.memory).toMatchObject({
       id: add.memory.id,
@@ -151,7 +163,7 @@ describe("applyMemoryAnswer", () => {
 
   it("replaces the target with its attachments and a new grant", async () => {
     const query = await withMemory();
-    const result = await applyMemoryAnswer(query, input, replace, row);
+    const result = await applied(applyMemoryAnswer(query, input, replace, row));
 
     expect(result.write?.row.body).toMatchObject({
       action: "replace",
@@ -172,7 +184,10 @@ describe("applyMemoryAnswer", () => {
 
   it("deletes the target at the approved revision", async () => {
     const query = await withMemory();
-    const result = await applyMemoryAnswer(query, input, { ...grant, action: "delete" }, row);
+
+    const result = await applied(
+      applyMemoryAnswer(query, input, { ...grant, action: "delete" }, row),
+    );
 
     expect(result.write?.row.body).toMatchObject({ action: "delete", by: "person", read: "match" });
     expect(await memories(query)).toEqual([result.write?.memory]);
@@ -188,5 +203,16 @@ describe("applyMemoryAnswer", () => {
     await expect(applyMemoryAnswer(query, input, grant, row)).rejects.toThrow(/no_grant/);
     expect(await memories(query)).toEqual(before);
     expect(await readRows(query, ann, 3)).toEqual([]);
+  });
+
+  it("stores no answer and changes no memory while the person is marked deleting", async () => {
+    const query = await withMemory();
+    const before = await memories(query);
+
+    await markDeleting(query, ann);
+
+    expect(await applyMemoryAnswer(query, input, grant, row)).toBe("deleting");
+    expect(await readRows(query, ann, 3)).toEqual([]);
+    expect(await memories(query)).toEqual(before);
   });
 });

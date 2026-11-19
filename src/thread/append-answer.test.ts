@@ -4,6 +4,7 @@ import { migrate } from "../migrate";
 import { pgWireQuery } from "../pg-wire-query";
 import type { Query } from "../query";
 import { appendAnswer } from "./append-answer";
+import { markDeleting } from "../person-plan/mark-deleting";
 import { appendRow } from "./append-row";
 import { readRows } from "./read-rows";
 
@@ -38,6 +39,14 @@ function answer(id: string, choice: string | null, by = "person") {
 
 const grant = { id: permission, kind: "answer" as const, body: { grant: "always" } };
 
+async function appended(answering: ReturnType<typeof appendAnswer>) {
+  const result = await answering;
+
+  if (result === "deleting") throw new Error("refused while deleting");
+
+  return result;
+}
+
 describe("appendAnswer", () => {
   it.each([
     ["a string", "always"],
@@ -46,7 +55,7 @@ describe("appendAnswer", () => {
     const query = await database();
     const id = crypto.randomUUID();
 
-    const { row } = await appendAnswer(query, { ...answer(id, null), body }, [], false);
+    const { row } = await appended(appendAnswer(query, { ...answer(id, null), body }, [], false));
 
     expect(row).toMatchObject({ id, body });
     expect((await readRows(query, ann, 0)).map((stored) => stored.body)).toEqual([
@@ -59,7 +68,7 @@ describe("appendAnswer", () => {
     const query = await database();
     const id = crypto.randomUUID();
 
-    const { row, extra } = await appendAnswer(query, answer(id, "always"), [grant], true);
+    const { row, extra } = await appended(appendAnswer(query, answer(id, "always"), [grant], true));
 
     expect(row).toMatchObject({ id, seq: 2, kind: "answer" });
     expect(extra).toMatchObject([{ id: permission, seq: 3, body: { grant: "always" } }]);
@@ -70,7 +79,9 @@ describe("appendAnswer", () => {
     const query = await database();
     const tapped = await appendRow(query, answer(crypto.randomUUID(), "once"));
 
-    const { row, extra } = await appendAnswer(query, answer(lapse, null, "lapse"), [grant], true);
+    const { row, extra } = await appended(
+      appendAnswer(query, answer(lapse, null, "lapse"), [grant], true),
+    );
 
     expect(row).toEqual(tapped);
     expect(extra).toEqual([]);
@@ -87,14 +98,17 @@ describe("appendAnswer", () => {
       body: { text: "a table", question },
     });
 
-    const { row } = await appendAnswer(query, answer(lapse, null, "lapse"), [], true);
+    const { row } = await appended(appendAnswer(query, answer(lapse, null, "lapse"), [], true));
 
     expect(row).toEqual(said);
   });
 
   it("stores one of two once answers in a row", async () => {
     const query = await database();
-    const first = await appendAnswer(query, answer(crypto.randomUUID(), "once"), [], true);
+
+    const first = await appended(
+      appendAnswer(query, answer(crypto.randomUUID(), "once"), [], true),
+    );
 
     const second = await appendAnswer(query, answer(crypto.randomUUID(), "no"), [grant], true);
 
@@ -119,8 +133,29 @@ describe("appendAnswer", () => {
     await appendAnswer(query, answer(crypto.randomUUID(), "once"), [], true);
     const id = crypto.randomUUID();
 
-    const { row } = await appendAnswer(query, answer(id, "no"), [], false);
+    const { row } = await appended(appendAnswer(query, answer(id, "no"), [], false));
 
     expect(row).toMatchObject({ id, seq: 3 });
+  });
+
+  it("stores no person answer and says deleting while the person is marked deleting", async () => {
+    const query = await database();
+
+    await markDeleting(query, ann);
+
+    expect(await appendAnswer(query, answer(crypto.randomUUID(), "always"), [grant], true)).toBe(
+      "deleting",
+    );
+    expect((await readRows(query, ann, 0)).map(({ id }) => id)).toEqual([question]);
+  });
+
+  it("still stores a lapse answer while the person is marked deleting", async () => {
+    const query = await database();
+
+    await markDeleting(query, ann);
+
+    const { row } = await appended(appendAnswer(query, answer(lapse, null, "lapse"), [], true));
+
+    expect(row).toMatchObject({ id: lapse, seq: 2 });
   });
 });

@@ -4,14 +4,17 @@ import { columns } from "../memory";
 import type { MemoryAnswerChange } from "./memory-answer-change";
 
 export function answerStatement(action: MemoryAnswerChange["action"]): string {
-  return `with known as (
+  return `with open as (
+    select not exists (select 1 from person where id = $1 and deleting_at is not null) as ok
+  ),
+  known as (
     select ${rowColumns} from thread where person_id = $1 and id = $6 and kind = 'input'
   ),
   answered as (
     insert into thread (person_id, seq, id, kind, item_id, run_id, model, body)
     select $1, (select coalesce(max(seq), 0) + 1 from thread where person_id = $1),
       $6, 'input', $7, $8, $9, $10::jsonb
-    where not exists (select 1 from known)
+    where not exists (select 1 from known) and (select ok from open)
     on conflict (person_id, id) do nothing
     returning ${rowColumns}
   ),
@@ -91,6 +94,7 @@ export function answerStatement(action: MemoryAnswerChange["action"]): string {
     join lateral (select ${columns} from memory
       where person_id = $1 and id = (r.body->>'memoryId')::uuid) as m on true
   )
-  select a.*, w.* from (select * from answered union all select * from known) as a
+  select a.*, w.*, o.ok as open from open as o
+  left join (select * from answered union all select * from known) as a on true
   left join writes as w on true`;
 }

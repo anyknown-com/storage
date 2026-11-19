@@ -63,12 +63,16 @@ function items(query: Query, personId: string): Promise<Item[]> {
 }
 
 async function anotherWriterCommitsFirst(query: Query) {
-  const { seq } = await appendRow(query, {
+  const stored = await appendRow(query, {
     personId: ann,
     id: crypto.randomUUID(),
     kind: "input",
     body: { text: "hi" },
   });
+
+  if (stored === "deleting") throw new Error("refused while deleting");
+
+  const { seq } = stored;
 
   await query("insert into thread (person_id, seq, id, kind, body) values ($1, $2, $3, $4, $5)", [
     ann,

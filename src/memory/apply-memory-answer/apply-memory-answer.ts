@@ -40,8 +40,7 @@ function proposalOf(change: MemoryAnswerChange): MemoryAnswerChange {
 
 type Dated<Row, Key extends keyof Row> = Omit<Row, Key> & Record<Key, string>;
 
-type Answered = ThreadRow &
-  (
+type Answered = ThreadRow & { open: boolean } & (
     | {
         memoryRow: Dated<ThreadRow, "createdAt">;
         memory: Dated<StoredMemory, "createdAt" | "stateAt">;
@@ -54,7 +53,7 @@ export async function applyMemoryAnswer(
   input: NewThreadRow & { kind: "input" },
   change: MemoryAnswerChange,
   row: MemoryRow,
-): Promise<{ input: ThreadRow; write: MemoryWrite | null; stale: boolean }> {
+): Promise<{ input: ThreadRow; write: MemoryWrite | null; stale: boolean } | "deleting"> {
   const statement = statements[change.action];
 
   const params = [
@@ -79,11 +78,12 @@ export async function applyMemoryAnswer(
     });
 
   const first = await run();
-  const [answered] = first.length > 0 ? first : await run();
+  const [answered] = first[0].id === null && first[0].open ? await run() : first;
 
-  if (!answered) throw new Error("Could not store the memory answer input");
+  if (answered.id === null && !answered.open) return "deleting";
+  if (answered.id === null) throw new Error("Could not store the memory answer input");
 
-  const { memoryRow, memory, ...stored } = answered;
+  const { memoryRow, memory, open: _, ...stored } = answered;
 
   if (!memoryRow) return { input: stored, write: null, stale: change.action !== "add" };
 

@@ -2,7 +2,12 @@ import type { Query } from "../query";
 import { lostSeqRace } from "./lost-seq-race";
 import { columns, type NewThreadRow, type ThreadRow } from "./row";
 
-const insert = `with known as (
+// a person marked deleting gives no new answer; lapse and talk answers of runs in flight still land
+const insert = `with open as (
+    select not ($3 = 'answer' and $7::jsonb->>'by' = 'person') or not exists (
+      select 1 from person where id = $1 and deleting_at is not null) as ok
+  ),
+  known as (
     select ${columns} from thread where person_id = $1 and id = $2
   ),
   existing as (
@@ -17,6 +22,7 @@ const insert = `with known as (
     select $1, (select coalesce(max(seq), 0) + 1 from thread where person_id = $1), $2, $3, $4, $5,
       $6, $7::jsonb
     where not exists (select 1 from known) and not exists (select 1 from existing)
+      and (select ok from open)
     on conflict (person_id, id) do nothing
     returning ${columns}
   ),
@@ -27,21 +33,25 @@ const insert = `with known as (
     from inserted as i cross join jsonb_array_elements($8::jsonb) with ordinality as e (row, n)
     returning ${columns}
   )
-  select * from inserted
-  union all select * from known
-  union all select * from existing
-  union all select * from extras
-  union all select ${columns} from thread
-  where person_id = $1 and id in (select (e->>'id')::uuid from jsonb_array_elements($8::jsonb) as e)
-    and exists (select 1 from known)
-  order by seq`;
+  select r.*, o.ok as open from open as o left join (
+    select * from inserted
+    union all select * from known
+    union all select * from existing
+    union all select * from extras
+    union all select ${columns} from thread
+    where person_id = $1 and id in (select (e->>'id')::uuid from jsonb_array_elements($8::jsonb) as e)
+      and exists (select 1 from known)
+  ) as r on true
+  order by r.seq`;
+
+type Stored = { [Key in keyof ThreadRow]: ThreadRow[Key] | null } & { open: boolean };
 
 export async function appendAnswer(
   query: Query,
   row: NewThreadRow,
   extra: Omit<NewThreadRow, "personId">[],
   once: boolean,
-): Promise<{ row: ThreadRow; extra: ThreadRow[] }> {
+): Promise<{ row: ThreadRow; extra: ThreadRow[] } | "deleting"> {
   const params = [
     row.personId,
     row.id,
@@ -55,14 +65,18 @@ export async function appendAnswer(
   ];
 
   const run = () =>
-    query<ThreadRow>(insert, params).catch((error: unknown) => {
-      if (lostSeqRace(error)) return query<ThreadRow>(insert, params);
+    query<Stored>(insert, params).catch((error: unknown) => {
+      if (lostSeqRace(error)) return query<Stored>(insert, params);
 
       throw error;
     });
 
   const first = await run();
-  const [answer, ...stored] = first.length > 0 ? first : await run();
+  const found = first[0].id === null && first[0].open ? await run() : first;
+
+  if (found[0].id === null && !found[0].open) return "deleting";
+
+  const [answer, ...stored] = found.map(({ open: _open, ...answered }) => answered as ThreadRow);
 
   return { row: answer, extra: stored };
 }
