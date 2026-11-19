@@ -169,6 +169,7 @@ export type {
   PassUseState,
   PassUseWith,
 } from "./pass/use/types";
+export { unknownBeforeOf } from "./pass/use/unknown-before-of";
 export { unknownOfSending } from "./pass/use/unknown-of-sending";
 export { admitBytes } from "./pending-bytes/admit-bytes";
 export type { BytesReservation } from "./pending-bytes/pending-bytes";
