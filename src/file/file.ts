@@ -24,6 +24,8 @@ export type FreeFileDelete = { key: string } | "attached" | "none";
 
 export type LostFile = { personId: string; id: string; lostAt: Date };
 
+export type LiveFile = { personId: string; id: string; key: string };
+
 export const columns = `id, name, key, media_type as "mediaType", size, width, height,
   input_seq::int as "inputSeq", created_at as "createdAt"`;
 

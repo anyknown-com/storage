@@ -90,6 +90,7 @@ export { deleteFreeFile } from "./file/delete-free-file";
 export type {
   FileInsert,
   FreeFileDelete,
+  LiveFile,
   LostFile,
   NewFile,
   SentCursor,
@@ -100,6 +101,7 @@ export { insertFile } from "./file/insert-file";
 export { markLost } from "./file/mark-lost";
 export { markLostReported } from "./file/mark-lost-reported";
 export { readFile } from "./file/read-file";
+export { readLiveKeysInRange } from "./file/read-live-keys-in-range";
 export { readSentFiles } from "./file/read-sent-files";
 export { readUnreportedLost } from "./file/read-unreported-lost";
 export { scrubFile } from "./file/scrub-file";
@@ -186,10 +188,7 @@ export type {
 } from "./pass/use/types";
 export { unknownBeforeOf } from "./pass/use/unknown-before-of";
 export { unknownOfSending } from "./pass/use/unknown-of-sending";
-export { admitBytes } from "./pending-bytes/admit-bytes";
-export type { BytesReservation } from "./pending-bytes/pending-bytes";
-export { readStoredBytes } from "./pending-bytes/read-stored-bytes";
-export { settleBytes } from "./pending-bytes/settle-bytes";
+export * from "./pending-bytes";
 export type { Permission, PermissionBody } from "./permission/permission";
 export { readPermissions } from "./permission/read-permissions";
 export { markDeleting } from "./person-plan/mark-deleting";
@@ -275,6 +274,7 @@ export type {
 } from "./signal/signal";
 export { writeSetting } from "./setting/write-setting";
 export type { Store, Vault } from "./store";
+export { readSweepCursor, saveSweepCursor } from "./sweep-state";
 export { appendAnswer } from "./thread/append-answer";
 export { appendRow } from "./thread/append-row";
 export { ensurePerson, type Person } from "./thread/ensure-person";
