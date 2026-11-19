@@ -31,6 +31,7 @@ export { adoptComment } from "./app/comment/adopt-comment";
 export { appendFeedback } from "./app/comment/append-feedback";
 export { insertComment } from "./app/comment/insert-comment";
 export { insertReply } from "./app/comment/insert-reply";
+export { readCommentApp } from "./app/comment/read-comment-app";
 export { readComments } from "./app/comment/read-comments";
 export { resolveComment } from "./app/comment/resolve-comment";
 export type {

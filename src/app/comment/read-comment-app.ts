@@ -1,0 +1,14 @@
+import type { Query } from "../../query";
+
+const select = `select c.app_id as "appId" from app_comment as c join app as a on a.id = c.app_id
+  where a.person_id = $1 and c.id = $2`;
+
+export async function readCommentApp(
+  query: Query,
+  personId: string,
+  commentId: string,
+): Promise<string | null> {
+  const [row] = await query<{ appId: string }>(select, [personId, commentId]);
+
+  return row?.appId ?? null;
+}
