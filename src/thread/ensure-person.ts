@@ -1,4 +1,4 @@
-import type { Query } from "../query";
+import type { Store } from "../store";
 
 export type Person = { id: string; email: string; createdAt: Date };
 
@@ -10,12 +10,12 @@ const insert = `insert into person (id, email) values ($1, $2)
 
 const select = `select ${columns} from person where email = $1`;
 
-export async function ensurePerson(query: Query, email: string): Promise<Person> {
-  const [inserted] = await query<Person>(insert, [crypto.randomUUID(), email]);
+export async function ensurePerson(store: Store, email: string): Promise<Person> {
+  const [inserted] = await store.query<Person>(insert, [crypto.randomUUID(), email]);
 
   if (inserted) return inserted;
 
-  const [stored] = await query<Person>(select, [email]);
+  const [stored] = await store.query<Person>(select, [email]);
 
   return stored;
 }

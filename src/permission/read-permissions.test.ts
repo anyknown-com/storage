@@ -14,15 +14,15 @@ function permission(
 
 describe("readPermissions", () => {
   it("reads the newest level of each scope and kind", async () => {
-    const query = await database();
+    const store = await database();
 
-    await appended(query, ann, "permission", permission(goal, "mail", "direct", "answer"));
-    await appended(query, ann, "permission", permission("none", "mail", "never"));
-    await appended(query, ann, "permission", permission(goal, "mail", "ask", "talk"));
-    await appended(query, ann, "permission", permission(goal, "write", "direct"));
-    await appended(query, bob, "permission", permission(goal, "mail", "direct"));
+    await appended(store, ann, "permission", permission(goal, "mail", "direct", "answer"));
+    await appended(store, ann, "permission", permission("none", "mail", "never"));
+    await appended(store, ann, "permission", permission(goal, "mail", "ask", "talk"));
+    await appended(store, ann, "permission", permission(goal, "write", "direct"));
+    await appended(store, bob, "permission", permission(goal, "mail", "direct"));
 
-    expect(await readPermissions(query, ann)).toEqual([
+    expect(await readPermissions(store, ann)).toEqual([
       { scope: goal, kind: "mail", level: "ask" },
       { scope: goal, kind: "write", level: "direct" },
       { scope: "none", kind: "mail", level: "never" },
@@ -30,10 +30,10 @@ describe("readPermissions", () => {
   });
 
   it("reads nothing for a person with no permission rows", async () => {
-    const query = await database();
+    const store = await database();
 
-    await appended(query, bob, "permission", permission(goal, "mail", "direct"));
+    await appended(store, bob, "permission", permission(goal, "mail", "direct"));
 
-    expect(await readPermissions(query, ann)).toEqual([]);
+    expect(await readPermissions(store, ann)).toEqual([]);
   });
 });

@@ -1,6 +1,8 @@
-import type { Query } from "../query";
+import type { Store } from "../store";
 import { lostSeqRace } from "./lost-seq-race";
+import { openRow } from "./open-row";
 import { columns, type NewThreadRow, type ThreadKind, type ThreadRow } from "./row";
+import { sealBody } from "./seal-body";
 
 // a person marked deleting gets no new input; rows of runs in flight still land
 const insert = `with open as (
@@ -45,20 +47,20 @@ const insert = `with open as (
 type Stored = { [Key in keyof ThreadRow]: ThreadRow[Key] | null } & { open: boolean };
 
 export async function appendRow(
-  query: Query,
+  store: Store,
   row: NewThreadRow & { kind: Exclude<ThreadKind, "input"> },
 ): Promise<ThreadRow>;
 
-export async function appendRow(query: Query, row: NewThreadRow): Promise<ThreadRow | "deleting">;
+export async function appendRow(store: Store, row: NewThreadRow): Promise<ThreadRow | "deleting">;
 
 export async function appendRow(
-  query: Query,
+  store: Store,
   row: NewThreadRow,
   fileIds: string[],
 ): Promise<ThreadRow | "unknown-file" | "deleting">;
 
 export async function appendRow(
-  query: Query,
+  store: Store,
   row: NewThreadRow,
   fileIds: string[] = [],
 ): Promise<ThreadRow | "unknown-file" | "deleting"> {
@@ -69,17 +71,19 @@ export async function appendRow(
     row.itemId ?? null,
     row.runId ?? null,
     row.model ?? null,
-    JSON.stringify(row.body),
+    JSON.stringify(await sealBody(store, row.personId, row.kind, row.body)),
     fileIds,
   ];
 
-  const [{ open, ...stored }] = await query<Stored>(insert, params).catch((error: unknown) => {
-    if (lostSeqRace(error)) return query<Stored>(insert, params);
+  const [{ open, ...stored }] = await store
+    .query<Stored>(insert, params)
+    .catch((error: unknown) => {
+      if (lostSeqRace(error)) return store.query<Stored>(insert, params);
 
-    throw error;
-  });
+      throw error;
+    });
 
-  if (stored.id !== null) return stored as ThreadRow;
+  if (stored.id !== null) return openRow(store, row.personId, stored as ThreadRow);
 
   return open ? "unknown-file" : "deleting";
 }

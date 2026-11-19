@@ -1,4 +1,5 @@
-import type { Query } from "../query";
+import type { Store } from "../store";
+import { openRows } from "../thread/open-rows";
 import { columns } from "../thread/row";
 import type { ActionRow } from "./action";
 
@@ -10,6 +11,8 @@ const select = `select * from (
   where body->>'state' in ('pending', 'sending', 'waiting')
   order by seq`;
 
-export function readOpenActions(query: Query, personId: string): Promise<ActionRow[]> {
-  return query<ActionRow>(select, [personId]);
+export async function readOpenActions(store: Store, personId: string): Promise<ActionRow[]> {
+  const rows = await store.query<ActionRow>(select, [personId]);
+
+  return openRows(store, personId, rows);
 }

@@ -4,6 +4,8 @@ import { applyChange } from "../item/apply-change";
 import type { ItemChange } from "../item/item";
 import { migrate } from "../migrate";
 import type { Query } from "../query";
+import type { Store } from "../store";
+import { checkedStore } from "./fixture";
 import { appendRow } from "./append-row";
 import { readQuestions } from "./read-questions";
 import type { ThreadKind } from "./row";
@@ -19,21 +21,23 @@ const house = "00000000-0000-0000-0000-0000000000b1";
 const piano = "00000000-0000-0000-0000-0000000000b2";
 const day = 24 * 60 * 60 * 1000;
 
-async function database(): Promise<Query> {
+async function database(): Promise<Store> {
   const db = new PGlite();
 
   const query: Query = async <Row>(sql: string, params?: unknown[]) =>
     (await db.query<Row>(sql, params)).rows;
 
+  const store = await checkedStore(query);
+
   await migrate(query);
-  await query("insert into person (id, email) values ($1, $2), ($3, $4)", [
+  await store.query("insert into person (id, email) values ($1, $2), ($3, $4)", [
     ann,
     "ann@example.com",
     bob,
     "bob@example.com",
   ]);
 
-  return query;
+  return store;
 }
 
 function add(itemId: string): ItemChange {
@@ -64,14 +68,14 @@ function add(itemId: string): ItemChange {
 
 describe("readQuestions", () => {
   it("returns open and recently answered questions with their answers, talk and stuck", async () => {
-    const query = await database();
+    const store = await database();
 
     const write = (kind: ThreadKind, body: unknown, id?: string, itemId?: string) =>
-      appendRow(query, { personId: ann, id: id ?? crypto.randomUUID(), kind, itemId, body });
+      appendRow(store, { personId: ann, id: id ?? crypto.randomUUID(), kind, itemId, body });
 
     await write("question", { title: "Old" }, old);
     await write("answer", { to: "question", target: old, by: "person" }, oldAnswer);
-    await query("update thread set created_at = now() - interval '8 days' where id = $1", [
+    await store.query("update thread set created_at = now() - interval '8 days' where id = $1", [
       oldAnswer,
     ]);
     await write("question", { title: "Open" });
@@ -86,14 +90,14 @@ describe("readQuestions", () => {
     await write("answer", { to: "question", target: byTalk, by: "talk", input: 10 });
     await write("input", { text: "unrelated" });
     await write("response", { text: "sure", upTo: 13 });
-    await applyChange(query, add(house));
+    await applyChange(store, add(house));
     await write("result", { outcome: "no-progress", stuck: true }, undefined, house);
-    await applyChange(query, add(piano));
+    await applyChange(store, add(piano));
     await write("result", { outcome: "no-progress", stuck: true }, undefined, piano);
     await write("input", { text: "try again" }, undefined, piano);
-    await appendRow(query, { personId: bob, id: crypto.randomUUID(), kind: "question", body: {} });
+    await appendRow(store, { personId: bob, id: crypto.randomUUID(), kind: "question", body: {} });
 
-    const rows = await readQuestions(query, ann, new Date(Date.now() - 7 * day));
+    const rows = await readQuestions(store, ann, new Date(Date.now() - 7 * day));
 
     expect(rows.map(({ seq, kind }) => ({ seq, kind }))).toEqual([
       { seq: 3, kind: "question" },
