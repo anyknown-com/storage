@@ -4,8 +4,8 @@ export type ItemState = "todo" | "doing" | "done" | "dropped";
 
 export type ItemPriority = "high" | "normal" | "low";
 
-// the signal whose run made the work; null once the person takes the item over
-export type ItemOrigin = { signal: string };
+// the signal whose run made the work, or outside text an AI run read; null once the person takes the item over
+export type ItemOrigin = { signal: string } | { outside: true };
 
 export type Item = {
   personId: string;
