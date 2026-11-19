@@ -23,7 +23,7 @@ export function updateStatement(op: SignalOp, { from, set, before = "", after, l
     `target as (
       select id, handled_seq from signal
       where person_id = $1 and id = $6 and revision = $8::uuid and ${from}
-        and not exists (select 1 from known)
+        and not purge_pending and not exists (select 1 from known)
     ),
     ${before}
     updated as (

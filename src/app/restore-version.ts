@@ -8,6 +8,7 @@ import { writeApp } from "./write-app";
 const statement = `with source as (
     select v.manifest from app as a join app_version as v on v.app_id = a.id
     where a.person_id = $1 and a.id = $3 and v.version = $4 and v.version < a.version
+      and not a.purge_pending
   ),
   receipt as (
     insert into app_receipt (person_id, frame_id, kind, app_id)

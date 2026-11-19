@@ -14,6 +14,7 @@ type Written = StoredSignal & { fires: JsonRow[] };
 const statement = `with target as (
     select id from signal
     where person_id = $1 and id = $2::uuid and kind = 'mail' and state = 'on'
+      and not purge_pending
       and cursor is not distinct from $4::jsonb
   ),
   fires as (

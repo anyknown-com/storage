@@ -198,4 +198,29 @@ describe("applyMemory", () => {
     expect((await readRows(query, ann, 2)).map(({ id }) => id)).toEqual([added, replaced]);
     expect(await files(query)).toHaveLength(4);
   });
+
+  it("changes nothing for a memory or file that waits to be purged", async () => {
+    const query = await database();
+
+    await applyMemory(query, { ...add, files: [] }, { id: added });
+    await query("update file set purge_pending = true where id = $1", [script]);
+
+    const attach = { action: "attach" as const, personId: ann, by: "ai" as const, memoryId: bus };
+
+    expect(
+      await applyMemory(
+        query,
+        { ...attach, file: { fileId: script, kind: "program" } },
+        { id: again },
+      ),
+    ).toBeNull();
+
+    await query("update memory set purge_pending = true where id = $1", [bus]);
+
+    const edit = { personId: ann, by: "person" as const, memoryId: bus };
+
+    expect(await applyMemory(query, replace, { id: replaced })).toBeNull();
+    expect(await applyMemory(query, { ...edit, action: "delete" }, { id: again })).toBeNull();
+    expect((await readRows(query, ann, 2)).map(({ id }) => id)).toEqual([added]);
+  });
 });

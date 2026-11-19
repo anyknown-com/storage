@@ -7,6 +7,7 @@ import type { AppReply } from "./types";
 const statement = `with parent as (
     select c.version from app_comment as c join app as a on a.id = c.app_id
     where a.person_id = $1 and c.app_id = $3 and c.id = $4 and c.parent_id is null
+      and not a.purge_pending
       and char_length($5::text) between 1 and 2000
   ),
   ${receiptOf("app-reply", "select version from parent")},

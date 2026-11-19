@@ -9,7 +9,7 @@ const statement = `with files as (
     where person_id = $1 and id = any($8::uuid[]) and input_seq is null
   ),
   source as (
-    select a.item_id from app as a where a.id = $3 and a.person_id = $1
+    select a.item_id from app as a where a.id = $3 and a.person_id = $1 and not a.purge_pending
       and char_length($4::text) between 1 and 2000
       and (select count(*) from files) = cardinality($8::uuid[])
       and not exists (select 1 from thread where person_id = $1 and id = $2)

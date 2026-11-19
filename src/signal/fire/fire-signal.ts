@@ -24,7 +24,7 @@ type Written = StoredSignal & { fire: JsonRow | null };
 
 const statement = `with target as (
     select id from signal
-    where person_id = $1 and id = $2::uuid and state <> 'deleted'
+    where person_id = $1 and id = $2::uuid and state <> 'deleted' and not purge_pending
       and next_at is not distinct from $5::timestamptz
   ),
   inserted as (

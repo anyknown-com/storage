@@ -6,7 +6,7 @@ import { writeApp } from "./write-app";
 
 const statement = `with moved as (
     update app set version = version + 1, updated_at = now()
-    where person_id = $1 and id = $2 and version = $3
+    where person_id = $1 and id = $2 and version = $3 and not purge_pending
     returning ${columns}
   ),
   added as (

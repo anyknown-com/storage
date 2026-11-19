@@ -4,7 +4,7 @@ import type { AppReceiptResult } from "../receipt/types";
 import { writeReceipt } from "../receipt/write-receipt";
 import type { AppVisibilityChange } from "./types";
 
-const statement = `with ${receiptOf("app-visibility", "select id from app where person_id = $1 and id = $3")},
+const statement = `with ${receiptOf("app-visibility", "select id from app where person_id = $1 and id = $3 and not purge_pending")},
   moved as (
     update app set visibility = $4, updated_at = now(),
       shared_version = case when visibility = 'private' and $4 <> 'private' then version

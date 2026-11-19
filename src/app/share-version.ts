@@ -8,7 +8,7 @@ import { writeApp } from "./write-app";
 const statement = `with target as (
     select a.id, v.note from app as a join app_version as v on v.app_id = a.id
     where a.person_id = $1 and a.id = $3 and v.version = $4 and a.visibility <> 'private'
-      and a.shared_version is distinct from $4
+      and a.shared_version is distinct from $4 and not a.purge_pending
   ),
   receipt as (
     insert into app_receipt (person_id, frame_id, kind, app_id)

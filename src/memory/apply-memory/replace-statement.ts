@@ -6,7 +6,8 @@ import { withReplay } from "./with-replay";
 export const replaceStatement = withReplay(
   `old as (
     select ${columns} from memory
-    where person_id = $1 and id = $19 and state = 'live' and not exists (select 1 from known)
+    where person_id = $1 and id = $19 and state = 'live' and not purge_pending
+      and not exists (select 1 from known)
   ),
   added as (
     insert into memory (person_id, id, scope_id, read, title, "when", body, links, source, agreed,

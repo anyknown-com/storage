@@ -7,7 +7,8 @@ export const linkChangedStatement = withReplay(
   `target as (
     select m.id, l->>'name' as name
     from memory as m cross join jsonb_array_elements(m.links) as l
-    where m.person_id = $1 and m.id = $6 and m.state = 'live' and l->>'url' = $7::text
+    where m.person_id = $1 and m.id = $6 and m.state = 'live' and not m.purge_pending
+      and l->>'url' = $7::text
       and l->>'hash' <> $8::text and l->>'changedAt' is null
       and not exists (select 1 from known)
   ),

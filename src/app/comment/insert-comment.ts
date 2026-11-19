@@ -15,7 +15,8 @@ const statement = `with existing as (
       (select coalesce(max(number), 0) + 1 from app_comment where app_id = a.id),
       p.id, $4, $5::jsonb, $6
     from app as a cross join person as p
-    where a.id = $1 and p.id = $3 and a.person_id <> p.id and not exists (select 1 from existing)
+    where a.id = $1 and p.id = $3 and a.person_id <> p.id and not a.purge_pending
+      and not exists (select 1 from existing)
       and (select count(*) from app_comment where app_id = a.id and author = p.id
         and parent_id is null and created_at >= date_trunc('day', now(), 'UTC')) < 50
     returning ${columns}

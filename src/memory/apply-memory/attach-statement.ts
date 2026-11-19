@@ -6,11 +6,13 @@ import { withReplay } from "./with-replay";
 export const attachStatement = withReplay(
   `target as (
     select id, links from memory
-    where person_id = $1 and id = $6 and state = 'live' and not exists (select 1 from known)
+    where person_id = $1 and id = $6 and state = 'live' and not purge_pending
+      and not exists (select 1 from known)
   ),
   file_added as (
     select f.id as file_id, $8::text as kind, f.name
-    from target as t join file as f on f.person_id = $1 and f.id = $7::uuid
+    from target as t join file as f
+      on f.person_id = $1 and f.id = $7::uuid and not f.purge_pending
     where not exists (select 1 from memory_file as m
       where m.person_id = $1 and m.memory_id = t.id and m.file_id = f.id)
   ),

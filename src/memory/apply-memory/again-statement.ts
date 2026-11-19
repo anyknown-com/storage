@@ -6,7 +6,8 @@ import { withReplay } from "./with-replay";
 export const againStatement = withReplay(
   `target as (
     select ${columns} from memory
-    where person_id = $1 and id = $6 and state = 'live' and not exists (select 1 from known)
+    where person_id = $1 and id = $6 and state = 'live' and not purge_pending
+      and not exists (select 1 from known)
   ),
   inserted as (
     insert into thread (person_id, seq, id, kind, item_id, run_id, model, body)

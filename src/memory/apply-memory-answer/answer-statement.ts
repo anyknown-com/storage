@@ -26,7 +26,7 @@ export function answerStatement(action: MemoryAnswerChange["action"]): string {
   ),
   target as (
     select m.* from memory as m join proposal as p on m.id = p."memoryId" and m.seq = p.rev
-    where m.person_id = $1 and m.state = 'live'
+    where m.person_id = $1 and m.state = 'live' and not m.purge_pending
     for update of m
   ),
   added as (

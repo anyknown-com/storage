@@ -6,7 +6,8 @@ import { withReplay } from "./with-replay";
 export const detachStatement = withReplay(
   `target as (
     select id, links from memory
-    where person_id = $1 and id = $6 and state = 'live' and not exists (select 1 from known)
+    where person_id = $1 and id = $6 and state = 'live' and not purge_pending
+      and not exists (select 1 from known)
   ),
   file_gone as (
     delete from memory_file as m using target as t

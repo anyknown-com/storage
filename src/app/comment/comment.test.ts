@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Query } from "../../query";
-import { ann, bob, flow, goal, withApp } from "../fixture";
+import { ann, bob, flow, goal, manifest, withApp } from "../fixture";
+import { publishVersion } from "../publish-version";
 import { adoptComment } from "./adopt-comment";
 import { appendFeedback } from "./append-feedback";
 import { insertComment } from "./insert-comment";
@@ -193,5 +194,30 @@ describe("app comments", () => {
       input.id,
     ]);
     expect((await insertComment(query, message()))?.comment.number).toBe(51);
+  });
+
+  it("writes nothing for an app that waits to be purged", async () => {
+    const query = await withApp();
+
+    await query("update app set purge_pending = true where id = $1", [flow]);
+
+    const next = { personId: ann, appId: flow, base: 1, manifest: manifest("b"), note: "v2" };
+
+    expect(await insertComment(query, message())).toBeNull();
+    expect(
+      await appendFeedback(query, {
+        ...frame(),
+        version: 1,
+        text: "藍色",
+        target: { kind: "page" },
+      }),
+    ).toBeNull();
+    expect(
+      await publishVersion(query, { ...next, resolves: [] }, { id: crypto.randomUUID() }),
+    ).toBeNull();
+    expect(await query("select kind from thread where person_id = $1", [ann])).toEqual([
+      { kind: "outline" },
+      { kind: "app" },
+    ]);
   });
 });

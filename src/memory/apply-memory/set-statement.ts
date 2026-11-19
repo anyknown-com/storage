@@ -9,7 +9,7 @@ export const setStatement = withReplay(
   `target as (
     select id from memory
     where person_id = $1 and id = $6 and state = 'live' and ($7::bigint is null or seq = $7)
-      and not exists (select 1 from known)
+      and not purge_pending and not exists (select 1 from known)
   ),
   updated as (
     update memory set

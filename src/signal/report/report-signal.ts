@@ -50,7 +50,8 @@ type Written = ThreadRow & { signal: JsonSignal; late: null };
 const statement = withReplay(
   `target as (
     select id from signal
-    where person_id = $1 and id = $5::uuid and state <> 'deleted' and handled_seq = $6::bigint
+    where person_id = $1 and id = $5::uuid and state <> 'deleted' and not purge_pending
+      and handled_seq = $6::bigint
       and not exists (select 1 from known)
   ),
   updated as (
