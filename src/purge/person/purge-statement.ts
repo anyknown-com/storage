@@ -2,6 +2,7 @@ import { ownershipInventory } from "../../ownership/ownership-inventory";
 import type { PurgedOwnership, TableOwnership } from "../../ownership/types";
 import { deletedLater } from "./deleted-later";
 import { ruleCondition } from "./rule-condition";
+import { slugHolds } from "./slug-holds";
 
 const tables: Record<string, TableOwnership> = ownershipInventory;
 
@@ -24,6 +25,8 @@ export function purgeStatement(): { sql: string; paramCount: number } {
   const loss = `loss as (select exists (select 1 from file where person_id = ${personId()}
     and lost_at is not null and lost_reported_at is null) as held)`;
 
+  const held = slugHolds(personId());
+
   const deletes = Object.keys(inventory).map((table) => {
     const later = deletedLater[table];
 
@@ -31,5 +34,8 @@ export function purgeStatement(): { sql: string; paramCount: number } {
       and (${ownedRows(table)})${later ? ` and not (${later})` : ""})`;
   });
 
-  return { sql: `with ${[me, loss, ...deletes].join(",\n")}\nselect held from loss`, paramCount };
+  return {
+    sql: `with ${[me, loss, held, ...deletes].join(",\n")}\nselect held from loss`,
+    paramCount,
+  };
 }

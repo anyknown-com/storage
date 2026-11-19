@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { createApp } from "../../app/create-app";
+import { intend, newApp } from "../../app/fixture";
 import { markLost } from "../../file/mark-lost";
 import { markLostReported } from "../../file/mark-lost-reported";
 import type { Query } from "../../query";
@@ -10,6 +12,8 @@ import { UnreportedLossError } from "./unreported-loss-error";
 
 const file = "00000000-0000-0000-0000-0000000000f1";
 const key = `${ann}/${file}/attempt-1`;
+
+const appRow = () => ({ id: crypto.randomUUID(), runId: null, model: null });
 
 async function storeAnnFile(query: Query) {
   await query(
@@ -36,7 +40,7 @@ describe("purgePerson", () => {
       app_comment: ["bob on bob"],
       app_viewer: ["cy@example.com"],
       app_receipt: [bob],
-      app_slug_hold: ["bob-old"],
+      app_slug_hold: ["ann-app", "bob-old"],
       user: ["user-bob"],
       session: ["token-bob"],
       account: [],
@@ -48,6 +52,20 @@ describe("purgePerson", () => {
       pass_use: [],
       pass_grant: [],
     });
+  });
+
+  it("holds Ann's slug against Bob until the hold ends", async () => {
+    const query = await abDatabase();
+    const bobCopy = newApp({ personId: bob, slug: "ann-app", itemId: null });
+
+    await intend(query, "a", bob);
+    await purgePerson(query, ann);
+
+    expect(await createApp(query, bobCopy, appRow())).toBeNull();
+
+    await query("update app_slug_hold set held_until = now() - interval '1 second'");
+
+    expect(await createApp(query, bobCopy, appRow())).not.toBeNull();
   });
 
   it("leaves every row while a loss report is not acknowledged, and removes them after", async () => {

@@ -1,0 +1,1 @@
+alter table app_slug_hold drop constraint app_slug_hold_person_id_fkey;

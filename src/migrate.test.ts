@@ -130,6 +130,7 @@ describe("migrate", () => {
       "0023_file_markers",
       "0024_sweep_state",
       "0025_auth_rows_unreadable",
+      "0027_app_slug_hold_outlives_person",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(await query("select name from migration order by name")).toEqual([
@@ -153,6 +154,7 @@ describe("migrate", () => {
       { name: "0023_file_markers" },
       { name: "0024_sweep_state" },
       { name: "0025_auth_rows_unreadable" },
+      { name: "0027_app_slug_hold_outlives_person" },
     ]);
   });
 
@@ -181,6 +183,7 @@ describe("migrate", () => {
       "0023_file_markers",
       "0024_sweep_state",
       "0025_auth_rows_unreadable",
+      "0027_app_slug_hold_outlives_person",
     ]);
     expect(await migrate(query)).toEqual([]);
   });
@@ -209,6 +212,7 @@ describe("migrate", () => {
       "0023_file_markers",
       "0024_sweep_state",
       "0025_auth_rows_unreadable",
+      "0027_app_slug_hold_outlives_person",
     ]);
     expect(await migrate(query)).toEqual([]);
   });
@@ -235,6 +239,7 @@ describe("migrate", () => {
       "0023_file_markers",
       "0024_sweep_state",
       "0025_auth_rows_unreadable",
+      "0027_app_slug_hold_outlives_person",
     ]);
     expect(await query("select indexdef from pg_indexes where indexname = 'thread_kind'")).toEqual([
       { indexdef: "CREATE INDEX thread_kind ON public.thread USING btree (person_id, kind, seq)" },
@@ -260,6 +265,7 @@ describe("migrate", () => {
       "0023_file_markers",
       "0024_sweep_state",
       "0025_auth_rows_unreadable",
+      "0027_app_slug_hold_outlives_person",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_action'"),
@@ -289,6 +295,7 @@ describe("migrate", () => {
       "0023_file_markers",
       "0024_sweep_state",
       "0025_auth_rows_unreadable",
+      "0027_app_slug_hold_outlives_person",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_memory_opened'"),
@@ -316,6 +323,7 @@ describe("migrate", () => {
       "0023_file_markers",
       "0024_sweep_state",
       "0025_auth_rows_unreadable",
+      "0027_app_slug_hold_outlives_person",
     ]);
     expect(
       await query<{ table_name: string }>(
@@ -342,7 +350,13 @@ describe("migrate", () => {
         .map(({ name }) => name)
         .filter(
           (name) =>
-            !["0011_signal", "0013_voice_use", "0015_release", "0020_app_slug_hold"].includes(name),
+            ![
+              "0011_signal",
+              "0013_voice_use",
+              "0015_release",
+              "0020_app_slug_hold",
+              "0027_app_slug_hold_outlives_person",
+            ].includes(name),
         ),
     );
 
@@ -351,6 +365,7 @@ describe("migrate", () => {
       "0013_voice_use",
       "0015_release",
       "0020_app_slug_hold",
+      "0027_app_slug_hold_outlives_person",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(
@@ -395,6 +410,7 @@ describe("migrate", () => {
       "0023_file_markers",
       "0024_sweep_state",
       "0025_auth_rows_unreadable",
+      "0027_app_slug_hold_outlives_person",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(
@@ -528,7 +544,13 @@ describe("migrate", () => {
         .map(({ name }) => name)
         .filter(
           (name) =>
-            !["0010_memory", "0013_voice_use", "0015_release", "0020_app_slug_hold"].includes(name),
+            ![
+              "0010_memory",
+              "0013_voice_use",
+              "0015_release",
+              "0020_app_slug_hold",
+              "0027_app_slug_hold_outlives_person",
+            ].includes(name),
         ),
     );
 
@@ -537,6 +559,7 @@ describe("migrate", () => {
       "0013_voice_use",
       "0015_release",
       "0020_app_slug_hold",
+      "0027_app_slug_hold_outlives_person",
     ]);
     expect(await migrate(query)).toEqual([]);
   });
