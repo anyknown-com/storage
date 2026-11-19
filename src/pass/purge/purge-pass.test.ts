@@ -3,12 +3,14 @@ import type { Query } from "../../query";
 import { ann, bob, goal, item, passDatabase } from "../grant/fixture";
 import { grantKey } from "../grant/grant-key";
 import { insertPassGrant } from "../grant/insert-pass-grant";
+import { proposePassUse } from "../use/propose-pass-use";
 import { purgePass } from "./purge-pass";
 
 const tables = ["pass_item", "pass_value", "pass_use", "pass_grant"];
 
 async function filled(): Promise<Query> {
-  const query = await passDatabase();
+  const store = await passDatabase();
+  const { query } = store;
 
   for (const person of [ann, bob]) {
     await query(
@@ -17,13 +19,18 @@ async function filled(): Promise<Query> {
       [person, item],
     );
 
-    await query(
-      `insert into pass_use (person_id, goal_id, action_id, item_id, revision, field, kind, arguments)
-      values ($1, $2, gen_random_uuid(), $3, 1, 'password', 'auth', '{}')`,
-      [person, goal, item],
-    );
+    await proposePassUse(store, {
+      personId: person,
+      goalId: goal,
+      actionId: crypto.randomUUID(),
+      itemId: item,
+      revision: 1,
+      field: "password",
+      kind: "auth",
+      arguments: {},
+    });
 
-    await insertPassGrant(query, grantKey({ personId: person }));
+    await insertPassGrant(store, grantKey({ personId: person }));
   }
 
   return query;

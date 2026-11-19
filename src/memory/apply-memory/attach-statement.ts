@@ -19,13 +19,12 @@ export const attachStatement = withReplay(
   link_added as (
     select $9::jsonb || jsonb_build_object('addedAt', now(), 'changedAt', null, 'state', 'ok') as link
     from target as t
-    where $9::jsonb is not null and not exists (select 1 from jsonb_array_elements(t.links) as l
-      where l->>'url' = $9::jsonb->>'url')
+    where $9::jsonb is not null
   ),
   added as (
     select kind, name from file_added
     union all
-    select 'link', link->>'name' from link_added
+    select 'link', $10::text from link_added
   ),
   updated as (
     update memory set
@@ -40,7 +39,7 @@ export const attachStatement = withReplay(
   ),
   inserted as (
     insert into thread (person_id, seq, id, kind, item_id, run_id, model, body)
-    select $1, u.seq, $2, 'memory', u."scopeId", $3, $4, ${memoryBody("attach", "u")}
+    select $1, u.seq, $2, 'memory', u."scopeId", $3, $4, ${memoryBody("attach", "u", "$11")}
       || jsonb_build_object('attachment', jsonb_build_object('kind', a.kind, 'name', a.name))
     from updated as u cross join added as a
     returning ${rowColumns}

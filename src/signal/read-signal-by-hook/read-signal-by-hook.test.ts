@@ -5,15 +5,15 @@ import { readSignalByHook } from "./read-signal-by-hook";
 
 describe("readSignalByHook", () => {
   it("finds the person, id and state by the hash, and nothing for an unknown hash", async () => {
-    const query = await database();
+    const store = await database();
 
-    await applySignal(query, addOrders, { id: crypto.randomUUID() });
+    await applySignal(store, addOrders, { id: crypto.randomUUID() });
 
-    expect(await readSignalByHook(query, hook.hash)).toEqual({
+    expect(await readSignalByHook(store, hook.hash)).toEqual({
       personId: ann,
       id: orders,
       state: "on",
     });
-    expect(await readSignalByHook(query, "c".repeat(64))).toBeNull();
+    expect(await readSignalByHook(store, "c".repeat(64))).toBeNull();
   });
 });

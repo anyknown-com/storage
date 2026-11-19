@@ -1,4 +1,5 @@
-import type { Query } from "../../query";
+import type { Store } from "../../store";
+import { openRows } from "../../thread/open-rows";
 import { columns, type ThreadRow } from "../../thread/row";
 
 // a paused or ended signal gives only its now fires, so 現在跑一次 runs it once without resuming
@@ -13,6 +14,6 @@ const select = `with open as (
   )
   select ${columns} from open order by seq`;
 
-export function readOpenFires(query: Query, personId: string): Promise<ThreadRow[]> {
-  return query<ThreadRow>(select, [personId]);
+export async function readOpenFires(store: Store, personId: string): Promise<ThreadRow[]> {
+  return openRows(store, personId, await store.query<ThreadRow>(select, [personId]));
 }

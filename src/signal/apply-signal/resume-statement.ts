@@ -26,7 +26,7 @@ export const resumeStatement = updateStatement("resume", {
   after: `late as (
       insert into thread (person_id, seq, id, kind, body)
       select $1, ${next} + 1, $11::uuid, 'report', jsonb_build_object('signalId', u.id,
-        'title', u.title, 'fires', o.late, 'outcome', 'late', 'text', '')
+        'title', u.title, 'fires', o.late, 'outcome', 'late', 'text', $12::text)
       from updated as u cross join handled as o
       where o.late > 0
       returning ${rowColumns}

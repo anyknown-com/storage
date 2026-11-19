@@ -74,7 +74,7 @@ export function answerStatement(action: MemoryAnswerChange["action"]): string {
   ),
   recorded as (
     insert into thread (person_id, seq, id, kind, item_id, run_id, model, body)
-    select $1, m.seq, $2, 'memory', m."scopeId", $3, $4, ${memoryBody(action, "m")}
+    select $1, m.seq, $2, 'memory', m."scopeId", $3, $4, ${memoryBody(action, "m", "$12")}
       || case when p.action = 'replace' then
         jsonb_build_object('replaces', jsonb_build_object('id', t.id, 'title', t.title))
       when p.action = 'set' then jsonb_build_object('fields', to_jsonb(array_remove(array[

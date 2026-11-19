@@ -1,5 +1,6 @@
-import type { Query } from "../query";
+import type { Store } from "../store";
 import { columns, type ThreadRow } from "../thread/row";
+import { openRows } from "../thread/open-rows";
 
 const select = `select * from (
     select ${columns} from thread
@@ -11,12 +12,14 @@ const select = `select * from (
     order by seq desc limit $4
   ) item_rows order by seq`;
 
-export function readItemRows(
-  query: Query,
+export async function readItemRows(
+  store: Store,
   personId: string,
   itemId: string,
   before?: number,
   limit = 100,
 ): Promise<ThreadRow[]> {
-  return query<ThreadRow>(select, [personId, itemId, before ?? null, limit]);
+  const rows = await store.query<ThreadRow>(select, [personId, itemId, before ?? null, limit]);
+
+  return openRows(store, personId, rows);
 }

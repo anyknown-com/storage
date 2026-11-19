@@ -1,6 +1,8 @@
-import type { Query } from "../query";
+import type { Store } from "../store";
 import { lostSeqRace } from "../thread/lost-seq-race";
+import { openRow } from "../thread/open-row";
 import { columns, type NewThreadRow, type ThreadRow } from "../thread/row";
+import { sealBody } from "../thread/seal-body";
 import type { ActionBody } from "./action";
 
 export type NewOutputRow = Omit<NewThreadRow, "kind" | "body"> & {
@@ -22,21 +24,21 @@ const insert = `with intent as (
   union all
   select ${columns} from thread where person_id = $1 and id = $2`;
 
-export async function appendOutputRow(query: Query, row: NewOutputRow): Promise<ThreadRow | null> {
+export async function appendOutputRow(store: Store, row: NewOutputRow): Promise<ThreadRow | null> {
   const params = [
     row.personId,
     row.id,
     row.itemId ?? null,
     row.runId ?? null,
     row.body.outputKey,
-    JSON.stringify(row.body),
+    JSON.stringify(await sealBody(store, row.personId, "action", row.body)),
   ];
 
-  const [stored] = await query<ThreadRow>(insert, params).catch((error: unknown) => {
-    if (lostSeqRace(error)) return query<ThreadRow>(insert, params);
+  const [stored] = await store.query<ThreadRow>(insert, params).catch((error: unknown) => {
+    if (lostSeqRace(error)) return store.query<ThreadRow>(insert, params);
 
     throw error;
   });
 
-  return stored ?? null;
+  return stored ? openRow(store, row.personId, stored) : null;
 }

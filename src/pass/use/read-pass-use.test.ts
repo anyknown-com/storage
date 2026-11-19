@@ -5,12 +5,12 @@ import { readPassUse } from "./read-pass-use";
 
 describe("readPassUse", () => {
   it("reads the stored use of the person, or null", async () => {
-    const query = await database();
+    const store = await database();
 
-    await proposePassUse(query, authUse);
-    await proposePassUse(query, provisionUse);
+    await proposePassUse(store, authUse);
+    await proposePassUse(store, provisionUse);
 
-    expect(await readPassUse(query, ann, authUse.actionId)).toEqual({
+    expect(await readPassUse(store, ann, authUse.actionId)).toEqual({
       ...authUse,
       state: "proposed",
       with: null,
@@ -18,7 +18,7 @@ describe("readPassUse", () => {
       endedAt: null,
       outcome: null,
     });
-    expect((await readPassUse(query, ann, provisionUse.actionId))?.with).toEqual(provisionUse.with);
-    expect(await readPassUse(query, bob, authUse.actionId)).toBeNull();
+    expect((await readPassUse(store, ann, provisionUse.actionId))?.with).toEqual(provisionUse.with);
+    expect(await readPassUse(store, bob, authUse.actionId)).toBeNull();
   });
 });

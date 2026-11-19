@@ -10,11 +10,11 @@ const purged = "00000000-0000-0000-0000-0000000000f3";
 
 describe("readLostIds", () => {
   it("reads the lost files of its person only, and not a purged one", async () => {
-    const query = await database();
+    const { query, store } = await database();
 
-    for (const id of [lost, live, purged]) await storeFile(query, newFile(id));
+    for (const id of [lost, live, purged]) await storeFile(store, newFile(id));
 
-    await storeFile(query, newFile(lost, bob));
+    await storeFile(store, newFile(lost, bob));
 
     for (const id of [lost, purged]) await markLost(query, ann, id, newFile(id).key);
 

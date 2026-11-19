@@ -1,4 +1,5 @@
-import type { Query } from "../../query";
+import { clearPathsOf, type Json, sealInventory, sealWalk } from "../../seal";
+import type { Store } from "../../store";
 import type { PassUseOutcome } from "./types";
 
 const statement = `update pass_use set state = $4, outcome = $5::jsonb, ended_at = now()
@@ -6,20 +7,20 @@ const statement = `update pass_use set state = $4, outcome = $5::jsonb, ended_at
   returning action_id`;
 
 export async function endPassUse(
-  query: Query,
+  { query, vault }: Store,
   personId: string,
   goalId: string,
   actionId: string,
   outcome: PassUseOutcome,
   detail?: unknown,
 ): Promise<boolean> {
-  const params = [
-    personId,
-    goalId,
-    actionId,
-    outcome,
-    detail === undefined ? null : JSON.stringify(detail),
-  ];
+  const seal = (value: Json) => vault.seal(personId, value);
+  const paths = clearPathsOf(sealInventory.pass_use.outcome);
 
-  return (await query(statement, params)).length > 0;
+  const sealed =
+    detail === undefined || detail === null
+      ? null
+      : JSON.stringify(await sealWalk(detail as Json, paths, seal));
+
+  return (await query(statement, [personId, goalId, actionId, outcome, sealed])).length > 0;
 }

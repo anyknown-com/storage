@@ -8,11 +8,12 @@ const handed = "00000000-0000-0000-0000-0000000000a1";
 
 describe("createApp", () => {
   it("stores a private v1, its manifest and one app row with the item and run", async () => {
-    const query = await database();
+    const store = await database();
+    const { query } = store;
 
     await intend(query, "a");
 
-    const written = await createApp(query, newApp(), { id: handed, runId: run, model: "fake" });
+    const written = await createApp(store, newApp(), { id: handed, runId: run, model: "fake" });
 
     expect(written?.app).toEqual({
       id: flow,
@@ -41,7 +42,7 @@ describe("createApp", () => {
         by: "ai",
       },
     });
-    expect(await readVersions(query, flow)).toEqual([
+    expect(await readVersions(store, flow)).toEqual([
       {
         version: 1,
         manifest: manifest("a"),
@@ -55,27 +56,28 @@ describe("createApp", () => {
   });
 
   it("returns null and stores nothing when the slug is taken", async () => {
-    const query = await database();
+    const store = await database();
+    const { query } = store;
 
     await intend(query, "a");
-    await createApp(query, newApp(), { id: handed });
+    await createApp(store, newApp(), { id: handed });
 
     const other = crypto.randomUUID();
 
     expect(
-      await createApp(query, newApp({ personId: bob, id: other, itemId: null }), {
+      await createApp(store, newApp({ personId: bob, id: other, itemId: null }), {
         id: crypto.randomUUID(),
       }),
     ).toBeNull();
-    expect(await readVersions(query, other)).toEqual([]);
-    expect(await readRows(query, bob, 0)).toEqual([]);
-    expect((await readRows(query, ann, 0)).map(({ id }) => id)).toContain(handed);
+    expect(await readVersions(store, other)).toEqual([]);
+    expect(await readRows(store, bob, 0)).toEqual([]);
+    expect((await readRows(store, ann, 0)).map(({ id }) => id)).toContain(handed);
   });
 
   it("throws and stores nothing when the intent of a blob is gone", async () => {
-    const query = await database();
+    const store = await database();
 
-    await expect(createApp(query, newApp(), { id: handed })).rejects.toThrow("intents");
-    expect(await readVersions(query, flow)).toEqual([]);
+    await expect(createApp(store, newApp(), { id: handed })).rejects.toThrow("intents");
+    expect(await readVersions(store, flow)).toEqual([]);
   });
 });

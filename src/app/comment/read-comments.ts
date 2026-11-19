@@ -1,8 +1,10 @@
-import type { Query } from "../../query";
+import type { Store } from "../../store";
 import { columns } from "./columns";
+import { openComment } from "./open-comment";
 import type { AppComment } from "./types";
 
-const select = `select ${columns} from app_comment as c join app as a on a.id = c.app_id
+const select = `select ${columns}, a.person_id as "ownerId"
+  from app_comment as c join app as a on a.id = c.app_id
   where c.app_id = $1 and not a.purge_pending and ($2::uuid is null or c.author = $2 or
     (c.author = a.person_id and exists (
       select 1 from app_comment as parent
@@ -10,6 +12,17 @@ const select = `select ${columns} from app_comment as c join app as a on a.id = 
     )))
   order by c.created_at, c.id`;
 
-export function readComments(query: Query, appId: string, viewer?: string): Promise<AppComment[]> {
-  return query<AppComment>(select, [appId, viewer ?? null]);
+export async function readComments(
+  store: Store,
+  appId: string,
+  viewer?: string,
+): Promise<AppComment[]> {
+  const comments = await store.query<AppComment & { ownerId: string }>(select, [
+    appId,
+    viewer ?? null,
+  ]);
+
+  return Promise.all(
+    comments.map(({ ownerId, ...comment }) => openComment(store, ownerId, comment)),
+  );
 }

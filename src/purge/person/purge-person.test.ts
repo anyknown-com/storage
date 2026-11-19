@@ -4,6 +4,7 @@ import { intend, newApp } from "../../app/fixture";
 import { markLost } from "../../file/mark-lost";
 import { markLostReported } from "../../file/mark-lost-reported";
 import type { Query } from "../../query";
+import { testStore } from "../../seal/test-store";
 import { abConnections, abDatabase, ann, bob, remaining } from "./fixture";
 import { purgePerson } from "./purge-person";
 import { gate } from "./gate";
@@ -56,16 +57,17 @@ describe("purgePerson", () => {
 
   it("holds Ann's slug against Bob until the hold ends", async () => {
     const query = await abDatabase();
+    const store = await testStore(query);
     const bobCopy = newApp({ personId: bob, slug: "ann-app", itemId: null });
 
     await intend(query, "a", bob);
     await purgePerson(query, ann);
 
-    expect(await createApp(query, bobCopy, appRow())).toBeNull();
+    expect(await createApp(store, bobCopy, appRow())).toBeNull();
 
     await query("update app_slug_hold set held_until = now() - interval '1 second'");
 
-    expect(await createApp(query, bobCopy, appRow())).not.toBeNull();
+    expect(await createApp(store, bobCopy, appRow())).not.toBeNull();
   });
 
   it("leaves every row while a loss report is not acknowledged, and removes them after", async () => {

@@ -5,18 +5,18 @@ import { readHookSecret } from "./read-hook-secret";
 
 describe("readHookSecret", () => {
   it("returns the sealed token with its revision, and null without one", async () => {
-    const query = await database();
-    const written = await applySignal(query, addOrders, { id: crypto.randomUUID() });
+    const store = await database();
+    const written = await applySignal(store, addOrders, { id: crypto.randomUUID() });
 
-    await applySignal(query, addBus, { id: crypto.randomUUID() });
+    await applySignal(store, addBus, { id: crypto.randomUUID() });
 
-    expect(await readHookSecret(query, ann, orders)).toEqual({
+    expect(await readHookSecret(store, ann, orders)).toEqual({
       secret: hook.secret,
       iv: hook.iv,
       keyId: "k1",
       revision: written?.signal.revision,
     });
-    expect(await readHookSecret(query, ann, bus)).toBeNull();
-    expect(await readHookSecret(query, bob, orders)).toBeNull();
+    expect(await readHookSecret(store, ann, bus)).toBeNull();
+    expect(await readHookSecret(store, bob, orders)).toBeNull();
   });
 });

@@ -7,7 +7,8 @@ const reply = "00000000-0000-0000-0000-0000000000d2";
 
 describe("readAppState", () => {
   it("reads visibility, versions, viewers and the resolved state of comments", async () => {
-    const query = await withApp();
+    const store = await withApp();
+    const { query } = store;
 
     await query(
       `insert into app_viewer (app_id, email, seen_at) values
@@ -16,11 +17,19 @@ describe("readAppState", () => {
     );
     await query(
       `insert into app_comment (app_id, id, number, author, parent_id, text, version, resolved_at)
-       values ($1, $2, 1, $3, null, '第 6 步看不懂', 1, now()), ($1, $4, null, $5, $2, '改好了', 1, null)`,
-      [flow, comment, bob, reply, ann],
+       values ($1, $2, 1, $3, null, $6, 1, now()), ($1, $4, null, $5, $2, $7, 1, null)`,
+      [
+        flow,
+        comment,
+        bob,
+        reply,
+        ann,
+        await store.vault.seal(ann, "第 6 步看不懂"),
+        await store.vault.seal(ann, "改好了"),
+      ],
     );
 
-    expect(await readAppState(query, ann, flow)).toEqual({
+    expect(await readAppState(store, ann, flow)).toEqual({
       id: flow,
       visibility: "private",
       version: 1,
@@ -34,6 +43,6 @@ describe("readAppState", () => {
         { id: reply, resolved: false },
       ],
     });
-    expect(await readAppState(query, bob, flow)).toBeNull();
+    expect(await readAppState(store, bob, flow)).toBeNull();
   });
 });

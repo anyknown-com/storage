@@ -1,8 +1,12 @@
 import { PGlite } from "@electric-sql/pglite";
+import { onTestFinished } from "vitest";
 import { newFile, storeFile } from "../../file/fixture";
 import { migrate } from "../../migrate";
 import { pgWireQuery } from "../../pg-wire-query";
-import type { Query } from "../../query";
+import { expectSealed } from "../../seal/expect-sealed";
+import type { Store } from "../../store";
+import { checkedStore } from "../../thread/fixture";
+import { sealBody } from "../../thread/seal-body";
 import type { MemoryContent } from "../memory";
 
 export const ann = "00000000-0000-0000-0000-000000000001";
@@ -44,8 +48,12 @@ export function note(id: string, memory: Partial<MemoryContent> = {}): MemoryCon
   };
 }
 
-export async function database(): Promise<Query> {
+export async function database(): Promise<Store> {
   const query = pgWireQuery(new PGlite());
+  const store = await checkedStore(query);
+  const seal = (value: string) => store.vault.seal(ann, value);
+
+  onTestFinished(() => expectSealed(query, "memory"));
 
   await migrate(query);
   await query("insert into person (id, email) values ($1, $2), ($3, $4)", [
@@ -56,19 +64,19 @@ export async function database(): Promise<Query> {
   ]);
   await query(
     `insert into thread (person_id, seq, id, kind, body) values
-       ($1, 1, gen_random_uuid(), 'input', '{"text":"以後公車都看 307 就好"}'),
+       ($1, 1, gen_random_uuid(), 'input', $2::jsonb),
        ($1, 2, gen_random_uuid(), 'outline', '{}')`,
-    [ann],
+    [ann, JSON.stringify(await sealBody(store, ann, "input", { text: "以後公車都看 307 就好" }))],
   );
   await query(
     `insert into item (person_id, id, goal, title, owner, state, priority, rank, seq, state_at)
-     values ($1, $2, true, '日常', 'person', 'todo', 'normal', 'a0', 2, now()),
-       ($1, $3, true, 'anyknown 重來', 'person', 'doing', 'normal', 'a1', 2, now())`,
-    [ann, goal, restart],
+     values ($1, $2, true, $4, 'person', 'todo', 'normal', 'a0', 2, now()),
+       ($1, $3, true, $5, 'person', 'doing', 'normal', 'a1', 2, now())`,
+    [ann, goal, restart, await seal("日常"), await seal("anyknown 重來")],
   );
-  await storeFile(query, { ...newFile(prompt), name: "prompt-template.md" });
-  await storeFile(query, { ...newFile(script), name: "check-agents.sh" });
-  await storeFile(query, newFile(foreign, bob));
+  await storeFile(store, { ...newFile(prompt), name: "prompt-template.md" });
+  await storeFile(store, { ...newFile(script), name: "check-agents.sh" });
+  await storeFile(store, newFile(foreign, bob));
 
-  return query;
+  return store;
 }

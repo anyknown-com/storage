@@ -1,4 +1,5 @@
-import type { Query } from "../query";
+import type { Store } from "../store";
+import { openRows } from "./open-rows";
 import { columns, type ThreadRow } from "./row";
 
 const select = `with answers as (
@@ -49,10 +50,12 @@ const select = `with answers as (
     union select seq from stuck)
   order by seq`;
 
-export function readQuestions(
-  query: Query,
+export async function readQuestions(
+  store: Store,
   personId: string,
   answeredSince: Date,
 ): Promise<ThreadRow[]> {
-  return query<ThreadRow>(select, [personId, answeredSince]);
+  const rows = await store.query<ThreadRow>(select, [personId, answeredSince]);
+
+  return openRows(store, personId, rows);
 }

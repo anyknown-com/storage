@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Query } from "../../query";
 import { markDeleting } from "../../person-plan/mark-deleting";
+import type { Store } from "../../store";
 import { readRows } from "../../thread/read-rows";
 import { applyMemory } from "../apply-memory/apply-memory";
 import { ann, bus, busBoth, database, goal, note, prompt, run } from "../apply-memory/fixture";
 import { columns, type StoredMemory } from "../memory";
+import { openMemory } from "../seal-memory";
 import { applyMemoryAnswer } from "./apply-memory-answer";
 
 const added = "00000000-0000-0000-0000-0000000000a1";
@@ -26,17 +28,20 @@ const add = {
   memory: note("73d9c846-2800-511e-87d0-86cd322a034e", { read: "always", source: "person" }),
 } as const;
 
-function memories(query: Query): Promise<StoredMemory[]> {
-  return query<StoredMemory>(`select ${columns} from memory where person_id = $1 order by id`, [
-    ann,
-  ]);
+async function memories(store: Store): Promise<StoredMemory[]> {
+  const rows = await store.query<StoredMemory>(
+    `select ${columns} from memory where person_id = $1 order by id`,
+    [ann],
+  );
+
+  return Promise.all(rows.map((stored) => openMemory(store, ann, stored)));
 }
 
 async function withMemory() {
-  const query = await database();
+  const store = await database();
 
   await applyMemory(
-    query,
+    store,
     {
       action: "add",
       personId: ann,
@@ -47,7 +52,7 @@ async function withMemory() {
     { id: added },
   );
 
-  return query;
+  return store;
 }
 
 const replace = {
@@ -67,16 +72,18 @@ async function applied(answering: ReturnType<typeof applyMemoryAnswer>) {
 
 describe("applyMemoryAnswer", () => {
   it("stores 對 and the exact set-to-always grant in one statement", async () => {
-    const query = await withMemory();
+    const store = await withMemory();
     let calls = 0;
 
     const counted: Query = <Row>(...args: Parameters<Query>) => {
       calls += 1;
 
-      return query<Row>(...args);
+      return store.query<Row>(...args);
     };
 
-    const result = await applied(applyMemoryAnswer(counted, input, grant, row));
+    const result = await applied(
+      applyMemoryAnswer({ ...store, query: counted }, input, grant, row),
+    );
 
     expect(calls).toBe(1);
     expect(result.input).toMatchObject({ ...input, seq: 4 });
@@ -108,45 +115,45 @@ describe("applyMemoryAnswer", () => {
         fields: ["read"],
       },
     });
-    expect(await memories(query)).toEqual([result.write?.memory]);
-    expect(await readRows(query, ann, 3)).toEqual([result.input, result.write?.row]);
-    expect(await applyMemoryAnswer(query, input, grant, row)).toEqual(result);
+    expect(await memories(store)).toEqual([result.write?.memory]);
+    expect(await readRows(store, ann, 3)).toEqual([result.input, result.write?.row]);
+    expect(await applyMemoryAnswer(store, input, grant, row)).toEqual(result);
   });
 
   it("stores only the answer when the proposed target was replaced", async () => {
-    const query = await withMemory();
+    const store = await withMemory();
 
     await applyMemory(
-      query,
+      store,
       { action: "replace", personId: ann, by: "ai", replaces: bus, memory: note(busBoth) },
       { id: replaced },
     );
-    const before = await memories(query);
+    const before = await memories(store);
 
-    const result = await applied(applyMemoryAnswer(query, input, grant, row));
+    const result = await applied(applyMemoryAnswer(store, input, grant, row));
 
     expect(result).toMatchObject({ input: { ...input, seq: 5 }, write: null, stale: true });
-    expect(await memories(query)).toEqual(before);
-    expect(await readRows(query, ann, 4)).toEqual([result.input]);
+    expect(await memories(store)).toEqual(before);
+    expect(await readRows(store, ann, 4)).toEqual([result.input]);
   });
 
   it("does not apply a stale revision even when the target is still live", async () => {
-    const query = await withMemory();
+    const store = await withMemory();
 
-    const result = await applied(applyMemoryAnswer(query, input, { ...grant, rev: 2 }, row));
+    const result = await applied(applyMemoryAnswer(store, input, { ...grant, rev: 2 }, row));
 
     expect(result).toMatchObject({ input: { ...input, seq: 4 }, write: null, stale: true });
-    expect(await readRows(query, ann, 3)).toEqual([result.input]);
-    expect((await memories(query))[0]).toMatchObject({ state: "live", read: "match", seq: 3 });
+    expect(await readRows(store, ann, 3)).toEqual([result.input]);
+    expect((await memories(store))[0]).toMatchObject({ state: "live", read: "match", seq: 3 });
   });
 
   it("stores a second answer to an add proposal without adding another memory or row", async () => {
-    const query = await database();
-    const first = await applied(applyMemoryAnswer(query, input, add, row));
+    const store = await database();
+    const first = await applied(applyMemoryAnswer(store, input, add, row));
     const secondInput = { ...input, id: crypto.randomUUID() };
 
     const second = await applied(
-      applyMemoryAnswer(query, secondInput, add, { id: crypto.randomUUID() }),
+      applyMemoryAnswer(store, secondInput, add, { id: crypto.randomUUID() }),
     );
 
     expect(first.write?.memory).toMatchObject({
@@ -157,13 +164,13 @@ describe("applyMemoryAnswer", () => {
       alwaysRev: null,
     });
     expect(second).toMatchObject({ input: { ...secondInput, seq: 5 }, write: null, stale: false });
-    expect(await memories(query)).toEqual([first.write?.memory]);
-    expect(await readRows(query, ann, 2)).toEqual([first.input, first.write?.row, second.input]);
+    expect(await memories(store)).toEqual([first.write?.memory]);
+    expect(await readRows(store, ann, 2)).toEqual([first.input, first.write?.row, second.input]);
   });
 
   it("replaces the target with its attachments and a new grant", async () => {
-    const query = await withMemory();
-    const result = await applied(applyMemoryAnswer(query, input, replace, row));
+    const store = await withMemory();
+    const result = await applied(applyMemoryAnswer(store, input, replace, row));
 
     expect(result.write?.row.body).toMatchObject({
       action: "replace",
@@ -176,43 +183,43 @@ describe("applyMemoryAnswer", () => {
       alwaysSeq: 4,
       alwaysRev: 3,
     });
-    expect((await memories(query))[0]).toMatchObject({ state: "replaced", replacedBy: busBoth });
-    expect(await query("select file_id from memory_file where memory_id = $1", [busBoth])).toEqual([
-      { file_id: prompt },
-    ]);
+    expect((await memories(store))[0]).toMatchObject({ state: "replaced", replacedBy: busBoth });
+    expect(
+      await store.query("select file_id from memory_file where memory_id = $1", [busBoth]),
+    ).toEqual([{ file_id: prompt }]);
   });
 
   it("deletes the target at the approved revision", async () => {
-    const query = await withMemory();
+    const store = await withMemory();
 
     const result = await applied(
-      applyMemoryAnswer(query, input, { ...grant, action: "delete" }, row),
+      applyMemoryAnswer(store, input, { ...grant, action: "delete" }, row),
     );
 
     expect(result.write?.row.body).toMatchObject({ action: "delete", by: "person", read: "match" });
-    expect(await memories(query)).toEqual([result.write?.memory]);
+    expect(await memories(store)).toEqual([result.write?.memory]);
     expect(result.write?.memory).toMatchObject({ id: bus, state: "deleted", seq: 5 });
   });
 
   it("rolls back the answer and change when the memory row fails to insert", async () => {
-    const query = await withMemory();
-    const before = await memories(query);
+    const store = await withMemory();
+    const before = await memories(store);
 
-    await query(`alter table thread add constraint no_grant check (id <> '${row.id}')`);
+    await store.query(`alter table thread add constraint no_grant check (id <> '${row.id}')`);
 
-    await expect(applyMemoryAnswer(query, input, grant, row)).rejects.toThrow(/no_grant/);
-    expect(await memories(query)).toEqual(before);
-    expect(await readRows(query, ann, 3)).toEqual([]);
+    await expect(applyMemoryAnswer(store, input, grant, row)).rejects.toThrow(/no_grant/);
+    expect(await memories(store)).toEqual(before);
+    expect(await readRows(store, ann, 3)).toEqual([]);
   });
 
   it("stores no answer and changes no memory while the person is marked deleting", async () => {
-    const query = await withMemory();
-    const before = await memories(query);
+    const store = await withMemory();
+    const before = await memories(store);
 
-    await markDeleting(query, ann);
+    await markDeleting(store, ann);
 
-    expect(await applyMemoryAnswer(query, input, grant, row)).toBe("deleting");
-    expect(await readRows(query, ann, 3)).toEqual([]);
-    expect(await memories(query)).toEqual(before);
+    expect(await applyMemoryAnswer(store, input, grant, row)).toBe("deleting");
+    expect(await readRows(store, ann, 3)).toEqual([]);
+    expect(await memories(store)).toEqual(before);
   });
 });

@@ -1,14 +1,15 @@
-import type { Query } from "../query";
+import type { Store } from "../store";
+import { openRow } from "./open-row";
 import { columns, type ThreadRow } from "./row";
 
 const select = `select ${columns} from thread where person_id = $1 and id = $2`;
 
 export async function readRow(
-  query: Query,
+  store: Store,
   personId: string,
   id: string,
 ): Promise<ThreadRow | null> {
-  const [row] = await query<ThreadRow>(select, [personId, id]);
+  const [row] = await store.query<ThreadRow>(select, [personId, id]);
 
-  return row ?? null;
+  return row ? openRow(store, personId, row) : null;
 }

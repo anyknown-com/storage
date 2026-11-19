@@ -29,7 +29,7 @@ export const replaceStatement = withReplay(
   ),
   inserted as (
     insert into thread (person_id, seq, id, kind, item_id, run_id, model, body)
-    select $1, a.seq, $2, 'memory', a."scopeId", $3, $4, ${memoryBody("replace", "a")}
+    select $1, a.seq, $2, 'memory', a."scopeId", $3, $4, ${memoryBody("replace", "a", "$20")}
       || jsonb_build_object('replaces', jsonb_build_object('id', o.id, 'title', o.title))
     from added as a cross join old as o
     returning ${rowColumns}

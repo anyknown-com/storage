@@ -1,5 +1,6 @@
-import type { Query } from "../query";
+import type { Store } from "../store";
 import { columns, type Item } from "./item";
+import { openItem } from "./open-item";
 
 export type SnapshotItem = Item & { done: number; total: number };
 
@@ -34,10 +35,12 @@ const select = `with recursive shown (item_id, parent_id, rank) as (
   left join counted on counted.top = placed.item_id
   order by placed.path`;
 
-export function readItems(
-  query: Query,
+export async function readItems(
+  store: Store,
   personId: string,
   now: Date = new Date(),
 ): Promise<SnapshotItem[]> {
-  return query<SnapshotItem>(select, [personId, now]);
+  const items = await store.query<SnapshotItem>(select, [personId, now]);
+
+  return Promise.all(items.map((item) => openItem(store, personId, item)));
 }

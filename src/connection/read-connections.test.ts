@@ -5,12 +5,12 @@ import { readConnections } from "./read-connections";
 
 describe("readConnections", () => {
   it("returns the person's connections with their revision and never the secret", async () => {
-    const query = await database();
-    const stored = await insertConnection(query, keyRow);
+    const store = await database();
+    const stored = await insertConnection(store, keyRow);
 
-    await insertConnection(query, { ...keyRow, provider: "gemini" });
+    await insertConnection(store, { ...keyRow, provider: "gemini" });
 
-    const connections = await readConnections(query, ann);
+    const connections = await readConnections(store, ann);
 
     expect(connections.map((connection) => connection.provider)).toEqual(["claude", "gemini"]);
     expect(connections[0]).toEqual(stored);
@@ -23,6 +23,6 @@ describe("readConnections", () => {
       "revision",
       "state",
     ]);
-    expect(await readConnections(query, bob)).toEqual([]);
+    expect(await readConnections(store, bob)).toEqual([]);
   });
 });

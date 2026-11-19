@@ -1,4 +1,4 @@
-import type { Query } from "../../query";
+import type { Store } from "../../store";
 import { receiptOf } from "../receipt/receipt-of";
 import type { AppReceiptResult } from "../receipt/types";
 import { writeReceipt } from "../receipt/write-receipt";
@@ -15,6 +15,6 @@ const statement = `with ${receiptOf(
   )
   select app_id from receipt`;
 
-export function resolveComment(query: Query, change: AppResolution): Promise<AppReceiptResult> {
-  return writeReceipt(query, statement, change, [change.commentId, change.resolved]);
+export function resolveComment(store: Store, change: AppResolution): Promise<AppReceiptResult> {
+  return writeReceipt(store, statement, change, [change.commentId, change.resolved]);
 }

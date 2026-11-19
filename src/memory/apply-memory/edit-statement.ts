@@ -1,11 +1,14 @@
+import type { Store } from "../../store";
 import { attachStatement } from "./attach-statement";
-import { detachStatement } from "./detach-statement";
-import { linkChangedStatement } from "./link-changed-statement";
+import { linkStatement } from "./link-statement";
 import type { MemoryEdit } from "./memory-edit";
 import { setStatement } from "./set-statement";
 import { stateStatement } from "./state-statement";
 
-export function editStatement(change: MemoryEdit): { statement: string; params: unknown[] } {
+export async function editStatement(
+  store: Store,
+  change: MemoryEdit,
+): Promise<{ statement: string; params: unknown[] }> {
   switch (change.action) {
     case "set":
       return {
@@ -31,19 +34,15 @@ export function editStatement(change: MemoryEdit): { statement: string; params: 
         params: [change.memoryId, change.rev ?? null],
       };
     case "attach":
-      return {
-        statement: attachStatement,
-        params:
-          "file" in change
-            ? [change.memoryId, change.file.fileId, change.file.kind, null]
-            : [change.memoryId, null, null, JSON.stringify(change.link)],
-      };
-    case "detach":
-      return { statement: detachStatement, params: [change.memoryId, change.target] };
-    case "link-changed":
-      return {
-        statement: linkChangedStatement,
-        params: [change.memoryId, change.url, change.hash],
-      };
+      if ("file" in change) {
+        return {
+          statement: attachStatement,
+          params: [change.memoryId, change.file.fileId, change.file.kind, null, null],
+        };
+      }
+
+      return linkStatement(store, change);
+    default:
+      return linkStatement(store, change);
   }
 }

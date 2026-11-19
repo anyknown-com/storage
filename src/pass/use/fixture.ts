@@ -1,7 +1,10 @@
 import { PGlite } from "@electric-sql/pglite";
+import { onTestFinished } from "vitest";
 import { migrate } from "../../migrate";
 import { pgWireQuery } from "../../pg-wire-query";
-import type { Query } from "../../query";
+import { expectSealed } from "../../seal/expect-sealed";
+import { testStore } from "../../seal/test-store";
+import type { Store } from "../../store";
 import type { PassUseProposal } from "./types";
 
 export const ann = "00000000-0000-0000-0000-000000000001";
@@ -59,21 +62,23 @@ const seed: [string, unknown[]][] = [
   ],
 ];
 
-export async function database(): Promise<Query> {
+export async function database(): Promise<Store> {
   const query = pgWireQuery(new PGlite());
 
   await migrate(query);
 
   for (const [statement, params] of seed) await query(statement, params);
 
-  return query;
+  onTestFinished(() => expectSealed(query, "pass_use"));
+
+  return testStore(query);
 }
 
-export async function closePerson(query: Query, personId: string): Promise<void> {
+export async function closePerson({ query }: Store, personId: string): Promise<void> {
   await query("update person set deleting_at = now() where id = $1", [personId]);
 }
 
-export async function advanceItem(query: Query, itemId: string): Promise<void> {
+export async function advanceItem({ query }: Store, itemId: string): Promise<void> {
   await query("update pass_item set revision = revision + 1 where person_id = $1 and id = $2", [
     ann,
     itemId,

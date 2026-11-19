@@ -5,9 +5,9 @@ import { readConnections } from "./read-connections";
 
 describe("insertConnection", () => {
   it("stores the first row with a new revision", async () => {
-    const query = await database();
+    const store = await database();
 
-    expect(await insertConnection(query, keyRow)).toEqual({
+    expect(await insertConnection(store, keyRow)).toEqual({
       provider: "claude",
       method: "key",
       hint: keyRow.hint,
@@ -19,12 +19,12 @@ describe("insertConnection", () => {
   });
 
   it("keeps one row per person and provider", async () => {
-    const query = await database();
-    const stored = await insertConnection(query, keyRow);
+    const store = await database();
+    const stored = await insertConnection(store, keyRow);
 
-    expect(await insertConnection(query, { ...keyRow, hint: "sk-ant-••••0000" })).toBeNull();
-    expect(await readConnections(query, ann)).toEqual([stored]);
-    expect(await insertConnection(query, { ...keyRow, provider: "gemini" })).not.toBeNull();
-    expect(await insertConnection(query, { ...keyRow, personId: bob })).not.toBeNull();
+    expect(await insertConnection(store, { ...keyRow, hint: "sk-ant-••••0000" })).toBeNull();
+    expect(await readConnections(store, ann)).toEqual([stored]);
+    expect(await insertConnection(store, { ...keyRow, provider: "gemini" })).not.toBeNull();
+    expect(await insertConnection(store, { ...keyRow, personId: bob })).not.toBeNull();
   });
 });

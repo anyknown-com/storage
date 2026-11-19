@@ -1,5 +1,6 @@
-import type { Query } from "../query";
+import type { Store } from "../store";
 import { columns, type SentCursor, type SentFile } from "./file";
+import { openFile } from "./open-file";
 
 const select = `select ${columns} from file
   where person_id = $1 and input_seq is not null and purged_at is null and lost_at is null
@@ -7,11 +8,14 @@ const select = `select ${columns} from file
   order by input_seq desc, id
   limit $4`;
 
-export function readSentFiles(
-  query: Query,
+export async function readSentFiles(
+  store: Store,
   personId: string,
   before: SentCursor | null,
   limit: number,
 ): Promise<SentFile[]> {
-  return query<SentFile>(select, [personId, before?.inputSeq ?? null, before?.id ?? null, limit]);
+  const params = [personId, before?.inputSeq ?? null, before?.id ?? null, limit];
+  const rows = await store.query<SentFile>(select, params);
+
+  return Promise.all(rows.map((row) => openFile(store, personId, row)));
 }

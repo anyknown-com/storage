@@ -130,6 +130,7 @@ describe("migrate", () => {
       "0023_file_markers",
       "0024_sweep_state",
       "0025_auth_rows_unreadable",
+      "0026_app_comment_text_sealed",
       "0027_app_slug_hold_outlives_person",
     ]);
     expect(await migrate(query)).toEqual([]);
@@ -154,6 +155,7 @@ describe("migrate", () => {
       { name: "0023_file_markers" },
       { name: "0024_sweep_state" },
       { name: "0025_auth_rows_unreadable" },
+      { name: "0026_app_comment_text_sealed" },
       { name: "0027_app_slug_hold_outlives_person" },
     ]);
   });
@@ -183,6 +185,7 @@ describe("migrate", () => {
       "0023_file_markers",
       "0024_sweep_state",
       "0025_auth_rows_unreadable",
+      "0026_app_comment_text_sealed",
       "0027_app_slug_hold_outlives_person",
     ]);
     expect(await migrate(query)).toEqual([]);
@@ -212,6 +215,7 @@ describe("migrate", () => {
       "0023_file_markers",
       "0024_sweep_state",
       "0025_auth_rows_unreadable",
+      "0026_app_comment_text_sealed",
       "0027_app_slug_hold_outlives_person",
     ]);
     expect(await migrate(query)).toEqual([]);
@@ -239,6 +243,7 @@ describe("migrate", () => {
       "0023_file_markers",
       "0024_sweep_state",
       "0025_auth_rows_unreadable",
+      "0026_app_comment_text_sealed",
       "0027_app_slug_hold_outlives_person",
     ]);
     expect(await query("select indexdef from pg_indexes where indexname = 'thread_kind'")).toEqual([
@@ -265,6 +270,7 @@ describe("migrate", () => {
       "0023_file_markers",
       "0024_sweep_state",
       "0025_auth_rows_unreadable",
+      "0026_app_comment_text_sealed",
       "0027_app_slug_hold_outlives_person",
     ]);
     expect(
@@ -295,6 +301,7 @@ describe("migrate", () => {
       "0023_file_markers",
       "0024_sweep_state",
       "0025_auth_rows_unreadable",
+      "0026_app_comment_text_sealed",
       "0027_app_slug_hold_outlives_person",
     ]);
     expect(
@@ -323,6 +330,7 @@ describe("migrate", () => {
       "0023_file_markers",
       "0024_sweep_state",
       "0025_auth_rows_unreadable",
+      "0026_app_comment_text_sealed",
       "0027_app_slug_hold_outlives_person",
     ]);
     expect(
@@ -410,6 +418,7 @@ describe("migrate", () => {
       "0023_file_markers",
       "0024_sweep_state",
       "0025_auth_rows_unreadable",
+      "0026_app_comment_text_sealed",
       "0027_app_slug_hold_outlives_person",
     ]);
     expect(await migrate(query)).toEqual([]);

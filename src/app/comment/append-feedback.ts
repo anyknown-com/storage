@@ -1,6 +1,8 @@
-import type { Query } from "../../query";
+import type { Json } from "../../seal";
+import type { Store } from "../../store";
 import { columns } from "../../thread/row";
 import { receiptOf } from "../receipt/receipt-of";
+import { charLength } from "./char-length";
 import type { AppFeedback, AppInputWrite } from "./types";
 import { writeInput } from "./write-input";
 
@@ -10,7 +12,7 @@ const statement = `with files as (
   ),
   source as (
     select a.item_id from app as a where a.id = $3 and a.person_id = $1 and not a.purge_pending
-      and char_length($4::text) between 1 and 2000
+      and $9::int between 1 and 2000
       and (select count(*) from files) = cardinality($8::uuid[])
       and not exists (select 1 from thread where person_id = $1 and id = $2)
   ),
@@ -39,10 +41,14 @@ const statement = `with files as (
   )
   select * from inserted`;
 
-export function appendFeedback(query: Query, feedback: AppFeedback): Promise<AppInputWrite | null> {
-  return writeInput(query, statement, feedback, [
+export async function appendFeedback(
+  store: Store,
+  feedback: AppFeedback,
+): Promise<AppInputWrite | null> {
+  return writeInput(store, statement, feedback, [
     feedback.version,
-    JSON.stringify(feedback.target),
+    JSON.stringify(await store.vault.seal(feedback.personId, (feedback.target ?? null) as Json)),
     feedback.fileIds ?? [],
+    charLength(feedback.text),
   ]);
 }

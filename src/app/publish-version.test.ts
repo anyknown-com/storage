@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Query } from "../query";
+import type { Store } from "../store";
 import { readRows } from "../thread/read-rows";
 import type { AppPublish } from "./app";
 import {
@@ -31,11 +32,13 @@ const next: AppPublish = {
   resolves: [comment],
 };
 
-function addComments(query: Query) {
-  return query(
+async function addComments(store: Store) {
+  const seal = (text: string) => store.vault.seal(ann, text);
+
+  return store.query(
     `insert into app_comment (app_id, id, number, author, text, version)
-     values ($1, $2, 1, $3, '第 4 步看不懂', 1), ($1, $4, 2, $3, '顏色太淡', 1)`,
-    [flow, comment, bob, other],
+     values ($1, $2, 1, $3, $5, 1), ($1, $4, 2, $3, $6, 1)`,
+    [flow, comment, bob, other, await seal("第 4 步看不懂"), await seal("顏色太淡")],
   );
 }
 
@@ -53,13 +56,14 @@ function resolved(query: Query) {
 
 describe("publishVersion", () => {
   it("stores the next version, moves the newest, marks the resolved comments and adds one app row", async () => {
-    const query = await withApp();
+    const store = await withApp();
+    const { query } = store;
 
     await intend(query, "b");
 
-    await addComments(query);
+    await addComments(store);
 
-    const written = await publishVersion(query, next, {
+    const written = await publishVersion(store, next, {
       id: crypto.randomUUID(),
       itemId: goal,
       runId: run,
@@ -79,7 +83,7 @@ describe("publishVersion", () => {
         by: "ai",
       },
     });
-    expect((await readVersions(query, flow))[0]).toMatchObject({
+    expect((await readVersions(store, flow))[0]).toMatchObject({
       version: 2,
       manifest: manifest("b"),
       runId: run,
@@ -88,63 +92,66 @@ describe("publishVersion", () => {
   });
 
   it("stores no version, no app change and no thread row on a stale base", async () => {
-    const query = await withApp();
+    const store = await withApp();
+    const { query } = store;
 
     await intend(query, "b");
 
-    await addComments(query);
+    await addComments(store);
 
-    const before = await readApp(query, ann, flow);
-    const rows = await readRows(query, ann, 0);
+    const before = await readApp(store, ann, flow);
+    const rows = await readRows(store, ann, 0);
 
     expect(
-      await publishVersion(query, { ...next, base: 0 }, { id: crypto.randomUUID() }),
+      await publishVersion(store, { ...next, base: 0 }, { id: crypto.randomUUID() }),
     ).toBeNull();
     expect(
-      await publishVersion(query, { ...next, personId: bob }, { id: crypto.randomUUID() }),
+      await publishVersion(store, { ...next, personId: bob }, { id: crypto.randomUUID() }),
     ).toBeNull();
-    expect(await readApp(query, ann, flow)).toEqual(before);
-    expect(await readVersions(query, flow)).toHaveLength(1);
-    expect(await readRows(query, ann, 0)).toEqual(rows);
+    expect(await readApp(store, ann, flow)).toEqual(before);
+    expect(await readVersions(store, flow)).toHaveLength(1);
+    expect(await readRows(store, ann, 0)).toEqual(rows);
     expect(await resolved(query)).toEqual([]);
   });
 
   it("never moves the shared version", async () => {
-    const query = await withApp();
+    const store = await withApp();
+    const { query } = store;
 
     await intend(query, "b");
 
     await makePublic(query);
     await shareVersion(
-      query,
+      store,
       { personId: ann, frameId: crypto.randomUUID(), appId: flow, version: 1, by: "person" },
       { id: crypto.randomUUID() },
     );
 
-    const written = await publishVersion(query, next, { id: crypto.randomUUID() });
+    const written = await publishVersion(store, next, { id: crypto.randomUUID() });
 
     expect(written?.app).toMatchObject({ version: 2, sharedVersion: 1 });
     expect(written?.row.body).not.toHaveProperty("shared");
-    expect(await readApp(query, ann, flow)).toMatchObject({ version: 2, sharedVersion: 1 });
+    expect(await readApp(store, ann, flow)).toMatchObject({ version: 2, sharedVersion: 1 });
   });
 
   it("consumes the intent of the fresh blobs and keeps the key of unchanged content", async () => {
-    const query = await withApp();
+    const store = await withApp();
+    const { query } = store;
 
     await intend(query, "b");
-    await publishVersion(query, next, { id: crypto.randomUUID() });
+    await publishVersion(store, next, { id: crypto.randomUUID() });
 
-    const [, second] = (await readVersions(query, flow)).map((version) => version.manifest.files);
+    const [, second] = (await readVersions(store, flow)).map((version) => version.manifest.files);
 
     expect(await intents(query)).toEqual([]);
     expect(second?.find(({ path }) => path === "app.js")?.key).toBe(manifest("a").files[1]?.key);
   });
 
   it("writes nothing when the intent of a fresh blob is gone", async () => {
-    const query = await withApp();
+    const store = await withApp();
 
-    expect(await publishVersion(query, next, { id: crypto.randomUUID() })).toBeNull();
-    expect(await readVersions(query, flow)).toHaveLength(1);
+    expect(await publishVersion(store, next, { id: crypto.randomUUID() })).toBeNull();
+    expect(await readVersions(store, flow)).toHaveLength(1);
   });
 
   it("writes nothing and keeps the intent while the app is fenced or its owner is deleting", async () => {
@@ -152,12 +159,13 @@ describe("publishVersion", () => {
       "update app set purge_pending = true",
       "update person set deleting_at = now()",
     ]) {
-      const query = await withApp();
+      const store = await withApp();
+      const { query } = store;
 
       await intend(query, "b");
       await query(fence);
 
-      expect(await publishVersion(query, next, { id: crypto.randomUUID() })).toBeNull();
+      expect(await publishVersion(store, next, { id: crypto.randomUUID() })).toBeNull();
       expect(await query("select version from app_version")).toHaveLength(1);
       expect(await intents(query)).toEqual([attemptOf("b")]);
     }

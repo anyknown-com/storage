@@ -15,14 +15,14 @@ const google: ConnectionRow = {
 
 describe("an oauth connection", () => {
   it("round-trips beside a key connection and is replaced only on its revision", async () => {
-    const query = await database();
-    const github = await insertConnection(query, { ...keyRow, provider: "github", models: [] });
-    const stored = await insertConnection(query, google);
+    const store = await database();
+    const github = await insertConnection(store, { ...keyRow, provider: "github", models: [] });
+    const stored = await insertConnection(store, google);
 
     expect(stored).toMatchObject({ provider: "google", method: "oauth", models: [] });
-    expect(await readConnections(query, ann)).toEqual([github, stored]);
-    expect(await replaceConnection(query, google, stale)).toBeNull();
-    expect(await replaceConnection(query, google, stored?.revision ?? stale)).toMatchObject({
+    expect(await readConnections(store, ann)).toEqual([github, stored]);
+    expect(await replaceConnection(store, google, stale)).toBeNull();
+    expect(await replaceConnection(store, google, stored?.revision ?? stale)).toMatchObject({
       method: "oauth",
     });
   });

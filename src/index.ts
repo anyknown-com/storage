@@ -120,8 +120,14 @@ export {
 } from "./memory/read-memories/read-memories";
 export { readMemory, type MemoryDetail, type MemoryUse } from "./memory/read-memory/read-memory";
 export { readScopeTree, type ScopeNode } from "./memory/read-scope-tree/read-scope-tree";
-export { searchMemories } from "./memory/search-memories/search-memories";
-export { searchThread, type ThreadMentions } from "./memory/search-thread/search-thread";
+export {
+  mentionsOf,
+  rankMemories,
+  readSearchMemories,
+  readSearchTexts,
+  type SearchMemories,
+  type ThreadMentions,
+} from "./memory/search";
 export { migrate } from "./migrate";
 export { liveKeysOf } from "./object-keys/live-keys-of";
 export { nonPersonTables } from "./ownership/non-person-tables";
@@ -180,8 +186,10 @@ export { setAuthUser } from "./person-plan/set-auth-user";
 export { setPlan } from "./person-plan/set-plan";
 export { setTerms } from "./person-plan/set-terms";
 export type { DataKey, DataKeyRow } from "./person-key/data-key";
+export { deletePersonKeys } from "./person-key/delete-person-keys";
 export { insertDataKey } from "./person-key/insert-data-key";
 export { readDataKeys } from "./person-key/read-data-keys";
+export { rewrapDataKey } from "./person-key/rewrap-data-key";
 export { readPersonOf, type ExistingPerson } from "./person/read-person/read-person-of";
 export { advanceJob } from "./purge/job/advance-job";
 export { countStalePurgeJobs } from "./purge/job/count-stale-purge-jobs";
@@ -197,9 +205,13 @@ export type { Query } from "./query";
 export {
   clearPathsOf,
   type ColumnSeal,
+  isToken,
+  type Json,
   openText,
+  openWalk,
   sealInventory,
   sealText,
+  sealWalk,
   type TableSeal,
   textKeyOf,
   type TextKeys,

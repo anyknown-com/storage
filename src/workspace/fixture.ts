@@ -1,7 +1,8 @@
 import { PGlite } from "@electric-sql/pglite";
 import { migrate } from "../migrate";
 import { pgWireQuery } from "../pg-wire-query";
-import type { Query } from "../query";
+import { testStore } from "../seal/test-store";
+import type { Store } from "../store";
 import type { WorkspaceRow } from "./workspace";
 
 export const ann = "00000000-0000-0000-0000-000000000001";
@@ -29,7 +30,7 @@ export const openedRow: WorkspaceRow = {
   baseSha: "9f2c1e0",
 };
 
-export async function database(): Promise<Query> {
+export async function database(): Promise<Store> {
   const query = pgWireQuery(new PGlite());
 
   await migrate(query);
@@ -40,5 +41,5 @@ export async function database(): Promise<Query> {
     "bob@example.com",
   ]);
 
-  return query;
+  return testStore(query);
 }

@@ -1,23 +1,34 @@
-import type { Query } from "../../query";
-import { recipientSql } from "../use/recipient-sql";
+import { sameJson } from "../../signal/report/same-json";
+import type { Store } from "../../store";
+import { grantUsesOf } from "./grant-uses-of";
 import type { PassGrant } from "./types";
 
 const select = `select g.id, g.goal_id as "goalId", g.item_id as "itemId", g.revision, g.field,
-    g.kind, g.recipient, g.unresolved, g.created_at as "createdAt",
-    used.count as "useCount", used.last as "lastUsedAt"
+    g.kind, g.recipient, g.unresolved, g.created_at as "createdAt"
   from pass_grant as g
-  cross join lateral (
-    select count(*)::integer as count, max(coalesce(u.ended_at, u.claimed_at)) as last
-    from pass_use as u
-    where u.person_id = g.person_id and u.goal_id = g.goal_id and u.item_id = g.item_id
-      and u.revision = g.revision and u.field = g.field and u.kind = g.kind
-      and ${recipientSql("u")} = g.recipient and u.created_at >= g.created_at
-      and u.claimed_at is not null
-      and coalesce(u.outcome ->> 'code' !~ '^(pass-|egress-)', true)
-  ) as used
   where g.person_id = $1
   order by g.created_at desc`;
 
-export function readPassGrants(query: Query, personId: string): Promise<PassGrant[]> {
-  return query<PassGrant>(select, [personId]);
+type Stored = Omit<PassGrant, "useCount" | "lastUsedAt">;
+
+export async function readPassGrants(store: Store, personId: string): Promise<PassGrant[]> {
+  const grants = await store.query<Stored>(select, [personId]);
+  const uses = await grantUsesOf(store, personId);
+
+  const usedOf = async (grant: Stored): Promise<PassGrant> => {
+    const recipient = await store.vault.open(personId, grant.recipient as string);
+
+    const used = uses
+      .filter((use) => use.grantId === grant.id && sameJson(use.recipient, recipient))
+      .map(({ usedAt }) => usedAt.getTime());
+
+    return {
+      ...grant,
+      recipient,
+      useCount: used.length,
+      lastUsedAt: used.length ? new Date(Math.max(...used)) : null,
+    };
+  };
+
+  return Promise.all(grants.map(usedOf));
 }

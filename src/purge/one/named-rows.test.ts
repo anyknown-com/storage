@@ -5,6 +5,7 @@ import { newFile, storeFile } from "../../file/fixture";
 import { applyMemory } from "../../memory/apply-memory/apply-memory";
 import { ann, bus, database, note } from "../../memory/apply-memory/fixture";
 import type { Query } from "../../query";
+import type { Store } from "../../store";
 import { append, holding, removedBy } from "./fixture";
 import { purgeOne } from "./purge-one";
 
@@ -35,16 +36,17 @@ const proposal = (op: string, memoryId: string | null, title = "只看 307") => 
   memory: { op, memoryId, rev: null, content: { title }, source: "ai" },
 });
 
-async function ask(query: Query, title: string, body: object, id = crypto.randomUUID()) {
-  await append(query, ann, "question", { kind: "agree", title, ...body }, id);
-  await append(query, ann, "remind", reminder(id, title));
+async function ask(store: Store, title: string, body: object, id = crypto.randomUUID()) {
+  await append(store, ann, "question", { kind: "agree", title, ...body }, id);
+  await append(store, ann, "remind", reminder(id, title));
 
   return id;
 }
 
 describe("purgeOne leaves no row that names the thing", () => {
   it("removes a signal's signal rows, the questions it asked, its notices and reminders", async () => {
-    const query = await database();
+    const store = await database();
+    const { query } = store;
 
     const after = {
       title: "新訂單",
@@ -53,65 +55,67 @@ describe("purgeOne leaves no row that names the thing", () => {
     };
 
     await addSignal(query);
-    await append(query, ann, "signal", { op: "add", signalId: orders, after });
-    await ask(query, "新訂單要寄給誰？", { signal: orders, origin: { signal: orders } });
-    await append(query, ann, "notice", { of: "connection", provider: "google", signals: [orders] });
-    await ask(query, "明天幾點出門？", {});
+    await append(store, ann, "signal", { op: "add", signalId: orders, after });
+    await ask(store, "新訂單要寄給誰？", { signal: orders, origin: { signal: orders } });
+    await append(store, ann, "notice", { of: "connection", provider: "google", signals: [orders] });
+    await ask(store, "明天幾點出門？", {});
 
     expect(await removedBy(query, () => purgeOne(query, ann, "signal", orders))).toEqual([
       "signal",
       ...Array(4).fill("thread"),
     ]);
-    expect(await holding(query, "新訂單")).toEqual([]);
+    expect(await holding(store, "新訂單")).toEqual([]);
   });
 
   it("removes the questions that proposed a memory, their re-asks and reminders", async () => {
-    const query = await database();
-    const first = await ask(query, "記下來：只看 307", { proposal: proposal("add", null) });
+    const store = await database();
+    const { query } = store;
+    const first = await ask(store, "記下來：只看 307", { proposal: proposal("add", null) });
 
-    const asked = await ask(query, "記下來：只看 307", {
+    const asked = await ask(store, "記下來：只看 307", {
       proposal: proposal("add", null),
       reAsks: first,
     });
 
-    const answer = await append(query, ann, "input", {
+    const answer = await append(store, ann, "input", {
       text: "對",
       question: asked,
       choice: "yes",
     });
 
     await applyMemory(
-      query,
+      store,
       { action: "add", personId: ann, by: "ai", memory: note(bus, { fromSeq: answer }), files: [] },
       { id: crypto.randomUUID() },
     );
-    await ask(query, "改掉只看 307", { proposal: proposal("replace", bus) });
-    await ask(query, "記下來：每天喝水", { proposal: proposal("add", null, "每天喝水") });
+    await ask(store, "改掉只看 307", { proposal: proposal("replace", bus) });
+    await ask(store, "記下來：每天喝水", { proposal: proposal("add", null, "每天喝水") });
 
     await purgeOne(query, ann, "memory", bus);
 
-    expect(await holding(query, "只看 307")).toEqual([]);
-    expect(await holding(query, "每天喝水")).toHaveLength(2);
-    expect(await holding(query, "對")).toHaveLength(1);
+    expect(await holding(store, "只看 307")).toEqual([]);
+    expect(await holding(store, "每天喝水")).toHaveLength(2);
+    expect(await holding(store, "對")).toHaveLength(1);
   });
 
   it("removes an app's comment, takedown and feedback rows with their files, not its app rows", async () => {
-    const query = await database();
+    const store = await database();
+    const { query } = store;
 
     await intend(query, "a");
-    await createApp(query, newApp(), { id: crypto.randomUUID(), runId: run, model: "fake" });
-    await append(query, ann, "comment", { appId: flow, title: "loop 流程圖", number: 1 });
-    await append(query, ann, "takedown", { appId: flow, title: "loop 流程圖" });
+    await createApp(store, newApp(), { id: crypto.randomUUID(), runId: run, model: "fake" });
+    await append(store, ann, "comment", { appId: flow, title: "loop 流程圖", number: 1 });
+    await append(store, ann, "takedown", { appId: flow, title: "loop 流程圖" });
 
     const part = { selector: "#go", label: "出發", tag: "button", text: "出發吧" };
     const target = { kind: "part", part };
 
-    const fed = await append(query, ann, "input", {
+    const fed = await append(store, ann, "input", {
       text: "按鈕改藍色",
       app: { appId: flow, version: 1, target },
     });
 
-    await storeFile(query, { ...newFile(shot), name: "畫面.png" });
+    await storeFile(store, { ...newFile(shot), name: "畫面.png" });
     await query("update file set input_seq = $2 where id = $1", [shot, fed]);
 
     expect(await removedBy(query, () => purgeOne(query, ann, "app", flow))).toEqual([
@@ -120,7 +124,7 @@ describe("purgeOne leaves no row that names the thing", () => {
       "file",
       ...Array(3).fill("thread"),
     ]);
-    expect(await holding(query, "出發吧")).toEqual([]);
-    expect(await holding(query, "畫面.png")).toEqual([]);
+    expect(await holding(store, "出發吧")).toEqual([]);
+    expect(await holding(store, "畫面.png")).toEqual([]);
   });
 });

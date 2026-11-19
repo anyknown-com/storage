@@ -1,7 +1,11 @@
 import { PGlite } from "@electric-sql/pglite";
+import { onTestFinished } from "vitest";
 import { migrate } from "../../migrate";
 import { pgWireQuery } from "../../pg-wire-query";
-import type { Query } from "../../query";
+import { expectSealed } from "../../seal/expect-sealed";
+import type { Store } from "../../store";
+import { checkedStore } from "../../thread/fixture";
+import { sealBody } from "../../thread/seal-body";
 import type { SignalChange, SignalContent, SignalHook } from "../signal";
 
 export const ann = "00000000-0000-0000-0000-000000000001";
@@ -62,7 +66,7 @@ export const addOrders: SignalChange = {
   hook,
 };
 
-export async function database(): Promise<Query> {
+export async function database(): Promise<Store> {
   const query = pgWireQuery(new PGlite());
 
   await migrate(query);
@@ -72,24 +76,30 @@ export async function database(): Promise<Query> {
     bob,
     "bob@example.com",
   ]);
+  onTestFinished(() => expectSealed(query, "signal"));
 
-  return query;
+  return checkedStore(query);
 }
 
-export async function insertFire(query: Query, signalId: string, cause: string): Promise<string> {
-  const [fire] = await query<{ id: string }>(
+export async function insertFire(store: Store, signalId: string, cause: string): Promise<string> {
+  const body = await sealBody(store, ann, "fire", {
+    signalId,
+    cause,
+    at: new Date().toISOString(),
+  });
+
+  const [fire] = await store.query<{ id: string }>(
     `insert into thread (person_id, seq, id, kind, body)
-     select $1, coalesce(max(seq), 0) + 1, gen_random_uuid(), 'fire',
-       jsonb_build_object('signalId', $2::text, 'cause', $3::text, 'at', now())
+     select $1, coalesce(max(seq), 0) + 1, gen_random_uuid(), 'fire', $2::jsonb
      from thread where person_id = $1
      returning id`,
-    [ann, signalId, cause],
+    [ann, JSON.stringify(body)],
   );
 
   return fire?.id ?? "";
 }
 
-export async function insertReport(query: Query, signalId: string, fireIds: string[]) {
+export async function insertReport({ query }: Store, signalId: string, fireIds: string[]) {
   await query(
     `insert into thread (person_id, seq, id, kind, body)
      select $1, coalesce(max(seq), 0) + 1, gen_random_uuid(), 'report',

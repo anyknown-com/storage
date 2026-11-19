@@ -6,19 +6,19 @@ import { removePassGrant } from "./remove-pass-grant";
 
 describe("removePassGrant", () => {
   it("removes the grant once", async () => {
-    const query = await passDatabase();
-    const { id } = await insertPassGrant(query, grantKey());
+    const store = await passDatabase();
+    const { id } = await insertPassGrant(store, grantKey());
 
-    expect(await removePassGrant(query, ann, id)).toBe(true);
-    expect(await removePassGrant(query, ann, id)).toBe(false);
-    expect(await query("select id from pass_grant")).toEqual([]);
+    expect(await removePassGrant(store.query, ann, id)).toBe(true);
+    expect(await removePassGrant(store.query, ann, id)).toBe(false);
+    expect(await store.query("select id from pass_grant")).toEqual([]);
   });
 
   it("does not remove the grant of another person", async () => {
-    const query = await passDatabase();
-    const { id } = await insertPassGrant(query, grantKey());
+    const store = await passDatabase();
+    const { id } = await insertPassGrant(store, grantKey());
 
-    expect(await removePassGrant(query, bob, id)).toBe(false);
-    expect(await query("select id from pass_grant")).toEqual([{ id }]);
+    expect(await removePassGrant(store.query, bob, id)).toBe(false);
+    expect(await store.query("select id from pass_grant")).toEqual([{ id }]);
   });
 });

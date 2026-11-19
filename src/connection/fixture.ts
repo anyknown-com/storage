@@ -1,6 +1,8 @@
 import { PGlite } from "@electric-sql/pglite";
 import { migrate } from "../migrate";
 import type { Query } from "../query";
+import { testStore } from "../seal/test-store";
+import type { Store } from "../store";
 import type { ConnectionRow } from "./connection";
 
 export const ann = "00000000-0000-0000-0000-000000000001";
@@ -22,7 +24,7 @@ export const keyRow: ConnectionRow = {
   checkedAt: new Date("2026-11-18T10:20:00Z"),
 };
 
-export async function database(): Promise<Query> {
+export async function database(): Promise<Store> {
   const db = new PGlite();
 
   const query: Query = async <Row>(sql: string, params?: unknown[]) =>
@@ -36,5 +38,5 @@ export async function database(): Promise<Query> {
     "bob@example.com",
   ]);
 
-  return query;
+  return testStore(query);
 }

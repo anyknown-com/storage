@@ -1,4 +1,5 @@
-import type { Query } from "../query";
+import type { Store } from "../store";
+import { openRows } from "./open-rows";
 import { columns, type ThreadRow } from "./row";
 
 const select = `select ${columns} from thread as q
@@ -10,6 +11,8 @@ const select = `select ${columns} from thread as q
           or a.kind = 'input' and a.body->>'question' = q.id::text))
   order by seq`;
 
-export function readOpenQuestions(query: Query, personId: string): Promise<ThreadRow[]> {
-  return query<ThreadRow>(select, [personId]);
+export async function readOpenQuestions(store: Store, personId: string): Promise<ThreadRow[]> {
+  const rows = await store.query<ThreadRow>(select, [personId]);
+
+  return openRows(store, personId, rows);
 }

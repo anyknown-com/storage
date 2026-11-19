@@ -1,6 +1,9 @@
-import type { Query } from "../query";
+import type { Store } from "../store";
 import { lostSeqRace } from "../thread/lost-seq-race";
+import { openRow } from "../thread/open-row";
 import { columns as rowColumns, type NewThreadRow, type ThreadRow } from "../thread/row";
+import { sealBody } from "../thread/seal-body";
+import { openWorkspace } from "./open-workspace";
 import { rowParams } from "./row-params";
 import {
   columns,
@@ -49,24 +52,27 @@ type Committed = ThreadRow & {
 };
 
 export async function commitWorkspaceAction(
-  query: Query,
+  store: Store,
   workspace: WorkspaceRow,
   base: string,
   row: Omit<NewThreadRow, "personId">,
 ): Promise<WorkspaceCommit | null> {
+  const { personId } = workspace;
+  const body = await sealBody(store, personId, row.kind, row.body);
+
   const params = [
-    ...rowParams(workspace),
+    ...(await rowParams(store, workspace)),
     base,
     row.id,
     row.kind,
     row.itemId ?? null,
     row.runId ?? null,
     row.model ?? null,
-    JSON.stringify(row.body),
+    JSON.stringify(body),
   ];
 
-  const [committed] = await query<Committed>(commit, params).catch((error: unknown) => {
-    if (lostSeqRace(error)) return query<Committed>(commit, params);
+  const [committed] = await store.query<Committed>(commit, params).catch((error: unknown) => {
+    if (lostSeqRace(error)) return store.query<Committed>(commit, params);
 
     throw error;
   });
@@ -75,5 +81,11 @@ export async function commitWorkspaceAction(
 
   const { workspace: stored, ...added } = committed;
 
-  return { workspace: { ...stored, updatedAt: new Date(stored.updatedAt) }, row: added };
+  return {
+    workspace: await openWorkspace(store, personId, {
+      ...stored,
+      updatedAt: new Date(stored.updatedAt),
+    }),
+    row: await openRow(store, personId, added),
+  };
 }

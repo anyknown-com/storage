@@ -25,12 +25,12 @@ async function linked(query: Query, id: string) {
 
 describe("readUnsentBefore", () => {
   it("reads free files made before the cutoff, oldest first, up to the limit", async () => {
-    const query = await database();
+    const { query, store } = await database();
     const [oldest, older, young, sent, ofMemory, pending] = ids;
 
-    for (const id of [oldest, young, sent, ofMemory, pending]) await storeFile(query, newFile(id));
+    for (const id of [oldest, young, sent, ofMemory, pending]) await storeFile(store, newFile(id));
 
-    await storeFile(query, newFile(older, bob));
+    await storeFile(store, newFile(older, bob));
     await attach(query, 1, [sent]);
     await linked(query, ofMemory);
     await query("update file set purge_pending = true where id = $1", [pending]);

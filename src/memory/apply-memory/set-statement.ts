@@ -29,7 +29,7 @@ export const setStatement = withReplay(
   ),
   inserted as (
     insert into thread (person_id, seq, id, kind, item_id, run_id, model, body)
-    select $1, u.seq, $2, 'memory', u."scopeId", $3, $4, ${memoryBody("set", "u")}
+    select $1, u.seq, $2, 'memory', u."scopeId", $3, $4, ${memoryBody("set", "u", "$11")}
       || jsonb_build_object('fields', $8::jsonb)
     from updated as u
     returning ${rowColumns}

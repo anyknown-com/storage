@@ -1,4 +1,5 @@
-import type { Query } from "../../query";
+import type { Store } from "../../store";
+import { openRows } from "../../thread/open-rows";
 import { columns, type ThreadRow } from "../../thread/row";
 
 const select = `select ${columns} from thread
@@ -6,12 +7,14 @@ const select = `select ${columns} from thread
     and ($4::bigint is null or seq < $4::bigint)
   order by seq desc limit $3`;
 
-export function readSignalReports(
-  query: Query,
+export async function readSignalReports(
+  store: Store,
   personId: string,
   signalId: string,
   limit: number,
   before: number | null = null,
 ): Promise<ThreadRow[]> {
-  return query<ThreadRow>(select, [personId, signalId, limit, before]);
+  const rows = await store.query<ThreadRow>(select, [personId, signalId, limit, before]);
+
+  return openRows(store, personId, rows);
 }

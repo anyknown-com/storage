@@ -4,10 +4,10 @@ import { readVersions } from "./read-versions";
 
 describe("readVersions", () => {
   it("lists the versions of an app, newest first, with their manifests", async () => {
-    const query = await withTwoVersions();
+    const store = await withTwoVersions();
 
     expect(
-      (await readVersions(query, flow)).map(({ version, manifest: files, note }) => ({
+      (await readVersions(store, flow)).map(({ version, manifest: files, note }) => ({
         version,
         files,
         note,
@@ -16,6 +16,6 @@ describe("readVersions", () => {
       { version: 2, files: manifest("b"), note: "v2" },
       { version: 1, files: manifest("a"), note: "第一版" },
     ]);
-    expect(await readVersions(query, crypto.randomUUID())).toEqual([]);
+    expect(await readVersions(store, crypto.randomUUID())).toEqual([]);
   });
 });

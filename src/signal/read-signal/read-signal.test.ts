@@ -5,11 +5,11 @@ import { readSignal } from "./read-signal";
 
 describe("readSignal", () => {
   it("returns a deleted signal by id, and null once its purge is pending or for another person", async () => {
-    const query = await database();
-    const added = await applySignal(query, addBus, { id: crypto.randomUUID() });
+    const store = await database();
+    const added = await applySignal(store, addBus, { id: crypto.randomUUID() });
 
     await applySignal(
-      query,
+      store,
       {
         op: "delete",
         personId: ann,
@@ -20,11 +20,11 @@ describe("readSignal", () => {
       { id: crypto.randomUUID() },
     );
 
-    expect(await readSignal(query, ann, bus)).toMatchObject({ id: bus, state: "deleted" });
-    expect(await readSignal(query, bob, bus)).toBeNull();
+    expect(await readSignal(store, ann, bus)).toMatchObject({ id: bus, state: "deleted" });
+    expect(await readSignal(store, bob, bus)).toBeNull();
 
-    await query("update signal set purge_pending = true where id = $1", [bus]);
+    await store.query("update signal set purge_pending = true where id = $1", [bus]);
 
-    expect(await readSignal(query, ann, bus)).toBeNull();
+    expect(await readSignal(store, ann, bus)).toBeNull();
   });
 });

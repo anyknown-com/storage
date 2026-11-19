@@ -1,5 +1,7 @@
 export function base64urlOf(bytes: Uint8Array) {
-  const binary = Array.from(bytes, (byte) => String.fromCharCode(byte)).join("");
+  let binary = "";
+
+  for (const byte of bytes) binary += String.fromCharCode(byte);
 
   return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 }

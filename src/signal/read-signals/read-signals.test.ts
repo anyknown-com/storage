@@ -5,12 +5,12 @@ import { readSignals } from "./read-signals";
 
 describe("readSignals", () => {
   it("returns the person's signals without the sealed token, the hash or deleted ones", async () => {
-    const query = await database();
-    const first = await applySignal(query, addBus, { id: crypto.randomUUID() });
+    const store = await database();
+    const first = await applySignal(store, addBus, { id: crypto.randomUUID() });
 
-    await applySignal(query, addOrders, { id: crypto.randomUUID() });
+    await applySignal(store, addOrders, { id: crypto.randomUUID() });
     await applySignal(
-      query,
+      store,
       {
         op: "delete",
         personId: ann,
@@ -21,7 +21,7 @@ describe("readSignals", () => {
       { id: crypto.randomUUID() },
     );
 
-    const signals = await readSignals(query, ann);
+    const signals = await readSignals(store, ann);
 
     expect(signals.map(({ id }) => id)).toEqual([orders]);
     expect(Object.keys(signals[0] ?? {})).not.toEqual(
@@ -29,21 +29,21 @@ describe("readSignals", () => {
     );
     expect(JSON.stringify(signals)).not.toMatch(/"keyId"|"secret"|"iv"|a{64}/);
     expect(signals[0]?.lastReport).toBeNull();
-    expect(await readSignals(query, bob)).toEqual([]);
+    expect(await readSignals(store, bob)).toEqual([]);
   });
 
   it("names the outcome and time of the newest report", async () => {
-    const query = await database();
+    const store = await database();
 
-    await applySignal(query, addBus, { id: crypto.randomUUID() });
-    await query(
+    await applySignal(store, addBus, { id: crypto.randomUUID() });
+    await store.query(
       `insert into thread (person_id, seq, id, kind, body) values
          ($1, 2, gen_random_uuid(), 'report', jsonb_build_object('signalId', $2::text, 'outcome', 'quiet')),
          ($1, 3, gen_random_uuid(), 'report', jsonb_build_object('signalId', $2::text, 'outcome', 'told'))`,
       [ann, bus],
     );
 
-    const [signal] = await readSignals(query, ann);
+    const [signal] = await readSignals(store, ann);
 
     expect(signal?.lastReport).toMatchObject({ outcome: "told", at: expect.any(String) });
   });

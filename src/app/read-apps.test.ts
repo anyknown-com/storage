@@ -8,25 +8,26 @@ const notes = "00000000-0000-0000-0000-0000000000e2";
 
 describe("readApps", () => {
   it("lists the person's apps, newest first, with the time of the newest version", async () => {
-    const query = await withTwoVersions();
+    const store = await withTwoVersions();
+    const { query } = store;
 
     await intend(query, "a");
     await intend(query, "a", bob);
-    await createApp(query, newApp({ id: notes, slug: "notes", title: "筆記" }), {
+    await createApp(store, newApp({ id: notes, slug: "notes", title: "筆記" }), {
       id: crypto.randomUUID(),
     });
     await createApp(
-      query,
+      store,
       newApp({ personId: bob, id: crypto.randomUUID(), slug: "bob-app", itemId: null }),
       {
         id: crypto.randomUUID(),
       },
     );
 
-    const [newest] = await readVersions(query, flow);
+    const [newest] = await readVersions(store, flow);
 
     expect(
-      (await readApps(query, ann)).map(({ id, version, versionAt }) => ({
+      (await readApps(store, ann)).map(({ id, version, versionAt }) => ({
         id,
         version,
         versionAt,

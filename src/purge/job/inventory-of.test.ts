@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { setAuthUser } from "../../person-plan/set-auth-user";
+import { testStore } from "../../seal/test-store";
 import { ann, database } from "./fixture";
 import { inventoryOf } from "./inventory-of";
 
@@ -22,7 +23,7 @@ describe("inventoryOf", () => {
       `insert into "user" (id, name, email, "emailVerified")
       values ('user-1', 'Ann', 'ann@example.com', true)`,
     );
-    await setAuthUser(query, ann, "user-0");
+    await setAuthUser(await testStore(query), ann, "user-0");
 
     expect(await inventoryOf(query, ann)).toEqual({
       keys: [],

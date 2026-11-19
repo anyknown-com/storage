@@ -599,6 +599,11 @@ delete from "verification" where "identifier" like 'sign-in-otp-%' or "identifie
 `,
   },
   {
+    name: "0026_app_comment_text_sealed",
+    sql: `alter table app_comment drop constraint app_comment_text_check;
+`,
+  },
+  {
     name: "0027_app_slug_hold_outlives_person",
     sql: `alter table app_slug_hold drop constraint app_slug_hold_person_id_fkey;
 `,

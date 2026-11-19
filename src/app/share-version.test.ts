@@ -12,12 +12,13 @@ const share: AppShare = { personId: ann, frameId: first, appId: flow, version: 1
 
 describe("shareVersion", () => {
   it("moves the shared version and adds one app row with the version's note", async () => {
-    const query = await withTwoVersions();
+    const store = await withTwoVersions();
+    const { query } = store;
 
     await makePublic(query);
 
     const written = await shareVersion(
-      query,
+      store,
       { ...share, version: 2, by: "ai" },
       { id: crypto.randomUUID(), itemId: goal, runId: run, model: "fake" },
     );
@@ -34,38 +35,40 @@ describe("shareVersion", () => {
   });
 
   it("changes nothing for a known frame id, even after a later share", async () => {
-    const query = await withTwoVersions();
+    const store = await withTwoVersions();
+    const { query } = store;
 
     await makePublic(query);
-    await shareVersion(query, share, { id: crypto.randomUUID() });
+    await shareVersion(store, share, { id: crypto.randomUUID() });
     await shareVersion(
-      query,
+      store,
       { ...share, frameId: second, version: 2 },
       { id: crypto.randomUUID() },
     );
 
-    const rows = await readRows(query, ann, 0);
+    const rows = await readRows(store, ann, 0);
 
-    expect(await shareVersion(query, share, { id: crypto.randomUUID() })).toBe("known");
-    expect(await readApp(query, ann, flow)).toMatchObject({ sharedVersion: 2 });
-    expect(await readRows(query, ann, 0)).toEqual(rows);
+    expect(await shareVersion(store, share, { id: crypto.randomUUID() })).toBe("known");
+    expect(await readApp(store, ann, flow)).toMatchObject({ sharedVersion: 2 });
+    expect(await readRows(store, ann, 0)).toEqual(rows);
   });
 
   it("refuses a private app, an unknown version and the version already shared", async () => {
-    const query = await withTwoVersions();
+    const store = await withTwoVersions();
+    const { query } = store;
 
-    expect(await shareVersion(query, share, { id: crypto.randomUUID() })).toBeNull();
+    expect(await shareVersion(store, share, { id: crypto.randomUUID() })).toBeNull();
 
     await makePublic(query);
-    await shareVersion(query, { ...share, frameId: second }, { id: crypto.randomUUID() });
+    await shareVersion(store, { ...share, frameId: second }, { id: crypto.randomUUID() });
 
     for (const refused of [
       { ...share, version: 3 },
       { ...share, frameId: crypto.randomUUID() },
     ]) {
-      expect(await shareVersion(query, refused, { id: crypto.randomUUID() })).toBeNull();
+      expect(await shareVersion(store, refused, { id: crypto.randomUUID() })).toBeNull();
     }
 
-    expect(await readApp(query, ann, flow)).toMatchObject({ sharedVersion: 1 });
+    expect(await readApp(store, ann, flow)).toMatchObject({ sharedVersion: 1 });
   });
 });

@@ -1,4 +1,4 @@
-import type { Query } from "../../query";
+import type { Store } from "../../store";
 import { receiptOf } from "../receipt/receipt-of";
 import type { AppReceiptResult } from "../receipt/types";
 import { writeReceipt } from "../receipt/write-receipt";
@@ -19,8 +19,8 @@ const statement = `with ${receiptOf("app-visibility", "select id from app where 
   select app_id from receipt`;
 
 export function setVisibility(
-  query: Query,
+  store: Store,
   change: AppVisibilityChange,
 ): Promise<AppReceiptResult> {
-  return writeReceipt(query, statement, change, [change.visibility]);
+  return writeReceipt(store, statement, change, [change.visibility]);
 }

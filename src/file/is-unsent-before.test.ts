@@ -11,9 +11,9 @@ const cutoff = new Date("2026-11-19T00:00:00Z");
 
 describe("isUnsentBefore", () => {
   it("is true for a free file made before the cutoff until a memory links it", async () => {
-    const query = await database();
+    const { query, store } = await database();
 
-    await storeFile(query, newFile(id));
+    await storeFile(store, newFile(id));
     expect(await isUnsentBefore(query, cutoff, ann, id)).toBe(false);
 
     await query("update file set created_at = '2026-11-17T00:00:00Z' where id = $1", [id]);
@@ -33,9 +33,9 @@ describe("isUnsentBefore", () => {
   });
 
   it("is false for a file sent with an input", async () => {
-    const query = await database();
+    const { query, store } = await database();
 
-    await storeFile(query, newFile(id));
+    await storeFile(store, newFile(id));
     await query("update file set created_at = '2026-11-17T00:00:00Z' where id = $1", [id]);
     await attach(query, 1, [id]);
 

@@ -1,6 +1,8 @@
-import type { Query } from "../query";
+import type { Store } from "../store";
 import { lostSeqRace } from "./lost-seq-race";
+import { openRows } from "./open-rows";
 import { columns, type NewThreadRow, type ThreadRow } from "./row";
+import { sealBody } from "./seal-body";
 
 // a person marked deleting gives no new answer; lapse and talk answers of runs in flight still land
 const insert = `with open as (
@@ -47,7 +49,7 @@ const insert = `with open as (
 type Stored = { [Key in keyof ThreadRow]: ThreadRow[Key] | null } & { open: boolean };
 
 export async function appendAnswer(
-  query: Query,
+  store: Store,
   row: NewThreadRow,
   extra: Omit<NewThreadRow, "personId">[],
   once: boolean,
@@ -59,14 +61,21 @@ export async function appendAnswer(
     row.itemId ?? null,
     row.runId ?? null,
     row.model ?? null,
-    JSON.stringify(row.body),
-    JSON.stringify(extra),
+    JSON.stringify(await sealBody(store, row.personId, row.kind, row.body)),
+    JSON.stringify(
+      await Promise.all(
+        extra.map(async (more) => ({
+          ...more,
+          body: await sealBody(store, row.personId, more.kind, more.body),
+        })),
+      ),
+    ),
     once,
   ];
 
   const run = () =>
-    query<Stored>(insert, params).catch((error: unknown) => {
-      if (lostSeqRace(error)) return query<Stored>(insert, params);
+    store.query<Stored>(insert, params).catch((error: unknown) => {
+      if (lostSeqRace(error)) return store.query<Stored>(insert, params);
 
       throw error;
     });
@@ -76,7 +85,11 @@ export async function appendAnswer(
 
   if (found[0].id === null && !found[0].open) return "deleting";
 
-  const [answer, ...stored] = found.map(({ open: _open, ...answered }) => answered as ThreadRow);
+  const [answer, ...stored] = await openRows(
+    store,
+    row.personId,
+    found.map(({ open: _open, ...answered }) => answered as ThreadRow),
+  );
 
   return { row: answer, extra: stored };
 }

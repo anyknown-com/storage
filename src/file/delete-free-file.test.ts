@@ -9,28 +9,28 @@ const memory = "00000000-0000-0000-0000-0000000000d1";
 
 describe("deleteFreeFile", () => {
   it("deletes a free file and returns its key", async () => {
-    const query = await database();
+    const { query, store } = await database();
 
-    await storeFile(query, newFile(free));
+    await storeFile(store, newFile(free));
 
     expect(await deleteFreeFile(query, ann, free)).toEqual({ key: `${ann}/${free}/attempt-1` });
-    expect(await readFile(query, ann, free)).toBeNull();
+    expect(await readFile(store, ann, free)).toBeNull();
   });
 
   it("refuses an attached file and keeps it", async () => {
-    const query = await database();
+    const { query, store } = await database();
 
-    await storeFile(query, newFile(sent));
+    await storeFile(store, newFile(sent));
     await attach(query, 1, [sent]);
 
     expect(await deleteFreeFile(query, ann, sent)).toBe("attached");
-    expect(await readFile(query, ann, sent)).not.toBeNull();
+    expect(await readFile(store, ann, sent)).not.toBeNull();
   });
 
   it("refuses a file of a memory and keeps it", async () => {
-    const query = await database();
+    const { query, store } = await database();
 
-    await storeFile(query, newFile(free));
+    await storeFile(store, newFile(free));
     await attach(query, 1, []);
     await query(
       `insert into memory (person_id, id, read, title, source, scope_by, read_by, state, seq)
@@ -43,13 +43,13 @@ describe("deleteFreeFile", () => {
     );
 
     expect(await deleteFreeFile(query, ann, free)).toBe("attached");
-    expect(await readFile(query, ann, free)).not.toBeNull();
+    expect(await readFile(store, ann, free)).not.toBeNull();
   });
 
   it("tells none for an unknown or foreign id", async () => {
-    const query = await database();
+    const { query, store } = await database();
 
-    await storeFile(query, newFile(free));
+    await storeFile(store, newFile(free));
 
     expect(await deleteFreeFile(query, bob, free)).toBe("none");
     expect(await deleteFreeFile(query, ann, sent)).toBe("none");

@@ -1,7 +1,10 @@
 import { PGlite } from "@electric-sql/pglite";
+import { onTestFinished } from "vitest";
 import { migrate } from "../../migrate";
 import { pgWireQuery } from "../../pg-wire-query";
-import type { Query } from "../../query";
+import { expectSealed } from "../../seal/expect-sealed";
+import { testStore } from "../../seal/test-store";
+import type { Store } from "../../store";
 
 export const ann = "00000000-0000-0000-0000-000000000001";
 
@@ -11,7 +14,7 @@ export const goal = "00000000-0000-0000-0000-0000000000e1";
 
 export const item = "00000000-0000-0000-0000-0000000000d1";
 
-export async function passDatabase(): Promise<Query> {
+export async function passDatabase(): Promise<Store> {
   const query = pgWireQuery(new PGlite());
 
   await migrate(query);
@@ -27,5 +30,10 @@ export async function passDatabase(): Promise<Query> {
     [ann, bob, item],
   );
 
-  return query;
+  onTestFinished(async () => {
+    await expectSealed(query, "pass_grant");
+    await expectSealed(query, "pass_use");
+  });
+
+  return testStore(query);
 }

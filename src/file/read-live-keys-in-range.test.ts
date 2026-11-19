@@ -14,12 +14,12 @@ const keyed = (id: string, key: string) => ({ ...newFile(id), key });
 
 describe("readLiveKeysInRange", () => {
   it("answers the live files after a key through a key in byte order", async () => {
-    const query = await database();
+    const { query, store } = await database();
 
-    await storeFile(query, keyed(upper, "B"));
-    await storeFile(query, keyed(lower, "a"));
-    await storeFile(query, keyed(lost, "C"));
-    await storeFile(query, keyed(purging, "D"));
+    await storeFile(store, keyed(upper, "B"));
+    await storeFile(store, keyed(lower, "a"));
+    await storeFile(store, keyed(lost, "C"));
+    await storeFile(store, keyed(purging, "D"));
     await markLost(query, ann, lost, "C");
     await query("update file set purge_pending = true where id = $1", [purging]);
 

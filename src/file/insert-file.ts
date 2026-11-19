@@ -1,5 +1,6 @@
-import type { Query } from "../query";
+import type { Store } from "../store";
 import { columns, type FileInsert, type NewFile, type StoredFile } from "./file";
+import { openFile } from "./open-file";
 
 const insert = `with intent as (
     delete from pending_bytes where person_id = $1 and key = $4 returning key
@@ -14,11 +15,11 @@ const select = `select ${columns}, purge_pending as "purgePending" from file
 
 type KnownFile = StoredFile & { purgePending: boolean };
 
-export async function insertFile(query: Query, file: NewFile): Promise<FileInsert> {
+export async function insertFile(store: Store, file: NewFile): Promise<FileInsert> {
   const params = [
     file.personId,
     file.id,
-    file.name,
+    await store.vault.seal(file.personId, file.name),
     file.key,
     file.mediaType,
     file.size,
@@ -26,16 +27,17 @@ export async function insertFile(query: Query, file: NewFile): Promise<FileInser
     file.height,
   ];
 
-  const [inserted] = await query<StoredFile>(insert, params);
+  const [inserted] = await store.query<StoredFile>(insert, params);
 
-  if (inserted) return { answer: "won", file: inserted };
+  if (inserted) return { answer: "won", file: await openFile(store, file.personId, inserted) };
 
-  const [known] = await query<KnownFile>(select, [file.personId, file.id]);
+  const [known] = await store.query<KnownFile>(select, [file.personId, file.id]);
 
   if (!known) return { answer: "no-intent" };
   if (known.purgePending) return { answer: "gone" };
 
   const { purgePending: _, ...stored } = known;
+  const answer = stored.key === file.key ? "won" : "lost";
 
-  return { answer: stored.key === file.key ? "won" : "lost", file: stored };
+  return { answer, file: await openFile(store, file.personId, stored) };
 }

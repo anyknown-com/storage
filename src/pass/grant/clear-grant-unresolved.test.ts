@@ -8,14 +8,14 @@ import { markGrantUnresolved } from "./mark-grant-unresolved";
 
 describe("clearGrantUnresolved", () => {
   it("clears the mark of the grant of the person", async () => {
-    const query = await passDatabase();
-    const { id } = await insertPassGrant(query, grantKey());
+    const store = await passDatabase();
+    const { id } = await insertPassGrant(store, grantKey());
 
-    await markGrantUnresolved(query, ann, id);
-    await clearGrantUnresolved(query, bob, id);
-    expect(await grantOf(query, grantKey())).toEqual({ id, unresolved: true });
+    await markGrantUnresolved(store.query, ann, id);
+    await clearGrantUnresolved(store.query, bob, id);
+    expect(await grantOf(store, grantKey())).toEqual({ id, unresolved: true });
 
-    await clearGrantUnresolved(query, ann, id);
-    expect(await grantOf(query, grantKey())).toEqual({ id, unresolved: false });
+    await clearGrantUnresolved(store.query, ann, id);
+    expect(await grantOf(store, grantKey())).toEqual({ id, unresolved: false });
   });
 });
