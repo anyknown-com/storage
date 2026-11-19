@@ -25,7 +25,11 @@ export type JsonApp = Omit<StoredApp, "createdAt" | "updatedAt"> &
 
 export type AppEntry = StoredApp & { versionAt: Date };
 
-export type SlugApp = StoredApp & { personId: string; ownerEmail: string };
+export type SlugApp = StoredApp & {
+  personId: string;
+  ownerEmail: string;
+  takenDownAt: Date | null;
+};
 
 export type AppVersion = {
   version: number;

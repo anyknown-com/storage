@@ -12,6 +12,7 @@ describe("readAppBySlug", () => {
       sharedVersion: null,
       personId: ann,
       ownerEmail: "ann@example.com",
+      takenDownAt: null,
     });
     expect(await readAppBySlug(query, "nothing-here")).toBeNull();
   });

@@ -1,0 +1,21 @@
+import { describe, expect, it } from "vitest";
+import { ann, flow, withApp } from "../fixture";
+import { readAppBySlug } from "../read-app-by-slug";
+import { takeDownApp } from "./take-down-app";
+
+describe("takeDownApp", () => {
+  it("marks the app once and keeps the first time and reason", async () => {
+    const query = await withApp();
+    const first = await takeDownApp(query, "loop-flow", "phishing");
+
+    expect(first).toMatchObject({ id: flow, personId: ann, title: expect.any(String) });
+    expect(await takeDownApp(query, "loop-flow", "again")).toEqual(first);
+    expect(await readAppBySlug(query, "loop-flow")).toMatchObject({
+      takenDownAt: first?.takenDownAt,
+    });
+    expect(await query("select taken_down_reason from app where id = $1", [flow])).toEqual([
+      { taken_down_reason: "phishing" },
+    ]);
+    expect(await takeDownApp(query, "nothing-here", "phishing")).toBeNull();
+  });
+});

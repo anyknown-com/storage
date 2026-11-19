@@ -59,6 +59,8 @@ export { renameApp } from "./app/rename/rename-app";
 export type { AppRename, AppRenameResult } from "./app/rename/types";
 export { restoreVersion } from "./app/restore-version";
 export { shareVersion } from "./app/share-version";
+export { takeDownApp } from "./app/takedown/take-down-app";
+export type { TakenDownApp } from "./app/takedown/types";
 export { addViewer } from "./app/viewer/add-viewer";
 export { markSeen } from "./app/viewer/mark-seen";
 export { readViewers } from "./app/viewer/read-viewers";

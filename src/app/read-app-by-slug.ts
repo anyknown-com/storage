@@ -1,7 +1,7 @@
 import type { Query } from "../query";
 import { columns, type SlugApp } from "./app";
 
-const select = `select ${columns}, person_id as "personId",
+const select = `select ${columns}, person_id as "personId", taken_down_at as "takenDownAt",
     (select email from person where person.id = app.person_id) as "ownerEmail"
   from app where slug = $1`;
 
