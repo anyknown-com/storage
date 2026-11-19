@@ -1,4 +1,6 @@
-import type { Query } from "../query";
+import type { Json } from "../seal";
+import type { Store } from "../store";
+import { openSetting } from "./open-setting";
 import type { SettingWrite, StoredSetting } from "./setting";
 
 const insert = `insert into setting (person_id, name, value, version) values ($1, $2, $3::jsonb, 1)
@@ -10,13 +12,15 @@ const update = `update setting set value = $3::jsonb, version = version + 1, upd
   returning version, value`;
 
 export async function writeSetting(
-  query: Query,
+  store: Store,
   { personId, name, base, value }: SettingWrite,
 ): Promise<StoredSetting | null> {
+  const sealed = JSON.stringify(await store.vault.seal(personId, value as Json));
+
   const [stored] =
     base === 0
-      ? await query<StoredSetting>(insert, [personId, name, JSON.stringify(value)])
-      : await query<StoredSetting>(update, [personId, name, JSON.stringify(value), base]);
+      ? await store.query<StoredSetting>(insert, [personId, name, sealed])
+      : await store.query<StoredSetting>(update, [personId, name, sealed, base]);
 
-  return stored ?? null;
+  return stored ? openSetting(store, personId, stored) : null;
 }

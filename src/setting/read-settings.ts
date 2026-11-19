@@ -1,13 +1,18 @@
-import type { Query } from "../query";
+import type { Store } from "../store";
+import { openSetting } from "./open-setting";
 import type { StoredSetting } from "./setting";
 
 const select = `select name, version, value from setting where person_id = $1`;
 
 export async function readSettings(
-  query: Query,
+  store: Store,
   personId: string,
 ): Promise<Record<string, StoredSetting>> {
-  const rows = await query<StoredSetting & { name: string }>(select, [personId]);
+  const rows = await store.query<StoredSetting & { name: string }>(select, [personId]);
 
-  return Object.fromEntries(rows.map(({ name, ...stored }) => [name, stored]));
+  return Object.fromEntries(
+    await Promise.all(
+      rows.map(async ({ name, ...stored }) => [name, await openSetting(store, personId, stored)]),
+    ),
+  );
 }
