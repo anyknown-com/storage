@@ -582,6 +582,16 @@ create index file_lost_unreported on file (person_id) where lost_at is not null 
 `,
   },
   {
+    name: "0024_sweep_state",
+    sql: `create table sweep_state (
+  name text primary key,
+  cursor text,
+  started_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+`,
+  },
+  {
     name: "0025_auth_rows_unreadable",
     sql: `update "account" set "accessToken" = null, "refreshToken" = null, "idToken" = null;
 

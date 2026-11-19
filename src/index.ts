@@ -137,6 +137,7 @@ export { readScopeTree, type ScopeNode } from "./memory/read-scope-tree/read-sco
 export { searchMemories } from "./memory/search-memories/search-memories";
 export { searchThread, type ThreadMentions } from "./memory/search-thread/search-thread";
 export { migrate } from "./migrate";
+export { liveKeysOf } from "./object-keys/live-keys-of";
 export { nonPersonTables } from "./ownership/non-person-tables";
 export { objectNamespaces } from "./ownership/object-namespaces";
 export { ownershipInventory } from "./ownership/ownership-inventory";

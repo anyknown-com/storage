@@ -128,6 +128,7 @@ describe("migrate", () => {
       "0021_app_version_shared_at",
       "0022_person_key",
       "0023_file_markers",
+      "0024_sweep_state",
       "0025_auth_rows_unreadable",
     ]);
     expect(await migrate(query)).toEqual([]);
@@ -150,6 +151,7 @@ describe("migrate", () => {
       { name: "0021_app_version_shared_at" },
       { name: "0022_person_key" },
       { name: "0023_file_markers" },
+      { name: "0024_sweep_state" },
       { name: "0025_auth_rows_unreadable" },
     ]);
   });
@@ -177,6 +179,7 @@ describe("migrate", () => {
       "0021_app_version_shared_at",
       "0022_person_key",
       "0023_file_markers",
+      "0024_sweep_state",
       "0025_auth_rows_unreadable",
     ]);
     expect(await migrate(query)).toEqual([]);
@@ -204,6 +207,7 @@ describe("migrate", () => {
       "0021_app_version_shared_at",
       "0022_person_key",
       "0023_file_markers",
+      "0024_sweep_state",
       "0025_auth_rows_unreadable",
     ]);
     expect(await migrate(query)).toEqual([]);
@@ -229,6 +233,7 @@ describe("migrate", () => {
       "0021_app_version_shared_at",
       "0022_person_key",
       "0023_file_markers",
+      "0024_sweep_state",
       "0025_auth_rows_unreadable",
     ]);
     expect(await query("select indexdef from pg_indexes where indexname = 'thread_kind'")).toEqual([
@@ -253,6 +258,7 @@ describe("migrate", () => {
       "0021_app_version_shared_at",
       "0022_person_key",
       "0023_file_markers",
+      "0024_sweep_state",
       "0025_auth_rows_unreadable",
     ]);
     expect(
@@ -281,6 +287,7 @@ describe("migrate", () => {
       "0021_app_version_shared_at",
       "0022_person_key",
       "0023_file_markers",
+      "0024_sweep_state",
       "0025_auth_rows_unreadable",
     ]);
     expect(
@@ -307,6 +314,7 @@ describe("migrate", () => {
       "0021_app_version_shared_at",
       "0022_person_key",
       "0023_file_markers",
+      "0024_sweep_state",
       "0025_auth_rows_unreadable",
     ]);
     expect(
@@ -385,6 +393,7 @@ describe("migrate", () => {
       "0021_app_version_shared_at",
       "0022_person_key",
       "0023_file_markers",
+      "0024_sweep_state",
       "0025_auth_rows_unreadable",
     ]);
     expect(await migrate(query)).toEqual([]);
