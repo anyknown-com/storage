@@ -125,6 +125,7 @@ describe("migrate", () => {
       "0015_release",
       "0019_pass",
       "0020_app_slug_hold",
+      "0021_app_version_shared_at",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(await query("select name from migration order by name")).toEqual([
@@ -143,6 +144,7 @@ describe("migrate", () => {
       { name: "0015_release" },
       { name: "0019_pass" },
       { name: "0020_app_slug_hold" },
+      { name: "0021_app_version_shared_at" },
     ]);
   });
 
@@ -166,6 +168,7 @@ describe("migrate", () => {
       "0015_release",
       "0019_pass",
       "0020_app_slug_hold",
+      "0021_app_version_shared_at",
     ]);
     expect(await migrate(query)).toEqual([]);
   });
@@ -189,6 +192,7 @@ describe("migrate", () => {
       "0015_release",
       "0019_pass",
       "0020_app_slug_hold",
+      "0021_app_version_shared_at",
     ]);
     expect(await migrate(query)).toEqual([]);
   });
@@ -210,6 +214,7 @@ describe("migrate", () => {
       "0015_release",
       "0019_pass",
       "0020_app_slug_hold",
+      "0021_app_version_shared_at",
     ]);
     expect(await query("select indexdef from pg_indexes where indexname = 'thread_kind'")).toEqual([
       { indexdef: "CREATE INDEX thread_kind ON public.thread USING btree (person_id, kind, seq)" },
@@ -230,6 +235,7 @@ describe("migrate", () => {
       "0015_release",
       "0019_pass",
       "0020_app_slug_hold",
+      "0021_app_version_shared_at",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_action'"),
@@ -254,6 +260,7 @@ describe("migrate", () => {
       "0015_release",
       "0019_pass",
       "0020_app_slug_hold",
+      "0021_app_version_shared_at",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_memory_opened'"),
@@ -276,6 +283,7 @@ describe("migrate", () => {
       "0015_release",
       "0019_pass",
       "0020_app_slug_hold",
+      "0021_app_version_shared_at",
     ]);
     expect(
       await query<{ table_name: string }>(
@@ -350,6 +358,7 @@ describe("migrate", () => {
       "0015_release",
       "0019_pass",
       "0020_app_slug_hold",
+      "0021_app_version_shared_at",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(
@@ -475,6 +484,30 @@ describe("migrate", () => {
       "0020_app_slug_hold",
     ]);
     expect(await migrate(query)).toEqual([]);
+  });
+
+  it("marks only the shared version of each app as shared when it adds shared_at", async () => {
+    const query = database();
+
+    await applyFirst(query, migrations.length - 1);
+    await query("insert into person (id, email) values ($1, $2)", [ann, "ann@example.com"]);
+    await insertApp(query, row, 3, 2);
+    await query(
+      `insert into app_version (app_id, version, manifest, note)
+       select $1, n, '{}', '' from generate_series(1, 3) as n`,
+      [row],
+    );
+
+    expect(await migrate(query)).toEqual(["0021_app_version_shared_at"]);
+    expect(
+      await query(
+        "select version, shared_at is not null as shared from app_version order by version",
+      ),
+    ).toEqual([
+      { version: 1, shared: false },
+      { version: 2, shared: true },
+      { version: 3, shared: false },
+    ]);
   });
 
   it("refuses a shared version after the newest and a duplicate slug", async () => {

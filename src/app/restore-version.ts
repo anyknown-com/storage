@@ -6,7 +6,7 @@ import { knownFrame } from "./known-frame";
 import { writeApp } from "./write-app";
 
 const statement = `with source as (
-    select v.manifest from app as a join app_version as v on v.app_id = a.id
+    select v.manifest, v.shared_at from app as a join app_version as v on v.app_id = a.id
     where a.person_id = $1 and a.id = $3 and v.version = $4 and v.version < a.version
       and not a.purge_pending
   ),
@@ -18,14 +18,18 @@ const statement = `with source as (
   ),
   moved as (
     update app set version = version + 1,
-      shared_version = case when $4 <= shared_version then version + 1 else shared_version end,
+      shared_version = case when (select shared_at from source) is not null then version + 1
+        else shared_version end,
       updated_at = now()
     where id = (select app_id from receipt)
     returning ${columns}
   ),
   added as (
-    insert into app_version (app_id, version, manifest, note, restored_from, run_id, model)
-    select m.id, m.version, s.manifest, '', $4, $7, $8 from moved as m cross join source as s
+    insert into app_version (app_id, version, manifest, note, restored_from, run_id, model,
+      shared_at)
+    select m.id, m.version, s.manifest, '', $4, $7, $8,
+      case when m."sharedVersion" = m.version then now() end
+    from moved as m cross join source as s
   ),
   inserted as (
     insert into thread (person_id, seq, id, kind, item_id, run_id, model, body)

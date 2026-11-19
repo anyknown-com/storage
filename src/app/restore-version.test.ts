@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Query } from "../query";
 import { readRows } from "../thread/read-rows";
 import type { AppRestore } from "./app";
 import { ann, bob, flow, makePublic, manifest, withTwoVersions } from "./fixture";
@@ -11,6 +12,14 @@ import { shareVersion } from "./share-version";
 const frame = "00000000-0000-0000-0000-0000000000f1";
 
 const restore: AppRestore = { personId: ann, frameId: frame, appId: flow, version: 1 };
+
+function share(query: Query, version: number) {
+  return shareVersion(
+    query,
+    { personId: ann, frameId: crypto.randomUUID(), appId: flow, version, by: "person" },
+    { id: crypto.randomUUID() },
+  );
+}
 
 describe("restoreVersion", () => {
   it("copies the manifest of the old version as a new version", async () => {
@@ -36,15 +45,12 @@ describe("restoreVersion", () => {
     ]);
   });
 
-  it("shares the restored version when the app is shared", async () => {
+  it("shares the restored version when viewers have seen it", async () => {
     const query = await withTwoVersions();
 
     await makePublic(query);
-    await shareVersion(
-      query,
-      { personId: ann, frameId: crypto.randomUUID(), appId: flow, version: 2, by: "person" },
-      { id: crypto.randomUUID() },
-    );
+    await share(query, 1);
+    await share(query, 2);
 
     expect(await restoreVersion(query, restore, { id: crypto.randomUUID() })).toMatchObject({
       app: { version: 3, sharedVersion: 3 },
@@ -56,11 +62,7 @@ describe("restoreVersion", () => {
     const query = await withTwoVersions();
 
     await makePublic(query);
-    await shareVersion(
-      query,
-      { personId: ann, frameId: crypto.randomUUID(), appId: flow, version: 1, by: "person" },
-      { id: crypto.randomUUID() },
-    );
+    await share(query, 1);
     await publishVersion(
       query,
       { personId: ann, appId: flow, base: 2, manifest: manifest("c"), note: "v3", resolves: [] },
@@ -74,6 +76,28 @@ describe("restoreVersion", () => {
     );
 
     expect(written).toMatchObject({ app: { version: 4, sharedVersion: 1 } });
+    expect(written).not.toHaveProperty("row.body.shared");
+  });
+
+  it("keeps the shared version when the restored version was skipped", async () => {
+    const query = await withTwoVersions();
+
+    await makePublic(query);
+    await share(query, 1);
+    await publishVersion(
+      query,
+      { personId: ann, appId: flow, base: 2, manifest: manifest("c"), note: "v3", resolves: [] },
+      { id: crypto.randomUUID() },
+    );
+    await share(query, 3);
+
+    const written = await restoreVersion(
+      query,
+      { ...restore, version: 2 },
+      { id: crypto.randomUUID() },
+    );
+
+    expect(written).toMatchObject({ app: { version: 4, sharedVersion: 3 } });
     expect(written).not.toHaveProperty("row.body.shared");
   });
 

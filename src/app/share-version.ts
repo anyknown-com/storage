@@ -21,6 +21,9 @@ const statement = `with target as (
     where id = (select app_id from receipt)
     returning ${columns}
   ),
+  seen as (
+    update app_version set shared_at = now() where app_id = (select id from moved) and version = $4
+  ),
   inserted as (
     insert into thread (person_id, seq, id, kind, item_id, run_id, model, body)
     select $1, (select coalesce(max(seq), 0) + 1 from thread where person_id = $1), $6, 'app',

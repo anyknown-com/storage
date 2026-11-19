@@ -10,6 +10,11 @@ const statement = `with ${receiptOf("app-visibility", "select id from app where 
       shared_version = case when visibility = 'private' and $4 <> 'private' then version
         else shared_version end
     where id = (select app_id from receipt) and visibility is distinct from $4
+    returning id, shared_version
+  ),
+  seen as (
+    update app_version as v set shared_at = now() from moved as m
+    where $4 <> 'private' and v.app_id = m.id and v.version = m.shared_version
   )
   select app_id from receipt`;
 

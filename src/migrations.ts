@@ -541,4 +541,12 @@ revoke execute on function pass_person_open(uuid) from public;
 alter table app_report add column app_id uuid;
 `,
   },
+  {
+    name: "0021_app_version_shared_at",
+    sql: `alter table app_version add column shared_at timestamptz;
+
+update app_version as v set shared_at = now()
+from app as a where a.id = v.app_id and a.shared_version = v.version;
+`,
+  },
 ];
