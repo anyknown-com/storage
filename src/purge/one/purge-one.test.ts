@@ -104,6 +104,22 @@ describe("purgeOne", () => {
     ]);
   });
 
+  it("removes the newer versions of a memory that a later version replaced", async () => {
+    const query = await database();
+
+    await applyMemory(query, add, { id: crypto.randomUUID() });
+    await applyMemory(
+      query,
+      { action: "replace", personId: ann, by: "ai", replaces: bus, memory: note(busBoth) },
+      { id: crypto.randomUUID() },
+    );
+
+    await purgeOne(query, ann, "memory", bus);
+
+    expect(await query("select id from memory where person_id = $1", [ann])).toEqual([]);
+    expect(await query("select file_id from memory_file where person_id = $1", [ann])).toEqual([]);
+  });
+
   it("removes a file with its memory links, once, and only the person's own", async () => {
     const query = await database();
 
