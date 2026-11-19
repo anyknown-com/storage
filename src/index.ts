@@ -27,6 +27,23 @@ export type {
   SlugApp,
   StoredApp,
 } from "./app/app";
+export { adoptComment } from "./app/comment/adopt-comment";
+export { appendFeedback } from "./app/comment/append-feedback";
+export { insertComment } from "./app/comment/insert-comment";
+export { insertReply } from "./app/comment/insert-reply";
+export { readComments } from "./app/comment/read-comments";
+export { resolveComment } from "./app/comment/resolve-comment";
+export type {
+  AppAdoption,
+  AppComment,
+  AppFeedback,
+  AppInput,
+  AppInputWrite,
+  AppReply,
+  AppResolution,
+  CommentWrite,
+  NewComment,
+} from "./app/comment/types";
 export { createApp } from "./app/create-app";
 export { publishVersion } from "./app/publish-version";
 export { readApp } from "./app/read-app";
@@ -34,8 +51,15 @@ export { readAppBySlug } from "./app/read-app-by-slug";
 export { readAppState } from "./app/read-app-state";
 export { readApps } from "./app/read-apps";
 export { readVersions } from "./app/read-versions";
+export type { AppFrame, AppReceiptResult } from "./app/receipt/types";
 export { restoreVersion } from "./app/restore-version";
 export { shareVersion } from "./app/share-version";
+export { addViewer } from "./app/viewer/add-viewer";
+export { markSeen } from "./app/viewer/mark-seen";
+export { readViewers } from "./app/viewer/read-viewers";
+export { removeViewer } from "./app/viewer/remove-viewer";
+export { setVisibility } from "./app/viewer/set-visibility";
+export type { AppViewerChange, AppVisibilityChange } from "./app/viewer/types";
 export type {
   ConnectionMethod,
   ConnectionModel,
