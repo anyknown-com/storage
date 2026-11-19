@@ -42,6 +42,18 @@ describe("commitWorkspaceAction", () => {
     expect(await readRows(query, ann, 0)).toEqual([committed?.row]);
   });
 
+  it("writes the bytes of the backup record with the commit", async () => {
+    const query = await database();
+    const stored = await insertWorkspace(query, emptyRow);
+    const sized = { ...openedRow, backup: { id: "bk-3", dir: "/workspace", size: 4096 } };
+
+    await commitWorkspaceAction(query, sized, stored?.revision ?? stale, actionRow());
+
+    expect(
+      await query("select bytes::float8 as bytes from workspace where person_id = $1", [ann]),
+    ).toEqual([{ bytes: 4096 }]);
+  });
+
   it("stores neither the workspace change nor the action row on a stale revision", async () => {
     const query = await database();
     const stored = await insertWorkspace(query, emptyRow);

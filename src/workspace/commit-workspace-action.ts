@@ -10,8 +10,8 @@ import {
 } from "./workspace";
 
 const commit = `with updated as (
-    update workspace set backup = $3::jsonb, repo = $4, base_ref = $5, base_sha = $6,
-      revision = gen_random_uuid(), updated_at = now()
+    update workspace set backup = $3::jsonb, bytes = coalesce(($3::jsonb->>'size')::bigint, 0),
+      repo = $4, base_ref = $5, base_sha = $6, revision = gen_random_uuid(), updated_at = now()
     where person_id = $1 and scope = $2 and revision = $7
     returning ${columns}
   ),
