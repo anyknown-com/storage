@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+import type { Query } from "../../query";
+import { ann, bob, goal, item, key, passDatabase } from "../grant/fixture";
+import { insertPassGrant } from "../grant/insert-pass-grant";
+import { purgePass } from "./purge-pass";
+
+const tables = ["pass_item", "pass_value", "pass_use", "pass_grant"];
+
+async function filled(): Promise<Query> {
+  const query = await passDatabase();
+
+  for (const person of [ann, bob]) {
+    await query(
+      `insert into pass_value (person_id, item_id, field, key_id, iv, sealed)
+      values ($1, $2, 'password', 'k1', '\\x00', '\\x03')`,
+      [person, item],
+    );
+    await query(
+      `insert into pass_use (person_id, goal_id, action_id, item_id, revision, field, kind, arguments)
+      values ($1, $2, gen_random_uuid(), $3, 1, 'password', 'auth', '{}')`,
+      [person, goal, item],
+    );
+    await insertPassGrant(query, key({ personId: person }));
+  }
+
+  return query;
+}
+
+async function owners(query: Query): Promise<Record<string, unknown[]>> {
+  const entries = await Promise.all(
+    tables.map(async (table) => [
+      table,
+      (await query<{ person_id: string }>(`select person_id from ${table} order by person_id`)).map(
+        (row) => row.person_id,
+      ),
+    ]),
+  );
+
+  return Object.fromEntries(entries);
+}
+
+describe("purgePass", () => {
+  it("does nothing while the person is not being deleted", async () => {
+    const query = await filled();
+
+    expect(await purgePass(query, ann)).toBe("not-deleting");
+    expect(await owners(query)).toEqual(Object.fromEntries(tables.map((t) => [t, [ann, bob]])));
+  });
+
+  it("deletes the Pass rows of a person being deleted, keeps the others, and can run again", async () => {
+    const query = await filled();
+
+    await query("update person set deleting_at = now() where id = $1", [ann]);
+
+    expect(await purgePass(query, ann)).toBe("purged");
+    expect(await purgePass(query, ann)).toBe("purged");
+    expect(await owners(query)).toEqual(Object.fromEntries(tables.map((t) => [t, [bob]])));
+  });
+
+  it("needs only select on person and delete on the Pass tables", async () => {
+    const query = await filled();
+
+    await query("update person set deleting_at = now() where id = $1", [ann]);
+    await query("create role passer");
+    await query("grant select on person to passer");
+    await query(`grant select, delete on ${tables.join(", ")} to passer`);
+    await query("set role passer");
+    expect(await purgePass(query, ann)).toBe("purged");
+    await query("reset role");
+
+    expect(await owners(query)).toEqual(Object.fromEntries(tables.map((t) => [t, [bob]])));
+  });
+});

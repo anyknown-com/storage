@@ -500,6 +500,7 @@ create table pass_use (
 
 create table pass_grant (
   person_id uuid not null references person (id) on delete cascade,
+  id uuid not null default gen_random_uuid() unique,
   goal_id uuid not null,
   item_id uuid not null,
   revision integer not null,
