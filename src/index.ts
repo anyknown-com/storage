@@ -150,6 +150,25 @@ export type {
   StoredPassItem,
 } from "./pass/item/types";
 export { updatePassItem } from "./pass/item/update-pass-item";
+export { approvePassUse } from "./pass/use/approve-pass-use";
+export { claimPassUse } from "./pass/use/claim-pass-use";
+export { endPassUse } from "./pass/use/end-pass-use";
+export { proposePassUse } from "./pass/use/propose-pass-use";
+export { readPassUse } from "./pass/use/read-pass-use";
+export { recipientOf } from "./pass/use/recipient-of";
+export { refusePassUse } from "./pass/use/refuse-pass-use";
+export type {
+  PassUse,
+  PassUseClaim,
+  PassUseClaimed,
+  PassUseKind,
+  PassUseOutcome,
+  PassUseProposal,
+  PassUseRefusal,
+  PassUseState,
+  PassUseWith,
+} from "./pass/use/types";
+export { unknownOfSending } from "./pass/use/unknown-of-sending";
 export { admitBytes } from "./pending-bytes/admit-bytes";
 export type { BytesReservation } from "./pending-bytes/pending-bytes";
 export { settleBytes } from "./pending-bytes/settle-bytes";
