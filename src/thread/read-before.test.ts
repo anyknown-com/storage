@@ -67,4 +67,19 @@ describe("readBefore", () => {
       { personId: bob, seq: 1 },
     ]);
   });
+
+  it("counts and returns only the rows not of the excepted kinds", async () => {
+    const query = await database();
+
+    for (let n = 0; n < 5; n++)
+      await appendRow(query, { personId: ann, id: crypto.randomUUID(), kind: "fire", body: {} });
+
+    const rows = await readBefore(query, ann, 16, 3, ["fire"]);
+
+    expect(rows.map(({ seq, kind }) => ({ seq, kind }))).toEqual([
+      { seq: 8, kind: "input" },
+      { seq: 9, kind: "input" },
+      { seq: 10, kind: "input" },
+    ]);
+  });
 });

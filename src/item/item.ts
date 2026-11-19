@@ -4,6 +4,9 @@ export type ItemState = "todo" | "doing" | "done" | "dropped";
 
 export type ItemPriority = "high" | "normal" | "low";
 
+// the signal whose run made the work; null once the person takes the item over
+export type ItemOrigin = { signal: string };
+
 export type Item = {
   personId: string;
   id: string;
@@ -19,6 +22,7 @@ export type Item = {
   expireDate: string | null;
   said: string[];
   rank: string;
+  origin: ItemOrigin | null;
   seq: number;
   stateAt: Date;
   createdAt: Date;
@@ -33,11 +37,13 @@ export type ItemChange = {
   by: ItemOwner;
   input: number | null;
   fields: string[];
-  item: Omit<Item, "personId" | "seq" | "stateAt" | "createdAt">;
+  item: Omit<Item, "personId" | "origin" | "seq" | "stateAt" | "createdAt"> & {
+    origin?: ItemOrigin | null;
+  };
   proof?: string;
 };
 
 export const columns = `person_id as "personId", id, parent_id as "parentId", goal, title,
   done_definition as "doneDefinition", owner, state, priority, start_date as "startDate",
-  due_date as "dueDate", expire_date as "expireDate", said, rank, seq::int as seq,
+  due_date as "dueDate", expire_date as "expireDate", said, rank, origin, seq::int as seq,
   state_at as "stateAt", created_at as "createdAt"`;

@@ -81,6 +81,26 @@ describe("readLatest", () => {
     ]);
   });
 
+  it("counts and returns only the rows not of the excepted kinds", async () => {
+    const query = await database();
+
+    for (let n = 0; n < 100; n++) {
+      await appendRow(query, {
+        personId: ann,
+        id: crypto.randomUUID(),
+        kind: "response",
+        body: {},
+      });
+      await appendRow(query, { personId: ann, id: crypto.randomUUID(), kind: "fire", body: {} });
+    }
+
+    const rows = await readLatest(query, ann, 100, undefined, ["fire"]);
+
+    expect(rows).toHaveLength(100);
+    expect(rows.filter(({ kind }) => kind === "fire")).toEqual([]);
+    expect(rows.map(({ seq }) => seq)).toEqual(Array.from({ length: 100 }, (_, n) => 6 + 2 * n));
+  });
+
   it("returns nothing for an empty thread", async () => {
     const query = await database();
 

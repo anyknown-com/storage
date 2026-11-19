@@ -163,6 +163,51 @@ describe("applyChange", () => {
     expect(proved.body).toMatchObject({ op: "set", proof: "All four tests pass." });
   });
 
+  it("stores the origin of the change and gives it to a child the ai adds under it", async () => {
+    const query = await database();
+    const origin = { signal: "00000000-0000-0000-0000-0000000000c1" };
+
+    await applyChange(query, add(ann, first, { origin }));
+
+    const { row, item } = await applyChange(
+      query,
+      add(ann, second, { id: task, goal: false, parentId: goal }),
+    );
+
+    expect(item.origin).toEqual(origin);
+    expect(row.body).toMatchObject({ item: { origin } });
+  });
+
+  it("keeps the origin on an ai set and clears it on a person set of that item only", async () => {
+    const query = await database();
+    const origin = { signal: "00000000-0000-0000-0000-0000000000c1" };
+
+    await applyChange(query, add(ann, first, { origin }));
+    await applyChange(query, add(ann, second, { id: task, goal: false, parentId: goal }));
+
+    const kept = await applyChange(query, {
+      ...add(ann, crypto.randomUUID(), { title: "Move flat" }),
+      op: "set",
+    });
+
+    const taken = await applyChange(query, {
+      ...add(ann, crypto.randomUUID(), { title: "Move home", origin }),
+      op: "set",
+      by: "person",
+      fields: ["title"],
+    });
+
+    expect(kept.item.origin).toEqual(origin);
+    expect(taken.item.origin).toBeNull();
+    expect(taken.row.body).toMatchObject({ item: { origin: null } });
+    expect((await items(query, ann)).map((each) => ({ id: each.id, origin: each.origin }))).toEqual(
+      [
+        { id: task, origin },
+        { id: goal, origin: null },
+      ],
+    );
+  });
+
   it("updates the item with a second outline row and its seq", async () => {
     const query = await database();
 

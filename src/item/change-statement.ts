@@ -10,9 +10,13 @@ const ctes = `with next as (
       $16::text[] as said, $17::text as rank,
       case when prev.state = $11::text then prev.state_at
         else ${nowAtJsDatePrecision} end as state_at,
-      coalesce(prev.created_at, ${nowAtJsDatePrecision}) as created_at
+      coalesce(prev.created_at, ${nowAtJsDatePrecision}) as created_at,
+      case when $19::text = 'person' then null
+        else coalesce($23::jsonb, prev.origin, case when $18::text = 'add' then parent.origin end)
+        end as origin
     from (values (1)) as one (x)
     left join item as prev on prev.person_id = $1::uuid and prev.id = $3::uuid
+    left join item as parent on parent.person_id = $1::uuid and parent.id = $6::uuid
   ),
   added as (
     insert into thread (person_id, seq, id, kind, item_id, run_id, model, body)
@@ -24,7 +28,7 @@ const ctes = `with next as (
           'doneDefinition', n.done_definition, 'owner', n.owner, 'state', n.state,
           'priority', n.priority, 'startDate', n.start_date, 'dueDate', n.due_date,
           'expireDate', n.expire_date, 'said', to_jsonb(n.said), 'rank', n.rank,
-          'stateAt', n.state_at, 'createdAt', n.created_at))
+          'origin', n.origin, 'stateAt', n.state_at, 'createdAt', n.created_at))
         || case when $22::text is null then '{}'::jsonb
           else jsonb_build_object('proof', $22::text) end
     from next as n
@@ -33,17 +37,17 @@ const ctes = `with next as (
   ),
   stored as (
     insert into item (person_id, id, parent_id, goal, title, done_definition, owner, state,
-      priority, start_date, due_date, expire_date, said, rank, seq, state_at, created_at)
+      priority, start_date, due_date, expire_date, said, rank, origin, seq, state_at, created_at)
     select $1, n.id, n.parent_id, n.goal, n.title, n.done_definition, n.owner, n.state,
-      n.priority, n.start_date, n.due_date, n.expire_date, n.said, n.rank, a.seq, n.state_at,
-      n.created_at
+      n.priority, n.start_date, n.due_date, n.expire_date, n.said, n.rank, n.origin, a.seq,
+      n.state_at, n.created_at
     from next as n cross join added as a
     on conflict (person_id, id) do update set parent_id = excluded.parent_id,
       goal = excluded.goal, title = excluded.title, done_definition = excluded.done_definition,
       owner = excluded.owner, state = excluded.state, priority = excluded.priority,
       start_date = excluded.start_date, due_date = excluded.due_date,
       expire_date = excluded.expire_date, said = excluded.said, rank = excluded.rank,
-      seq = excluded.seq, state_at = excluded.state_at
+      origin = excluded.origin, seq = excluded.seq, state_at = excluded.state_at
     returning ${itemColumns}
   )`;
 
@@ -82,6 +86,7 @@ export function changeStatement({
     input,
     fields,
     proof ?? null,
+    item.origin ?? null,
   ];
 
   return { ctes, params };
