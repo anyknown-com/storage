@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readPerson } from "../../person-plan/fixture";
+import { testStore } from "../../seal/test-store";
 import { createPurgeJob } from "./create-purge-job";
 import { ann, database, empty, file, fileJob, purgePending } from "./fixture";
 
@@ -52,7 +53,7 @@ describe("createPurgeJob", () => {
       inventory: empty,
     });
 
-    expect((await readPerson(query)).deletingAt).toBeInstanceOf(Date);
+    expect((await readPerson(await testStore(query))).deletingAt).toBeInstanceOf(Date);
     expect(await purgePending(query, "file", file)).toBe(false);
   });
 });

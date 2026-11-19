@@ -231,7 +231,7 @@ describe("appendRow", () => {
     const store = await database();
 
     await storeFile(store, newFile(photo));
-    await markDeleting(store.query, ann);
+    await markDeleting(store, ann);
 
     expect(await appendRow(store, input(ann, first))).toBe("deleting");
     expect(await appendRow(store, input(ann, second), [photo])).toBe("deleting");
@@ -242,7 +242,7 @@ describe("appendRow", () => {
   it("still stores rows that are not input while the person is marked deleting", async () => {
     const store = await database();
 
-    await markDeleting(store.query, ann);
+    await markDeleting(store, ann);
 
     const row = await appendRow(store, {
       personId: ann,
@@ -260,7 +260,7 @@ describe("appendRow", () => {
   it("stores inputs of a person who is not marked when another person is", async () => {
     const store = await database();
 
-    await markDeleting(store.query, bob);
+    await markDeleting(store, bob);
 
     expect(await appendRow(store, input(ann, first))).toMatchObject({ seq: 1, kind: "input" });
     expect((await readRows(store, ann, 0)).map(({ id }) => id)).toEqual([first]);

@@ -216,7 +216,7 @@ describe("applyMemoryAnswer", () => {
     const store = await withMemory();
     const before = await memories(store);
 
-    await markDeleting(store.query, ann);
+    await markDeleting(store, ann);
 
     expect(await applyMemoryAnswer(store, input, grant, row)).toBe("deleting");
     expect(await readRows(store, ann, 3)).toEqual([]);

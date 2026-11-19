@@ -143,7 +143,7 @@ describe("appendAnswer", () => {
   it("stores no person answer and says deleting while the person is marked deleting", async () => {
     const store = await database();
 
-    await markDeleting(store.query, ann);
+    await markDeleting(store, ann);
 
     expect(await appendAnswer(store, answer(crypto.randomUUID(), "always"), [grant], true)).toBe(
       "deleting",
@@ -154,7 +154,7 @@ describe("appendAnswer", () => {
   it("still stores a lapse answer while the person is marked deleting", async () => {
     const store = await database();
 
-    await markDeleting(store.query, ann);
+    await markDeleting(store, ann);
 
     const { row } = await appended(appendAnswer(store, answer(lapse, null, "lapse"), [], true));
 

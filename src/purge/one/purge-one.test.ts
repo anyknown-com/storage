@@ -58,35 +58,37 @@ function fire(text: string) {
 
 describe("purgeOne", () => {
   it("removes a signal with its fire and report rows, and no row holds the fire text", async () => {
-    const query = await database();
+    const store = await database();
+    const { query } = store;
 
     await addSignal(query, ann);
     await addSignal(query, bob);
-    await append(query, ann, "fire", fire(fireText));
-    await append(query, ann, "report", { signalId: orders, outcome: "told", text: fireText });
-    await append(query, ann, "response", { text: "好，有新訂單我會告訴你。" });
-    await append(query, bob, "fire", fire("陳大文訂了一箱梨"));
-    await append(query, bob, "report", { signalId: orders, outcome: "told", text: "一箱梨" });
+    await append(store, ann, "fire", fire(fireText));
+    await append(store, ann, "report", { signalId: orders, outcome: "told", text: fireText });
+    await append(store, ann, "response", { text: "好，有新訂單我會告訴你。" });
+    await append(store, bob, "fire", fire("陳大文訂了一箱梨"));
+    await append(store, bob, "report", { signalId: orders, outcome: "told", text: "一箱梨" });
 
     expect(await removedBy(query, () => purgeOne(query, ann, "signal", orders))).toEqual([
       "signal",
       "thread",
       "thread",
     ]);
-    expect(await holding(query, fireText)).toEqual([]);
+    expect(await holding(store, fireText)).toEqual([]);
   });
 
   it("removes a memory with the versions it replaced, their files links and memory rows", async () => {
-    const query = await database();
+    const store = await database();
+    const { query } = store;
 
-    await applyMemory(query, add, { id: crypto.randomUUID() });
+    await applyMemory(store, add, { id: crypto.randomUUID() });
     await applyMemory(
-      query,
+      store,
       { action: "replace", personId: ann, by: "ai", replaces: bus, memory: note(busBoth) },
       { id: crypto.randomUUID() },
     );
     await applyMemory(
-      query,
+      store,
       {
         action: "add",
         personId: bob,
@@ -105,11 +107,12 @@ describe("purgeOne", () => {
   });
 
   it("removes the newer versions of a memory that a later version replaced", async () => {
-    const query = await database();
+    const store = await database();
+    const { query } = store;
 
-    await applyMemory(query, add, { id: crypto.randomUUID() });
+    await applyMemory(store, add, { id: crypto.randomUUID() });
     await applyMemory(
-      query,
+      store,
       { action: "replace", personId: ann, by: "ai", replaces: bus, memory: note(busBoth) },
       { id: crypto.randomUUID() },
     );
@@ -121,9 +124,10 @@ describe("purgeOne", () => {
   });
 
   it("removes a file with its memory links, once, and only the person's own", async () => {
-    const query = await database();
+    const store = await database();
+    const { query } = store;
 
-    await applyMemory(query, add, { id: crypto.randomUUID() });
+    await applyMemory(store, add, { id: crypto.randomUUID() });
 
     expect(await removedBy(query, () => purgeOne(query, ann, "file", prompt))).toEqual([
       "file",
@@ -134,7 +138,8 @@ describe("purgeOne", () => {
   });
 
   it("removes an app with its versions, viewers, comments, receipts and blob rows", async () => {
-    const query = await database();
+    const store = await database();
+    const { query } = store;
 
     await createApp(query, newApp(), appRow());
     await createApp(

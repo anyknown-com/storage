@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { markDeleting } from "../person-plan/mark-deleting";
+import { testStore } from "../seal/test-store";
 import { admitBytes } from "./admit-bytes";
 import { ann, cap, database, pending, storeBytes } from "./fixture";
 
@@ -45,7 +46,7 @@ describe("admitBytes", () => {
   it("refuses a person with the deleting mark", async () => {
     const query = await database();
 
-    await markDeleting(query, ann);
+    await markDeleting(await testStore(query), ann);
 
     expect(await admitBytes(query, ann, "upload-1", 1, cap)).toBeNull();
     expect(await pending(query)).toEqual([]);
