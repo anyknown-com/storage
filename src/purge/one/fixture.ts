@@ -34,11 +34,20 @@ export async function holding(query: Query, text: string): Promise<string[]> {
   return (await everyRow(query)).filter((row) => row.includes(text));
 }
 
-export async function append(query: Query, personId: string, kind: string, body: object) {
-  await query(
+export async function append(
+  query: Query,
+  personId: string,
+  kind: string,
+  body: object,
+  id: string = crypto.randomUUID(),
+): Promise<number> {
+  const [{ seq }] = await query<{ seq: number }>(
     `insert into thread (person_id, seq, id, kind, body)
-     select $1, coalesce(max(seq), 0) + 1, gen_random_uuid(), $2, $3::jsonb
-     from thread where person_id = $1`,
-    [personId, kind, JSON.stringify(body)],
+     select $1, coalesce(max(seq), 0) + 1, $4::uuid, $2, $3::jsonb
+     from thread where person_id = $1
+     returning seq::int`,
+    [personId, kind, JSON.stringify(body), id],
   );
+
+  return seq;
 }
