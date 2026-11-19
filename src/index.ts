@@ -54,6 +54,8 @@ export { readVersions } from "./app/read-versions";
 export type { AppFrame, AppReceiptResult } from "./app/receipt/types";
 export { insertAppReport } from "./app/report/insert-app-report";
 export type { AppReport } from "./app/report/types";
+export { renameApp } from "./app/rename/rename-app";
+export type { AppRename, AppRenameResult } from "./app/rename/types";
 export { restoreVersion } from "./app/restore-version";
 export { shareVersion } from "./app/share-version";
 export { addViewer } from "./app/viewer/add-viewer";
