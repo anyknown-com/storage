@@ -1,9 +1,15 @@
 import { ownershipInventory } from "../../ownership/ownership-inventory";
-import type { TableOwnership } from "../../ownership/types";
+import type { PurgedOwnership, TableOwnership } from "../../ownership/types";
 import { deletedLater } from "./deleted-later";
 import { ruleCondition } from "./rule-condition";
 
-const inventory: Record<string, TableOwnership> = ownershipInventory;
+const tables: Record<string, TableOwnership> = ownershipInventory;
+
+const inventory = Object.fromEntries(
+  Object.entries(tables).filter(
+    (entry): entry is [string, PurgedOwnership] => entry[1][0].kind !== "person-cascade",
+  ),
+);
 
 export function purgeStatement(): { sql: string; paramCount: number } {
   let paramCount = 0;

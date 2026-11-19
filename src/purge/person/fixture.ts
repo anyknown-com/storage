@@ -13,6 +13,10 @@ const bobApp = "00000000-0000-0000-0000-0000000000b1";
 
 const annItem = "00000000-0000-0000-0000-0000000000c1";
 
+const annPass = "00000000-0000-0000-0000-0000000000d1";
+
+const bobPass = "00000000-0000-0000-0000-0000000000d2";
+
 const seed: [string, string[]][] = [
   [
     `insert into person (id, email, auth_user_id)
@@ -92,6 +96,26 @@ const seed: [string, string[]][] = [
     values ($1, gen_random_uuid(), 'account', 'ann', '{}'), ($1, gen_random_uuid(), 'file', 'f', '{}')`,
     [ann],
   ],
+  [
+    `insert into pass_item (person_id, id, revision, key_id, iv, card)
+    values ($1, $3, 1, 'k1', '\\x00', '\\x01'), ($2, $4, 1, 'k1', '\\x00', '\\x02')`,
+    [ann, bob, annPass, bobPass],
+  ],
+  [
+    `insert into pass_value (person_id, item_id, field, key_id, iv, sealed)
+    values ($1, $2, 'password', 'k1', '\\x00', '\\x03')`,
+    [ann, annPass],
+  ],
+  [
+    `insert into pass_use (person_id, goal_id, action_id, item_id, revision, field, kind, arguments)
+    values ($1, $3, gen_random_uuid(), $2, 1, 'password', 'auth', '{}')`,
+    [ann, annPass, annItem],
+  ],
+  [
+    `insert into pass_grant (person_id, goal_id, item_id, revision, field, kind, recipient)
+    values ($1, $3, $2, 1, 'password', 'auth', '{}')`,
+    [ann, annPass, annItem],
+  ],
 ];
 
 const shown = {
@@ -109,6 +133,10 @@ const shown = {
   verification: "identifier",
   usage: "owner",
   purge_job: "what",
+  pass_item: "person_id",
+  pass_value: "person_id",
+  pass_use: "person_id",
+  pass_grant: "person_id",
 };
 
 const remainingStatement = `select jsonb_build_object(${Object.entries(shown)

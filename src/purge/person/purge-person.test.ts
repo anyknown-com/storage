@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { abDatabase, ann, bob, remaining } from "./fixture";
 import { purgePerson } from "./purge-person";
+import { purgeStatement } from "./purge-statement";
 
 describe("purgePerson", () => {
   it("deletes Ann with her comment and viewer entry on Bob's app, keeps Bob's app whole, and can run again", async () => {
@@ -24,6 +25,14 @@ describe("purgePerson", () => {
       verification: ["one-time-token:ott-bob", "sign-in-otp-bob@example.com"],
       usage: [bob, "platform"],
       purge_job: ["account"],
+      pass_item: [bob],
+      pass_value: [],
+      pass_use: [],
+      pass_grant: [],
     });
+  });
+
+  it("leaves the Pass tables to the cascade from person", () => {
+    expect(purgeStatement().sql).not.toMatch(/pass_/);
   });
 });

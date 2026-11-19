@@ -123,6 +123,7 @@ describe("migrate", () => {
       "0012_app",
       "0013_voice_use",
       "0015_release",
+      "0019_pass",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(await query("select name from migration order by name")).toEqual([
@@ -139,6 +140,7 @@ describe("migrate", () => {
       { name: "0012_app" },
       { name: "0013_voice_use" },
       { name: "0015_release" },
+      { name: "0019_pass" },
     ]);
   });
 
@@ -160,6 +162,7 @@ describe("migrate", () => {
       "0012_app",
       "0013_voice_use",
       "0015_release",
+      "0019_pass",
     ]);
     expect(await migrate(query)).toEqual([]);
   });
@@ -181,6 +184,7 @@ describe("migrate", () => {
       "0012_app",
       "0013_voice_use",
       "0015_release",
+      "0019_pass",
     ]);
     expect(await migrate(query)).toEqual([]);
   });
@@ -200,6 +204,7 @@ describe("migrate", () => {
       "0012_app",
       "0013_voice_use",
       "0015_release",
+      "0019_pass",
     ]);
     expect(await query("select indexdef from pg_indexes where indexname = 'thread_kind'")).toEqual([
       { indexdef: "CREATE INDEX thread_kind ON public.thread USING btree (person_id, kind, seq)" },
@@ -218,6 +223,7 @@ describe("migrate", () => {
       "0012_app",
       "0013_voice_use",
       "0015_release",
+      "0019_pass",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_action'"),
@@ -240,6 +246,7 @@ describe("migrate", () => {
       "0012_app",
       "0013_voice_use",
       "0015_release",
+      "0019_pass",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_memory_opened'"),
@@ -256,7 +263,12 @@ describe("migrate", () => {
 
     await applyFirst(query, 10);
 
-    expect(await migrate(query)).toEqual(["0012_app", "0013_voice_use", "0015_release"]);
+    expect(await migrate(query)).toEqual([
+      "0012_app",
+      "0013_voice_use",
+      "0015_release",
+      "0019_pass",
+    ]);
     expect(
       await query<{ table_name: string }>(
         `select table_name from information_schema.tables
@@ -316,7 +328,7 @@ describe("migrate", () => {
 
     await applyFirst(query, 11);
 
-    expect(await migrate(query)).toEqual(["0013_voice_use", "0015_release"]);
+    expect(await migrate(query)).toEqual(["0013_voice_use", "0015_release", "0019_pass"]);
     expect(await migrate(query)).toEqual([]);
     expect(
       await query<{ table_name: string }>(
@@ -369,6 +381,39 @@ describe("migrate", () => {
     await expect(
       query("update person set auth_user_id = 'u1' where id = $1", [bob]),
     ).rejects.toThrow(/person_auth_user_id_key/);
+  });
+
+  it("opens Pass for a person until deleting_at is set, and refuses an unknown person", async () => {
+    const query = await withPeople();
+
+    await expect(query("select pass_person_open($1)", [ann])).resolves.toEqual([
+      { pass_person_open: "" },
+    ]);
+    await query("update person set deleting_at = now() where id = $1", [ann]);
+    await expect(query("select pass_person_open($1)", [ann])).rejects.toThrow(/pass_person_closed/);
+    await expect(query("select pass_person_open($1)", [row])).rejects.toThrow(/pass_person_closed/);
+  });
+
+  it("refuses an unknown Pass use state and a provision use without its with item", async () => {
+    const query = await withPeople();
+
+    await query(
+      `insert into pass_item (person_id, id, revision, key_id, iv, card)
+       values ($1, $2, 1, 'k1', '\\x00', '\\x01')`,
+      [ann, row],
+    );
+
+    const use = (kind: string, state: string) =>
+      query(
+        `insert into pass_use (person_id, goal_id, action_id, item_id, revision, field, kind,
+           arguments, state)
+         values ($1, $2, gen_random_uuid(), $3, 1, 'password', $4, '{}', $5)`,
+        [ann, goal, row, kind, state],
+      );
+
+    await use("auth", "proposed");
+    await expect(use("auth", "sent")).rejects.toThrow(/pass_use_state_known/);
+    await expect(use("provision", "proposed")).rejects.toThrow(/pass_use_with_for_provision/);
   });
 
   it("refuses negative usage, empty pending bytes and a takedown without a reason", async () => {
