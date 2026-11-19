@@ -212,8 +212,13 @@ export type { Query } from "./query";
 export {
   clearPathsOf,
   type ColumnSeal,
+  openText,
   sealInventory,
+  sealText,
   type TableSeal,
+  textKeyOf,
+  type TextKeys,
+  UnknownDataKeyError,
   type WalkedColumn,
 } from "./seal";
 export { readSettings } from "./setting/read-settings";
