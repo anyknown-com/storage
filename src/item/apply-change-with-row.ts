@@ -7,14 +7,16 @@ import { columns as itemColumns, type Item, type ItemChange } from "./item";
 const tail = `,
   extra as (
     insert into thread (person_id, seq, id, kind, item_id, run_id, model, body)
-    select $1, a.seq + 1, $22::uuid, $23::text, $24::uuid, $25::uuid, $26::text, $27::jsonb
-    from added as a
+    select $1, a.seq + e.n, (e.value->>'id')::uuid, e.value->>'kind', (e.value->>'itemId')::uuid,
+      (e.value->>'runId')::uuid, e.value->>'model', e.value->'body'
+    from added as a cross join jsonb_array_elements($22::jsonb) with ordinality as e (value, n)
     returning ${rowColumns}
   )
-  select a.*, to_jsonb(s) as item, to_jsonb(e) as extra
-  from added as a cross join stored as s cross join extra as e`;
+  select a.*, to_jsonb(s) as item,
+    (select coalesce(jsonb_agg(to_jsonb(e) order by e.seq), '[]') from extra as e) as extras
+  from added as a cross join stored as s`;
 
-const selectRows = `select ${rowColumns} from thread where person_id = $1 and id in ($2, $3) order by seq`;
+const selectRows = `select ${rowColumns} from thread where person_id = $1 and id = any($2::uuid[]) order by seq`;
 
 const selectItem = `select ${itemColumns} from item where person_id = $1 and id = $2`;
 
@@ -22,25 +24,29 @@ type Dated<Row, Key extends keyof Row> = Omit<Row, Key> & Record<Key, string>;
 
 type Changed = ThreadRow & {
   item: Dated<Item, "stateAt" | "createdAt">;
-  extra: Dated<ThreadRow, "createdAt">;
+  extras: Dated<ThreadRow, "createdAt">[];
 };
 
 export async function applyChangeWithRow(
   query: Query,
   change: ItemChange,
-  extra: Omit<NewThreadRow, "personId">,
-): Promise<{ row: ThreadRow; item: Item; extra: ThreadRow }> {
+  extras: readonly Omit<NewThreadRow, "personId">[],
+): Promise<{ row: ThreadRow; item: Item; extras: ThreadRow[] }> {
   const { ctes, params: changeParams } = changeStatement(change);
   const statement = `${ctes}${tail}`;
 
   const params = [
     ...changeParams,
-    extra.id,
-    extra.kind,
-    extra.itemId ?? null,
-    extra.runId ?? null,
-    extra.model ?? null,
-    JSON.stringify(extra.body),
+    JSON.stringify(
+      extras.map(({ id, kind, itemId, runId, model, body }) => ({
+        id,
+        kind,
+        itemId: itemId ?? null,
+        runId: runId ?? null,
+        model: model ?? null,
+        body,
+      })),
+    ),
   ];
 
   const [changed] = await query<Changed>(statement, params).catch((error: unknown) => {
@@ -50,22 +56,22 @@ export async function applyChangeWithRow(
   });
 
   if (changed) {
-    const { item: stored, extra: added, ...row } = changed;
+    const { item: stored, extras: added, ...row } = changed;
 
     return {
       row,
       item: { ...stored, stateAt: new Date(stored.stateAt), createdAt: new Date(stored.createdAt) },
-      extra: { ...added, createdAt: new Date(added.createdAt) },
+      extras: added.map((extra) => ({ ...extra, createdAt: new Date(extra.createdAt) })),
     };
   }
 
-  const [row, storedExtra] = await query<ThreadRow>(selectRows, [
+  const rows = await query<ThreadRow>(selectRows, [
     change.personId,
-    change.rowId,
-    extra.id,
+    [change.rowId, ...extras.map(({ id }) => id)],
   ]);
 
+  const row = rows.find(({ id }) => id === change.rowId)!;
   const [stored] = await query<Item>(selectItem, [change.personId, row.itemId]);
 
-  return { row, item: stored, extra: storedExtra };
+  return { row, item: stored, extras: rows.filter((each) => each !== row) };
 }
