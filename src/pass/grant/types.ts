@@ -12,4 +12,6 @@ export type PassGrant = Omit<PassGrantKey, "personId"> & {
   id: string;
   unresolved: boolean;
   createdAt: Date;
+  useCount: number;
+  lastUsedAt: Date | null;
 };
