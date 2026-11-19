@@ -105,6 +105,24 @@ export type { Query } from "./query";
 export { readSettings } from "./setting/read-settings";
 export type { SettingWrite, StoredSetting } from "./setting/setting";
 export { applySignal } from "./signal/apply-signal/apply-signal";
+export {
+  fireSignal,
+  type FireBody,
+  type FireRow,
+  type Fired,
+  type SignalKey,
+} from "./signal/fire/fire-signal";
+export { readOpenFires } from "./signal/fire/read-open-fires";
+export { checkpointMail, type Checkpoint } from "./signal/mail/checkpoint-mail";
+export { markSignal, type SignalMarks } from "./signal/report/mark-signal";
+export { readSignalReports } from "./signal/report/read-signal-reports";
+export {
+  reportSignal,
+  type ReportBody,
+  type ReportFields,
+  type ReportRow,
+  type Reported,
+} from "./signal/report/report-signal";
 export { readHookSecret } from "./signal/read-hook-secret/read-hook-secret";
 export {
   readSignalByHook,

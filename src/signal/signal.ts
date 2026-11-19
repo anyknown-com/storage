@@ -29,13 +29,13 @@ export type SignalWatch = {
 };
 
 export type SignalFailing = {
-  reason: string;
+  reason: "error" | "connection" | "scope";
   provider: string | null;
   since: string;
   fire: string | null;
 };
 
-export type SignalRunning = { runId: string; fires: number; at: string };
+export type SignalRunning = { runId: string; fires: string[]; at: string };
 
 export type SignalBody = {
   op: SignalOp;
