@@ -13,4 +13,13 @@ describe("readFile", () => {
     expect(await readFile(query, newFile(id).personId, id)).toEqual(file);
     expect(await readFile(query, bob, id)).toBeNull();
   });
+
+  it("reads a purge-pending file as none", async () => {
+    const query = await database();
+
+    await insertFile(query, newFile(id));
+    await query("update file set purge_pending = true where id = $1", [id]);
+
+    expect(await readFile(query, newFile(id).personId, id)).toBeNull();
+  });
 });

@@ -21,7 +21,8 @@ export type ThreadKind =
   | "summary"
   | "notice"
   | "resume"
-  | "takedown";
+  | "takedown"
+  | "purge";
 
 export type ThreadRow = {
   personId: string;
