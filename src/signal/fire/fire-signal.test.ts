@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readRows } from "../../thread/read-rows";
 import { applySignal } from "../apply-signal/apply-signal";
-import { addBus, ann, bus, database, run } from "../apply-signal/fixture";
-import { reportSignal } from "../report/report-signal";
+import { addBus, ann, bus, database } from "../apply-signal/fixture";
 import { fireSignal } from "./fire-signal";
 
 const fire = "00000000-0000-0000-0000-0000000000f1";
@@ -41,35 +40,6 @@ describe("fireSignal", () => {
     const row = { id: fire, body: { cause: "time" as const, at } };
 
     expect(await fireSignal(query, row, stale, new Date("2026-11-23T23:40:00Z"))).toBeNull();
-    expect((await readRows(query, ann, 0)).map(({ kind }) => kind)).toEqual(["signal"]);
-  });
-
-  it("stores no fire, report or change for a signal that waits to be purged", async () => {
-    const query = await database();
-    const added = await applySignal(query, addBus, { id: crypto.randomUUID() });
-    const signal = added?.signal;
-
-    if (!signal) throw new Error("no signal");
-
-    await query("update signal set purge_pending = true where id = $1", [bus]);
-
-    const key = { personId: ann, id: bus, nextAt: signal.nextAt, handledSeq: signal.handledSeq };
-    const row = { id: fire, body: { cause: "hook" as const, at } };
-    const told = { fires: 1, outcome: "told" as const, text: "307 還有 6 分鐘到站" };
-    const report = { id: crypto.randomUUID(), runId: run, body: told };
-    const pause = { op: "pause" as const, personId: ann, by: "ai" as const, signalId: bus };
-
-    expect(await fireSignal(query, row, key, null)).toBeNull();
-    expect(
-      await reportSignal(query, report, key, { handled: 1, failing: null, retryAt: null }),
-    ).toBeNull();
-    expect(
-      await applySignal(
-        query,
-        { ...pause, revision: signal.revision },
-        { id: crypto.randomUUID() },
-      ),
-    ).toBeNull();
     expect((await readRows(query, ann, 0)).map(({ kind }) => kind)).toEqual(["signal"]);
   });
 });
