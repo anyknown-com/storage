@@ -123,6 +123,10 @@ export { readScopeTree, type ScopeNode } from "./memory/read-scope-tree/read-sco
 export { searchMemories } from "./memory/search-memories/search-memories";
 export { searchThread, type ThreadMentions } from "./memory/search-thread/search-thread";
 export { migrate } from "./migrate";
+export { nonPersonTables } from "./ownership/non-person-tables";
+export { objectNamespaces } from "./ownership/object-namespaces";
+export { ownershipInventory } from "./ownership/ownership-inventory";
+export type { OwnershipRule, TableOwnership } from "./ownership/types";
 export { admitBytes } from "./pending-bytes/admit-bytes";
 export type { BytesReservation } from "./pending-bytes/pending-bytes";
 export { settleBytes } from "./pending-bytes/settle-bytes";
