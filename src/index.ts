@@ -203,9 +203,13 @@ export type { Query } from "./query";
 export {
   clearPathsOf,
   type ColumnSeal,
+  isToken,
+  type Json,
   openText,
+  openWalk,
   sealInventory,
   sealText,
+  sealWalk,
   type TableSeal,
   textKeyOf,
   type TextKeys,
