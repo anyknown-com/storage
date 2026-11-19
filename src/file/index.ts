@@ -15,6 +15,7 @@ export { markLost } from "./mark-lost";
 export { markLostReported } from "./mark-lost-reported";
 export { readFile } from "./read-file";
 export { readLiveKeysInRange } from "./read-live-keys-in-range";
+export { readLostIds } from "./read-lost-ids";
 export { readSentFiles } from "./read-sent-files";
 export { readUnreportedLost } from "./read-unreported-lost";
 export { readUnsentBefore } from "./read-unsent-before";
