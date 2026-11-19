@@ -1,4 +1,4 @@
-import type { Query } from "../query";
+import type { Store } from "../store";
 import type { VoiceKind, VoiceReservation } from "./types";
 
 // Writing -1 over the cap makes the check reject the whole statement.
@@ -10,7 +10,7 @@ const statement = `insert into voice_use (person_id, day, kind, amount)
   returning day::text as day`;
 
 export async function reserveVoice(
-  query: Query,
+  { query }: Store,
   personId: string,
   day: string,
   kind: VoiceKind,

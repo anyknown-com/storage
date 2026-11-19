@@ -1,4 +1,4 @@
-import type { Query } from "../query";
+import type { Store } from "../store";
 import { columns, type ConnectionState, type StoredConnection } from "./connection";
 
 const update = `update connection set state = $3, revision = gen_random_uuid()
@@ -6,7 +6,7 @@ const update = `update connection set state = $3, revision = gen_random_uuid()
   returning ${columns}`;
 
 export async function writeState(
-  query: Query,
+  { query }: Store,
   personId: string,
   provider: string,
   state: ConnectionState,

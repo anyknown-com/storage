@@ -1,4 +1,4 @@
-import type { Query } from "../query";
+import type { Store } from "../store";
 import { today } from "./usage";
 
 const statement = `insert into usage (owner, day, kind, amount)
@@ -8,7 +8,7 @@ const statement = `insert into usage (owner, day, kind, amount)
   returning 1 as admitted`;
 
 export async function admitCap(
-  query: Query,
+  { query }: Store,
   cap: { owner: string; kind: string; limit: number },
 ): Promise<"ok" | "refused"> {
   const written = await query(statement, [cap.owner, cap.kind, cap.limit]);

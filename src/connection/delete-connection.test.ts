@@ -7,24 +7,24 @@ import { readSecret } from "./read-secret";
 
 describe("deleteConnection", () => {
   it("removes the row on its revision", async () => {
-    const query = await database();
-    const stored = await insertConnection(query, keyRow);
+    const store = await database();
+    const stored = await insertConnection(store, keyRow);
 
-    expect(await deleteConnection(query, ann, "claude", stored?.revision ?? stale)).toBe(true);
-    expect(await readConnections(query, ann)).toEqual([]);
-    expect(await readSecret(query, ann, "claude")).toBeNull();
+    expect(await deleteConnection(store, ann, "claude", stored?.revision ?? stale)).toBe(true);
+    expect(await readConnections(store, ann)).toEqual([]);
+    expect(await readSecret(store, ann, "claude")).toBeNull();
   });
 
   it("returns false and keeps the row on a stale revision, also after a re-create", async () => {
-    const query = await database();
-    const first = await insertConnection(query, keyRow);
+    const store = await database();
+    const first = await insertConnection(store, keyRow);
 
-    await deleteConnection(query, ann, "claude", first?.revision ?? stale);
+    await deleteConnection(store, ann, "claude", first?.revision ?? stale);
 
-    const second = await insertConnection(query, keyRow);
+    const second = await insertConnection(store, keyRow);
 
     expect(second?.revision).not.toBe(first?.revision);
-    expect(await deleteConnection(query, ann, "claude", first?.revision ?? stale)).toBe(false);
-    expect(await readConnections(query, ann)).toEqual([second]);
+    expect(await deleteConnection(store, ann, "claude", first?.revision ?? stale)).toBe(false);
+    expect(await readConnections(store, ann)).toEqual([second]);
   });
 });

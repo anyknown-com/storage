@@ -8,11 +8,11 @@ const sealed = { secret: new Uint8Array([4, 5, 6]), iv: new Uint8Array(12).fill(
 
 describe("resealConnection", () => {
   it("stores the new sealed bytes on its revision with a new revision", async () => {
-    const query = await database();
-    const stored = await insertConnection(query, keyRow);
+    const store = await database();
+    const stored = await insertConnection(store, keyRow);
 
     const resealed = await resealConnection(
-      query,
+      store,
       ann,
       "claude",
       sealed,
@@ -21,18 +21,18 @@ describe("resealConnection", () => {
 
     expect(resealed).toEqual({ ...stored, revision: expect.any(String) });
     expect(resealed?.revision).not.toBe(stored?.revision);
-    expect(await readSecret(query, ann, "claude")).toEqual({
+    expect(await readSecret(store, ann, "claude")).toEqual({
       ...sealed,
       revision: resealed?.revision,
     });
   });
 
   it("returns null and changes nothing on a stale revision", async () => {
-    const query = await database();
-    const stored = await insertConnection(query, keyRow);
+    const store = await database();
+    const stored = await insertConnection(store, keyRow);
 
-    expect(await resealConnection(query, ann, "claude", sealed, stale)).toBeNull();
-    expect(await readSecret(query, ann, "claude")).toEqual({
+    expect(await resealConnection(store, ann, "claude", sealed, stale)).toBeNull();
+    expect(await readSecret(store, ann, "claude")).toEqual({
       secret: keyRow.secret,
       iv: keyRow.iv,
       keyId: "k1",

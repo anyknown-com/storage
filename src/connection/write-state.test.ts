@@ -6,19 +6,19 @@ import { writeState } from "./write-state";
 
 describe("writeState", () => {
   it("sets the state on its revision and gives the row a new revision", async () => {
-    const query = await database();
-    const stored = await insertConnection(query, keyRow);
-    const failed = await writeState(query, ann, "claude", "failed", stored?.revision ?? stale);
+    const store = await database();
+    const stored = await insertConnection(store, keyRow);
+    const failed = await writeState(store, ann, "claude", "failed", stored?.revision ?? stale);
 
     expect(failed).toEqual({ ...stored, state: "failed", revision: expect.any(String) });
     expect(failed?.revision).not.toBe(stored?.revision);
   });
 
   it("returns null and changes nothing on a stale revision", async () => {
-    const query = await database();
-    const stored = await insertConnection(query, keyRow);
+    const store = await database();
+    const stored = await insertConnection(store, keyRow);
 
-    expect(await writeState(query, ann, "claude", "failed", stale)).toBeNull();
-    expect(await readConnections(query, ann)).toEqual([stored]);
+    expect(await writeState(store, ann, "claude", "failed", stale)).toBeNull();
+    expect(await readConnections(store, ann)).toEqual([stored]);
   });
 });

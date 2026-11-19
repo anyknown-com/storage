@@ -1,4 +1,4 @@
-import type { Query } from "../query";
+import type { Store } from "../store";
 import { today, type UsageCaps, type UsageOwners, type UsageReservation } from "./usage";
 
 // An owner over its cap writes -1, so the check fails the whole statement and neither row changes.
@@ -14,7 +14,7 @@ const overCap = (error: unknown) =>
   error instanceof Error && error.message.includes("usage_amount_not_negative");
 
 export async function admitUsage(
-  query: Query,
+  { query }: Store,
   owners: UsageOwners,
   kind: string,
   amount: number,

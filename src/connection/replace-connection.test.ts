@@ -14,24 +14,24 @@ const subscription = {
 
 describe("replaceConnection", () => {
   it("replaces the row on its revision and gives it a new revision", async () => {
-    const query = await database();
-    const stored = await insertConnection(query, keyRow);
-    const replaced = await replaceConnection(query, subscription, stored?.revision ?? stale);
+    const store = await database();
+    const stored = await insertConnection(store, keyRow);
+    const replaced = await replaceConnection(store, subscription, stored?.revision ?? stale);
 
     expect(replaced).toMatchObject({ method: "subscription", hint: "Claude Code" });
     expect(replaced?.revision).not.toBe(stored?.revision);
-    expect(await readSecret(query, ann, "claude")).toMatchObject({ secret: subscription.secret });
+    expect(await readSecret(store, ann, "claude")).toMatchObject({ secret: subscription.secret });
   });
 
   it("returns null and changes nothing on a stale revision or without a row", async () => {
-    const query = await database();
-    const stored = await insertConnection(query, keyRow);
+    const store = await database();
+    const stored = await insertConnection(store, keyRow);
 
-    expect(await replaceConnection(query, subscription, stale)).toBeNull();
+    expect(await replaceConnection(store, subscription, stale)).toBeNull();
     expect(
-      await replaceConnection(query, { ...subscription, provider: "gemini" }, stale),
+      await replaceConnection(store, { ...subscription, provider: "gemini" }, stale),
     ).toBeNull();
-    expect(await readConnections(query, ann)).toEqual([stored]);
-    expect(await readSecret(query, ann, "claude")).toMatchObject({ secret: keyRow.secret });
+    expect(await readConnections(store, ann)).toEqual([stored]);
+    expect(await readSecret(store, ann, "claude")).toMatchObject({ secret: keyRow.secret });
   });
 });

@@ -1,4 +1,4 @@
-import type { Query } from "../query";
+import type { Store } from "../store";
 import { columns, type ConnectionRow, type StoredConnection } from "./connection";
 import { rowParams } from "./row-params";
 
@@ -9,7 +9,7 @@ const insert = `insert into connection
   returning ${columns}`;
 
 export async function insertConnection(
-  query: Query,
+  { query }: Store,
   row: ConnectionRow,
 ): Promise<StoredConnection | null> {
   const [stored] = await query<StoredConnection>(insert, rowParams(row));

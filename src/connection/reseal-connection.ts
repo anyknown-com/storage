@@ -1,4 +1,4 @@
-import type { Query } from "../query";
+import type { Store } from "../store";
 import { columns, type Sealed, type StoredConnection } from "./connection";
 
 const update = `update connection set secret = $3, iv = $4, key_id = $5, revision = gen_random_uuid()
@@ -6,7 +6,7 @@ const update = `update connection set secret = $3, iv = $4, key_id = $5, revisio
   returning ${columns}`;
 
 export async function resealConnection(
-  query: Query,
+  { query }: Store,
   personId: string,
   provider: string,
   { secret, iv, keyId }: Sealed,

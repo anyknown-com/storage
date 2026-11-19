@@ -4,22 +4,22 @@ import { markDeleting } from "./mark-deleting";
 
 describe("markDeleting", () => {
   it("sets the deleting mark", async () => {
-    const query = await database();
+    const store = await database();
 
-    await markDeleting(query, ann);
+    await markDeleting(store, ann);
 
-    expect((await readPerson(query)).deletingAt).toBeInstanceOf(Date);
+    expect((await readPerson(store)).deletingAt).toBeInstanceOf(Date);
   });
 
   it("keeps the first mark", async () => {
-    const query = await database();
+    const store = await database();
 
-    await markDeleting(query, ann);
+    await markDeleting(store, ann);
 
-    const first = (await readPerson(query)).deletingAt;
+    const first = (await readPerson(store)).deletingAt;
 
-    await markDeleting(query, ann);
+    await markDeleting(store, ann);
 
-    expect((await readPerson(query)).deletingAt).toEqual(first);
+    expect((await readPerson(store)).deletingAt).toEqual(first);
   });
 });

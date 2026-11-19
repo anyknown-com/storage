@@ -6,23 +6,23 @@ import { settleUsage } from "./settle-usage";
 
 describe("settleUsage", () => {
   it("gives back the unused part on both rows", async () => {
-    const query = await database();
-    const reservation = await admitUsage(query, annOwners, "model", 400_000, caps);
+    const store = await database();
+    const reservation = await admitUsage(store, annOwners, "model", 400_000, caps);
 
-    await settleUsage(query, reservation!, 150_000);
+    await settleUsage(store, reservation!, 150_000);
 
-    expect(await readUsage(query, annOwners.person)).toEqual([{ kind: "model", amount: 150_000 }]);
-    expect(await readUsage(query, "platform")).toEqual([{ kind: "model", amount: 150_000 }]);
+    expect(await readUsage(store, annOwners.person)).toEqual([{ kind: "model", amount: 150_000 }]);
+    expect(await readUsage(store, "platform")).toEqual([{ kind: "model", amount: 150_000 }]);
   });
 
   it("never goes below 0", async () => {
-    const query = await database();
-    const reservation = await admitUsage(query, annOwners, "model", 400_000, caps);
+    const store = await database();
+    const reservation = await admitUsage(store, annOwners, "model", 400_000, caps);
 
-    await settleUsage(query, reservation!, 0);
-    await settleUsage(query, reservation!, 0);
+    await settleUsage(store, reservation!, 0);
+    await settleUsage(store, reservation!, 0);
 
-    expect(await readUsage(query, annOwners.person)).toEqual([{ kind: "model", amount: 0 }]);
-    expect(await readUsage(query, "platform")).toEqual([{ kind: "model", amount: 0 }]);
+    expect(await readUsage(store, annOwners.person)).toEqual([{ kind: "model", amount: 0 }]);
+    expect(await readUsage(store, "platform")).toEqual([{ kind: "model", amount: 0 }]);
   });
 });

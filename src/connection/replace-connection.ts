@@ -1,4 +1,4 @@
-import type { Query } from "../query";
+import type { Store } from "../store";
 import { columns, type ConnectionRow, type StoredConnection } from "./connection";
 import { rowParams } from "./row-params";
 
@@ -8,7 +8,7 @@ const update = `update connection set method = $3, secret = $4, iv = $5, key_id 
   returning ${columns}`;
 
 export async function replaceConnection(
-  query: Query,
+  { query }: Store,
   row: ConnectionRow,
   base: string,
 ): Promise<StoredConnection | null> {
