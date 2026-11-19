@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readRows } from "../thread/read-rows";
 import type { AppRestore } from "./app";
 import { ann, bob, flow, makePublic, manifest, withTwoVersions } from "./fixture";
+import { publishVersion } from "./publish-version";
 import { readApp } from "./read-app";
 import { readVersions } from "./read-versions";
 import { restoreVersion } from "./restore-version";
@@ -49,6 +50,31 @@ describe("restoreVersion", () => {
       app: { version: 3, sharedVersion: 3 },
       row: { body: { version: 3, restoredFrom: 1, shared: 3 } },
     });
+  });
+
+  it("keeps the shared version when the restored version was never shared", async () => {
+    const query = await withTwoVersions();
+
+    await makePublic(query);
+    await shareVersion(
+      query,
+      { personId: ann, frameId: crypto.randomUUID(), appId: flow, version: 1, by: "person" },
+      { id: crypto.randomUUID() },
+    );
+    await publishVersion(
+      query,
+      { personId: ann, appId: flow, base: 2, manifest: manifest("c"), note: "v3", resolves: [] },
+      { id: crypto.randomUUID() },
+    );
+
+    const written = await restoreVersion(
+      query,
+      { ...restore, version: 2 },
+      { id: crypto.randomUUID() },
+    );
+
+    expect(written).toMatchObject({ app: { version: 4, sharedVersion: 1 } });
+    expect(written).not.toHaveProperty("row.body.shared");
   });
 
   it("changes nothing for a known frame id", async () => {

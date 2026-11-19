@@ -17,7 +17,7 @@ const statement = `with source as (
   ),
   moved as (
     update app set version = version + 1,
-      shared_version = case when shared_version is null then null else version + 1 end,
+      shared_version = case when $4 <= shared_version then version + 1 else shared_version end,
       updated_at = now()
     where id = (select app_id from receipt)
     returning ${columns}
@@ -33,7 +33,7 @@ const statement = `with source as (
         version: "m.version",
         note: "''",
         restoredFrom: "$4::int",
-        shared: 'm."sharedVersion"',
+        shared: 'case when m."sharedVersion" = m.version then m.version end',
         by: "'person'",
       })}
     from moved as m
