@@ -36,7 +36,7 @@ export const claimStatement = `with open as (select pass_person_open($1)),
     from used as u
   ),
   sending as (
-    update pass_use as p set state = 'sending' from verdict as v
+    update pass_use as p set state = 'sending', claimed_at = now() from verdict as v
     where p.person_id = $1 and p.goal_id = $2 and p.action_id = $3 and v.refused is null
     returning p.*
   ),

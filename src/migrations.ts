@@ -482,6 +482,7 @@ create table pass_use (
   with_revision integer,
   with_field text,
   created_at timestamptz not null default now(),
+  claimed_at timestamptz,
   ended_at timestamptz,
   outcome jsonb,
   primary key (person_id, goal_id, action_id),
