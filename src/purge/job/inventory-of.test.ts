@@ -26,7 +26,13 @@ describe("inventoryOf", () => {
 
     expect(await inventoryOf(query, ann)).toEqual({
       keys: [],
-      prefixes: [`${ann}/`, `actions/${ann}/`, `apps/${apps[0]}/`, `apps/${apps[1]}/`],
+      prefixes: [
+        `${ann}/`,
+        `actions/${ann}/`,
+        `workspaces/${ann}/`,
+        `apps/${apps[0]}/`,
+        `apps/${apps[1]}/`,
+      ],
       appIds: apps,
       workspaceScopes: ["main"],
       authUserIds: ["user-0", "user-1"],
