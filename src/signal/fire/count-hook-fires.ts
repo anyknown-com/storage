@@ -1,11 +1,11 @@
-import type { Query } from "../../query";
+import type { Store } from "../../store";
 
 const select = `select count(*)::int as count from thread
   where person_id = $1 and kind = 'fire' and body->>'signalId' = $2
     and body->>'cause' = 'hook' and created_at > $3`;
 
 export async function countHookFires(
-  query: Query,
+  { query }: Store,
   personId: string,
   signalId: string,
   since: Date,

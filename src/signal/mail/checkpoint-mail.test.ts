@@ -45,14 +45,14 @@ const second = mailFire("00000000-0000-0000-0000-0000000000f2", "m2");
 
 describe("checkpointMail", () => {
   it("stores every fire of the poll and the cursor, each fire once", async () => {
-    const query = await database();
+    const store = await database();
 
-    await applySignal(query, addJason, { id: crypto.randomUUID() });
+    await applySignal(store, addJason, { id: crypto.randomUUID() });
 
     const nextAt = new Date("2026-11-19T01:04:00Z");
 
     const stored = await checkpointMail(
-      query,
+      store,
       [first, second, first],
       { personId: ann, id: jason },
       base,
@@ -70,7 +70,7 @@ describe("checkpointMail", () => {
     const later = { historyId: "150", seenAt: "2026-11-19T01:04:00.000Z" };
 
     const again = await checkpointMail(
-      query,
+      store,
       [second],
       { personId: ann, id: jason },
       cursor,
@@ -83,13 +83,13 @@ describe("checkpointMail", () => {
   });
 
   it("stores no fire and no cursor on a stale base cursor", async () => {
-    const query = await database();
+    const store = await database();
 
-    await applySignal(query, addJason, { id: crypto.randomUUID() });
-    await checkpointMail(query, [], { personId: ann, id: jason }, base, cursor, null);
+    await applySignal(store, addJason, { id: crypto.randomUUID() });
+    await checkpointMail(store, [], { personId: ann, id: jason }, base, cursor, null);
 
     const stale = await checkpointMail(
-      query,
+      store,
       [first],
       { personId: ann, id: jason },
       base,
@@ -98,11 +98,12 @@ describe("checkpointMail", () => {
     );
 
     expect(stale).toBeNull();
-    expect((await readRows(query, ann, 0)).map(({ kind }) => kind)).toEqual(["signal"]);
+    expect((await readRows(store, ann, 0)).map(({ kind }) => kind)).toEqual(["signal"]);
 
-    const [signal] = await query<{ cursor: unknown }>("select cursor from signal where id = $1", [
-      jason,
-    ]);
+    const [signal] = await store.query<{ cursor: unknown }>(
+      "select cursor from signal where id = $1",
+      [jason],
+    );
 
     expect(signal?.cursor).toEqual(cursor);
   });

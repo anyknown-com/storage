@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Query } from "../../query";
+import type { Store } from "../../store";
 import { readRows } from "../../thread/read-rows";
 import { applySignal } from "../apply-signal/apply-signal";
 import { addBus, ann, bus, database, insertFire, run } from "../apply-signal/fixture";
@@ -13,19 +13,21 @@ const told = { fires: 1, outcome: "told" as const, text: "307 還有 6 分鐘到
 
 const clean = { failing: null, retryAt: null };
 
-async function stored(query: Query): Promise<StoredSignal | undefined> {
-  const [signal] = await query<StoredSignal>(`select ${columns} from signal where id = $1`, [bus]);
+async function stored(store: Store): Promise<StoredSignal | undefined> {
+  const [signal] = await store.query<StoredSignal>(`select ${columns} from signal where id = $1`, [
+    bus,
+  ]);
 
   return signal;
 }
 
-async function running(query: Query, fires: string[]) {
-  const signal = await stored(query);
+async function running(store: Store, fires: string[]) {
+  const signal = await stored(store);
 
   if (!signal) throw new Error("no signal");
 
   return markSignal(
-    query,
+    store,
     { personId: ann, ...signal },
     { running: { runId: run, fires, at: "2026-11-20T23:40:01.000Z" } },
   );
@@ -33,17 +35,17 @@ async function running(query: Query, fires: string[]) {
 
 describe("reportSignal", () => {
   it("moves the watermark and clears running in one statement", async () => {
-    const query = await database();
+    const store = await database();
 
-    await applySignal(query, addBus, { id: crypto.randomUUID() });
+    await applySignal(store, addBus, { id: crypto.randomUUID() });
 
-    const fire = await insertFire(query, bus, "time");
-    const marked = await running(query, [fire]);
+    const fire = await insertFire(store, bus, "time");
+    const marked = await running(store, [fire]);
 
     expect(marked?.running).toMatchObject({ runId: run, fires: [fire] });
 
     const reported = await reportSignal(
-      query,
+      store,
       { id: report, runId: run, model: "fake", body: told },
       { personId: ann, id: bus, handledSeq: 0 },
       { handled: 2, ...clean },
@@ -60,7 +62,7 @@ describe("reportSignal", () => {
     });
     expect(
       await reportSignal(
-        query,
+        store,
         { id: report, body: told },
         { personId: ann, id: bus, handledSeq: 0 },
         { handled: 2, ...clean },
@@ -69,31 +71,31 @@ describe("reportSignal", () => {
   });
 
   it("stores neither the report nor the watermark when the row insert fails", async () => {
-    const query = await database();
+    const store = await database();
 
-    await applySignal(query, addBus, { id: crypto.randomUUID() });
-    await insertFire(query, bus, "time");
-    await running(query, []);
-    await query("alter table thread add constraint no_report check (kind <> 'report')");
+    await applySignal(store, addBus, { id: crypto.randomUUID() });
+    await insertFire(store, bus, "time");
+    await running(store, []);
+    await store.query("alter table thread add constraint no_report check (kind <> 'report')");
 
     await expect(
       reportSignal(
-        query,
+        store,
         { id: report, body: told },
         { personId: ann, id: bus, handledSeq: 0 },
         { handled: 2, ...clean },
       ),
     ).rejects.toThrow(/no_report/);
-    expect(await stored(query)).toMatchObject({ handledSeq: 0, running: { runId: run } });
+    expect(await stored(store)).toMatchObject({ handledSeq: 0, running: { runId: run } });
   });
 
   it("moves no watermark for the now report of a paused signal", async () => {
-    const query = await database();
-    const added = await applySignal(query, addBus, { id: crypto.randomUUID() });
+    const store = await database();
+    const added = await applySignal(store, addBus, { id: crypto.randomUUID() });
 
-    await insertFire(query, bus, "time");
+    await insertFire(store, bus, "time");
     await applySignal(
-      query,
+      store,
       {
         op: "pause",
         personId: ann,
@@ -104,12 +106,12 @@ describe("reportSignal", () => {
       { id: crypto.randomUUID() },
     );
 
-    const now = await insertFire(query, bus, "now");
+    const now = await insertFire(store, bus, "now");
 
-    await running(query, [now]);
+    await running(store, [now]);
 
     const reported = await reportSignal(
-      query,
+      store,
       { id: report, runId: run, body: { ...told, fireIds: [now] } },
       { personId: ann, id: bus, handledSeq: 0 },
       { handled: 4, ...clean },
@@ -120,9 +122,9 @@ describe("reportSignal", () => {
   });
 
   it("refuses a report on a stale watermark and sets the watch only when named", async () => {
-    const query = await database();
+    const store = await database();
 
-    await applySignal(query, addBus, { id: crypto.randomUUID() });
+    await applySignal(store, addBus, { id: crypto.randomUUID() });
 
     const watch = {
       up: false,
@@ -133,7 +135,7 @@ describe("reportSignal", () => {
     };
 
     const changed = await reportSignal(
-      query,
+      store,
       { id: report, body: { ...told, fires: 0, watch: { up: false, status: 503 } } },
       { personId: ann, id: bus, handledSeq: 0 },
       { handled: null, ...clean, watch },
@@ -142,12 +144,12 @@ describe("reportSignal", () => {
     expect(changed?.signal).toMatchObject({ handledSeq: 0, watch });
     expect(
       await reportSignal(
-        query,
+        store,
         { id: crypto.randomUUID(), body: told },
         { personId: ann, id: bus, handledSeq: 5 },
         { handled: 9, ...clean },
       ),
     ).toBeNull();
-    expect((await readRows(query, ann, 0)).map(({ kind }) => kind)).toEqual(["signal", "report"]);
+    expect((await readRows(store, ann, 0)).map(({ kind }) => kind)).toEqual(["signal", "report"]);
   });
 });

@@ -1,4 +1,5 @@
-import type { Query } from "../../query";
+import type { Store } from "../../store";
+import { openSignal } from "../sealed";
 import { columns, type StoredSignal } from "../signal";
 
 export type Signal = StoredSignal & { lastReport: { outcome: string; at: string } | null };
@@ -12,6 +13,8 @@ const select = `select ${columns},
   where s.person_id = $1 and s.state <> 'deleted'
   order by s.created_at, s.id`;
 
-export function readSignals(query: Query, personId: string): Promise<Signal[]> {
-  return query<Signal>(select, [personId]);
+export async function readSignals(store: Store, personId: string): Promise<Signal[]> {
+  const signals = await store.query<Signal>(select, [personId]);
+
+  return Promise.all(signals.map((signal) => openSignal(store, personId, signal)));
 }

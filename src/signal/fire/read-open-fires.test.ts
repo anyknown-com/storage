@@ -15,31 +15,31 @@ import { readOpenFires } from "./read-open-fires";
 
 describe("readOpenFires", () => {
   it("returns a fire under 300 newer rows", async () => {
-    const query = await database();
+    const store = await database();
 
-    await applySignal(query, addBus, { id: crypto.randomUUID() });
+    await applySignal(store, addBus, { id: crypto.randomUUID() });
 
-    const fire = await insertFire(query, bus, "time");
+    const fire = await insertFire(store, bus, "time");
 
-    await insertInputs(query, 300);
+    await insertInputs(store, 300);
 
-    expect((await readOpenFires(query, ann)).map(({ id }) => id)).toEqual([fire]);
+    expect((await readOpenFires(store, ann)).map(({ id }) => id)).toEqual([fire]);
   });
 
   it("gives a paused signal only its now fires that no report names", async () => {
-    const query = await database();
-    const added = await applySignal(query, addBus, { id: crypto.randomUUID() });
+    const store = await database();
+    const added = await applySignal(store, addBus, { id: crypto.randomUUID() });
 
-    await applySignal(query, addOrders, { id: crypto.randomUUID() });
+    await applySignal(store, addOrders, { id: crypto.randomUUID() });
 
-    const queued = await insertFire(query, bus, "time");
-    const handled = await insertFire(query, bus, "now");
-    const now = await insertFire(query, bus, "now");
-    const hook = await insertFire(query, orders, "hook");
+    const queued = await insertFire(store, bus, "time");
+    const handled = await insertFire(store, bus, "now");
+    const now = await insertFire(store, bus, "now");
+    const hook = await insertFire(store, orders, "hook");
 
-    await insertReport(query, bus, [handled]);
+    await insertReport(store, bus, [handled]);
     await applySignal(
-      query,
+      store,
       {
         op: "pause",
         personId: ann,
@@ -50,7 +50,7 @@ describe("readOpenFires", () => {
       { id: crypto.randomUUID() },
     );
 
-    const open = await readOpenFires(query, ann);
+    const open = await readOpenFires(store, ann);
 
     expect(open.map(({ id }) => id)).toEqual([now, hook]);
     expect(open.map(({ id }) => id)).not.toContain(queued);

@@ -1,7 +1,10 @@
-import type { Query } from "../../query";
+import type { Store } from "../../store";
 import { lostSeqRace } from "../../thread/lost-seq-race";
+import { openRow } from "../../thread/open-row";
 import { columns as rowColumns, type ThreadRow } from "../../thread/row";
+import { sealBody } from "../../thread/seal-body";
 import { next } from "../apply-signal/with-replay";
+import { openSignal } from "../sealed";
 import { columns, type StoredSignal } from "../signal";
 import { json, rowOf, type JsonRow } from "./json";
 
@@ -42,15 +45,17 @@ const statement = `with target as (
   select u.*, (select to_jsonb(i) from inserted as i) as fire from updated as u`;
 
 export async function fireSignal(
-  query: Query,
+  store: Store,
   row: FireRow,
   signal: SignalKey & Pick<StoredSignal, "nextAt">,
   nextAt: Date | null,
 ): Promise<Fired | null> {
-  const params = [signal.personId, signal.id, row.id, json(row.body), signal.nextAt, nextAt];
+  const { personId } = signal;
+  const body = await sealBody(store, personId, "fire", row.body);
+  const params = [personId, signal.id, row.id, json(body), signal.nextAt, nextAt];
 
-  const [written] = await query<Written>(statement, params).catch((error: unknown) => {
-    if (lostSeqRace(error)) return query<Written>(statement, params);
+  const [written] = await store.query<Written>(statement, params).catch((error: unknown) => {
+    if (lostSeqRace(error)) return store.query<Written>(statement, params);
 
     throw error;
   });
@@ -59,5 +64,8 @@ export async function fireSignal(
 
   const { fire, ...stored } = written;
 
-  return { fire: fire && rowOf(fire), signal: stored };
+  return {
+    fire: fire && (await openRow(store, personId, rowOf(fire))),
+    signal: await openSignal(store, personId, stored),
+  };
 }

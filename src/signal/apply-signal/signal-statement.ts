@@ -1,3 +1,5 @@
+import type { Store } from "../../store";
+import { sealFields } from "../sealed";
 import type { SignalChange } from "../signal";
 import { addStatement } from "./add-statement";
 import { resumeStatement } from "./resume-statement";
@@ -9,15 +11,18 @@ const content = ["title", "summary", "instruction", "spec", "scope", "model"];
 const json = (value: unknown) =>
   value === null || value === undefined ? null : JSON.stringify(value);
 
-function addParams({ signal, nextAt, cursor, hook }: Extract<SignalChange, { op: "add" }>) {
+async function addParams(store: Store, change: Extract<SignalChange, { op: "add" }>) {
+  const { personId, signal, nextAt, cursor, hook } = change;
+  const sealed = await sealFields(store, personId, signal);
+
   return [
     signal.id,
     json(content),
     signal.kind,
-    signal.title,
-    signal.summary,
-    signal.instruction,
-    json(signal.spec),
+    sealed.title,
+    sealed.summary,
+    sealed.instruction,
+    json(sealed.spec),
     signal.scope,
     json(signal.model),
     nextAt,
@@ -29,27 +34,33 @@ function addParams({ signal, nextAt, cursor, hook }: Extract<SignalChange, { op:
   ];
 }
 
-function setParams({ signalId, revision, fields, nextAt }: Extract<SignalChange, { op: "set" }>) {
+async function setParams(store: Store, change: Extract<SignalChange, { op: "set" }>) {
+  const { personId, signalId, revision, fields, nextAt } = change;
+  const sealed = await sealFields(store, personId, fields);
+
   return [
     signalId,
     json(Object.keys(fields)),
     revision,
-    fields.title ?? null,
-    fields.summary ?? null,
-    fields.instruction ?? null,
-    json(fields.spec),
+    sealed.title,
+    sealed.summary,
+    sealed.instruction,
+    json(sealed.spec),
     fields.scope ?? null,
     json(fields.model),
     nextAt,
   ];
 }
 
-export function signalStatement(change: SignalChange): { statement: string; params: unknown[] } {
+export async function signalStatement(
+  store: Store,
+  change: SignalChange,
+): Promise<{ statement: string; params: unknown[] }> {
   switch (change.op) {
     case "add":
-      return { statement: addStatement, params: addParams(change) };
+      return { statement: addStatement, params: await addParams(store, change) };
     case "set":
-      return { statement: setStatement, params: setParams(change) };
+      return { statement: setStatement, params: await setParams(store, change) };
     case "resume":
       return {
         statement: resumeStatement,
@@ -60,6 +71,7 @@ export function signalStatement(change: SignalChange): { statement: string; para
           change.nextAt,
           json(change.cursor),
           change.lateId,
+          await store.vault.seal(change.personId, ""),
         ],
       };
     case "rotate":

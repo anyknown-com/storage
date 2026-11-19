@@ -1,9 +1,12 @@
-import type { Query } from "../../query";
+import type { Store } from "../../store";
 import { lostSeqRace } from "../../thread/lost-seq-race";
+import { openRow } from "../../thread/open-row";
 import { columns as rowColumns, type ThreadRow } from "../../thread/row";
+import { sealBody } from "../../thread/seal-body";
 import { next, withReplay } from "../apply-signal/with-replay";
 import type { SignalKey } from "../fire/fire-signal";
 import { json, signalOf, type JsonSignal } from "../fire/json";
+import { openSignal, sealValue } from "../sealed";
 import {
   columns,
   type SignalFailing,
@@ -75,29 +78,32 @@ const statement = withReplay(
 );
 
 export async function reportSignal(
-  query: Query,
+  store: Store,
   row: ReportRow,
   signal: SignalKey & Pick<StoredSignal, "handledSeq">,
   fields: ReportFields,
 ): Promise<Reported | null> {
+  const { personId } = signal;
+  const body = await sealBody(store, personId, "report", row.body);
+
   const params = [
-    signal.personId,
+    personId,
     row.id,
     row.runId ?? null,
     row.model ?? null,
     signal.id,
     signal.handledSeq,
-    json(row.body),
+    json(body),
     fields.handled,
-    json(fields.failing),
+    json(await sealValue(store, personId, fields.failing)),
     fields.retryAt,
     json(Object.keys(fields)),
-    json(fields.watch),
+    json(await sealValue(store, personId, fields.watch)),
     fields.nextAt ?? null,
   ];
 
-  const [written] = await query<Written>(statement, params).catch((error: unknown) => {
-    if (lostSeqRace(error)) return query<Written>(statement, params);
+  const [written] = await store.query<Written>(statement, params).catch((error: unknown) => {
+    if (lostSeqRace(error)) return store.query<Written>(statement, params);
 
     throw error;
   });
@@ -106,5 +112,8 @@ export async function reportSignal(
 
   const { signal: stored, late: _, ...reported } = written;
 
-  return { row: reported, signal: signalOf(stored) };
+  return {
+    row: await openRow(store, personId, reported),
+    signal: await openSignal(store, personId, signalOf(stored)),
+  };
 }

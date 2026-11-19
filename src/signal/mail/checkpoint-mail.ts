@@ -1,9 +1,12 @@
-import type { Query } from "../../query";
+import type { Store } from "../../store";
 import { lostSeqRace } from "../../thread/lost-seq-race";
+import { openRows } from "../../thread/open-rows";
 import { columns as rowColumns, type ThreadRow } from "../../thread/row";
+import { sealBody } from "../../thread/seal-body";
 import { next } from "../apply-signal/with-replay";
 import { json, rowOf, type JsonRow } from "../fire/json";
 import type { FireRow, SignalKey } from "../fire/fire-signal";
+import { openSignal } from "../sealed";
 import { columns, type SignalCursor, type StoredSignal } from "../signal";
 
 export type Checkpoint = { fires: ThreadRow[]; signal: StoredSignal };
@@ -41,17 +44,23 @@ const statement = `with target as (
   from updated as u`;
 
 export async function checkpointMail(
-  query: Query,
+  store: Store,
   rows: FireRow[],
   signal: SignalKey,
   base: SignalCursor | null,
   cursor: SignalCursor,
   nextAt: Date | null,
 ): Promise<Checkpoint | null> {
-  const params = [signal.personId, signal.id, json(rows), json(base), json(cursor), nextAt];
+  const { personId } = signal;
 
-  const [written] = await query<Written>(statement, params).catch((error: unknown) => {
-    if (lostSeqRace(error)) return query<Written>(statement, params);
+  const sealed = await Promise.all(
+    rows.map(async ({ id, body }) => ({ id, body: await sealBody(store, personId, "fire", body) })),
+  );
+
+  const params = [personId, signal.id, json(sealed), json(base), json(cursor), nextAt];
+
+  const [written] = await store.query<Written>(statement, params).catch((error: unknown) => {
+    if (lostSeqRace(error)) return store.query<Written>(statement, params);
 
     throw error;
   });
@@ -60,5 +69,8 @@ export async function checkpointMail(
 
   const { fires, ...stored } = written;
 
-  return { fires: fires.map(rowOf), signal: stored };
+  return {
+    fires: await openRows(store, personId, fires.map(rowOf)),
+    signal: await openSignal(store, personId, stored),
+  };
 }
