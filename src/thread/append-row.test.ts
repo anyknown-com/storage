@@ -5,8 +5,10 @@ import { pgWireQuery } from "../pg-wire-query";
 import { newFile } from "../file/fixture";
 import { insertFile } from "../file/insert-file";
 import type { Query } from "../query";
+import { markDeleting } from "../person-plan/mark-deleting";
 import { appendRow } from "./append-row";
 import { readRows } from "./read-rows";
+import type { ThreadRow } from "./row";
 
 const ann = "00000000-0000-0000-0000-000000000001";
 const bob = "00000000-0000-0000-0000-000000000002";
@@ -34,6 +36,14 @@ function input(personId: string, id: string, text = "hi") {
   return { personId, id, kind: "input" as const, body: { text } };
 }
 
+async function storedRow(appended: Promise<ThreadRow | "deleting">) {
+  const row = await appended;
+
+  if (row === "deleting") throw new Error("refused while deleting");
+
+  return row;
+}
+
 async function inputSeqs(query: Query) {
   return query<{ id: string; inputSeq: number | null }>(
     `select id, input_seq::int as "inputSeq" from file order by person_id, id`,
@@ -59,7 +69,7 @@ const reportRef = {
 };
 
 async function anotherWriterCommitsFirst(query: Query) {
-  const { seq } = await appendRow(query, input(ann, crypto.randomUUID()));
+  const { seq } = await storedRow(appendRow(query, input(ann, crypto.randomUUID())));
 
   await query("insert into thread (person_id, seq, id, kind, body) values ($1, $2, $3, $4, $5)", [
     ann,
@@ -108,7 +118,7 @@ describe("appendRow", () => {
       model: "fake",
       body: { text: "two" },
     });
-    const row = await appendRow(query, input(ann, third, "three"));
+    const row = await storedRow(appendRow(query, input(ann, third, "three")));
 
     expect(row).toMatchObject({ personId: ann, seq: 3, id: third, kind: "input", itemId: null });
     expect(row.createdAt).toBeInstanceOf(Date);
@@ -144,7 +154,7 @@ describe("appendRow", () => {
 
     await appendRow(query, input(ann, first));
     await appendRow(query, input(ann, second));
-    const row = await appendRow(query, input(bob, first));
+    const row = await storedRow(appendRow(query, input(bob, first)));
 
     expect(row.seq).toBe(1);
     expect((await readRows(query, bob, 0)).map(({ id }) => id)).toEqual([first]);
@@ -153,7 +163,7 @@ describe("appendRow", () => {
   it("retries once when another writer takes the same seq", async () => {
     const query = await database();
 
-    const row = await appendRow(racing(query, 1), input(ann, first));
+    const row = await storedRow(appendRow(racing(query, 1), input(ann, first)));
 
     expect(row.seq).toBe(2);
     expect((await readRows(query, ann, 0)).map(({ seq }) => seq)).toEqual([1, 2]);
@@ -215,5 +225,44 @@ describe("appendRow", () => {
       { id: photo, inputSeq: 1 },
       { id: report, inputSeq: null },
     ]);
+  });
+
+  it("stores no input and says deleting while the person is marked deleting", async () => {
+    const query = await database();
+
+    await insertFile(query, newFile(photo));
+    await markDeleting(query, ann);
+
+    expect(await appendRow(query, input(ann, first))).toBe("deleting");
+    expect(await appendRow(query, input(ann, second), [photo])).toBe("deleting");
+    expect(await readRows(query, ann, 0)).toEqual([]);
+    expect(await inputSeqs(query)).toEqual([{ id: photo, inputSeq: null }]);
+  });
+
+  it("still stores rows that are not input while the person is marked deleting", async () => {
+    const query = await database();
+
+    await markDeleting(query, ann);
+
+    const row = await appendRow(query, {
+      personId: ann,
+      id: first,
+      kind: "response",
+      runId: second,
+      model: "fake",
+      body: { text: "done" },
+    });
+
+    expect(row).toMatchObject({ seq: 1, kind: "response" });
+    expect((await readRows(query, ann, 0)).map(({ id }) => id)).toEqual([first]);
+  });
+
+  it("stores inputs of a person who is not marked when another person is", async () => {
+    const query = await database();
+
+    await markDeleting(query, bob);
+
+    expect(await appendRow(query, input(ann, first))).toMatchObject({ seq: 1, kind: "input" });
+    expect((await readRows(query, ann, 0)).map(({ id }) => id)).toEqual([first]);
   });
 });

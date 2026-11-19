@@ -1,8 +1,13 @@
 import type { Query } from "../query";
 import { lostSeqRace } from "./lost-seq-race";
-import { columns, type NewThreadRow, type ThreadRow } from "./row";
+import { columns, type NewThreadRow, type ThreadKind, type ThreadRow } from "./row";
 
-const insert = `with listed as (
+// a person marked deleting gets no new input; rows of runs in flight still land
+const insert = `with open as (
+    select $3 <> 'input' or not exists (
+      select 1 from person where id = $1 and deleting_at is not null) as ok
+  ),
+  listed as (
     select id, name, media_type, size, width, height, input_seq from file
     where person_id = $1 and id = any($8::uuid[])
   ),
@@ -23,7 +28,7 @@ const insert = `with listed as (
     select $1, (select coalesce(max(seq), 0) + 1 from thread where person_id = $1), $2, $3, $4, $5,
       $6, case when cardinality($8::uuid[]) = 0 then $7::jsonb
         else $7::jsonb || jsonb_build_object('files', (select files from refs)) end
-    where (select ok from allowed)
+    where (select ok from allowed) and (select ok from open)
     on conflict (person_id, id) do nothing
     returning ${columns}
   ),
@@ -31,23 +36,32 @@ const insert = `with listed as (
     update file set input_seq = inserted.seq from inserted
     where file.person_id = $1 and file.id = any($8::uuid[])
   )
-  select * from inserted
-  union all
-  select ${columns} from thread where person_id = $1 and id = $2 and (select ok from allowed)`;
+  select r.*, o.ok as open from open as o left join (
+    select * from inserted
+    union all
+    select ${columns} from thread where person_id = $1 and id = $2 and (select ok from allowed)
+  ) as r on true`;
 
-export async function appendRow(query: Query, row: NewThreadRow): Promise<ThreadRow>;
+type Stored = { [Key in keyof ThreadRow]: ThreadRow[Key] | null } & { open: boolean };
+
+export async function appendRow(
+  query: Query,
+  row: NewThreadRow & { kind: Exclude<ThreadKind, "input"> },
+): Promise<ThreadRow>;
+
+export async function appendRow(query: Query, row: NewThreadRow): Promise<ThreadRow | "deleting">;
 
 export async function appendRow(
   query: Query,
   row: NewThreadRow,
   fileIds: string[],
-): Promise<ThreadRow | "unknown-file">;
+): Promise<ThreadRow | "unknown-file" | "deleting">;
 
 export async function appendRow(
   query: Query,
   row: NewThreadRow,
   fileIds: string[] = [],
-): Promise<ThreadRow | "unknown-file"> {
+): Promise<ThreadRow | "unknown-file" | "deleting"> {
   const params = [
     row.personId,
     row.id,
@@ -59,11 +73,13 @@ export async function appendRow(
     fileIds,
   ];
 
-  const [stored] = await query<ThreadRow>(insert, params).catch((error: unknown) => {
-    if (lostSeqRace(error)) return query<ThreadRow>(insert, params);
+  const [{ open, ...stored }] = await query<Stored>(insert, params).catch((error: unknown) => {
+    if (lostSeqRace(error)) return query<Stored>(insert, params);
 
     throw error;
   });
 
-  return stored ?? "unknown-file";
+  if (stored.id !== null) return stored as ThreadRow;
+
+  return open ? "unknown-file" : "deleting";
 }
