@@ -5,9 +5,9 @@ import { readWorkspace } from "./read-workspace";
 
 describe("insertWorkspace", () => {
   it("stores a new workspace with a revision", async () => {
-    const query = await database();
+    const store = await database();
 
-    expect(await insertWorkspace(query, emptyRow)).toEqual({
+    expect(await insertWorkspace(store, emptyRow)).toEqual({
       scope: goal,
       backup: null,
       repo: null,
@@ -19,12 +19,12 @@ describe("insertWorkspace", () => {
   });
 
   it("returns null and changes nothing when the scope has a workspace", async () => {
-    const query = await database();
-    const stored = await insertWorkspace(query, emptyRow);
+    const store = await database();
+    const stored = await insertWorkspace(store, emptyRow);
 
-    expect(await insertWorkspace(query, openedRow)).toBeNull();
-    expect(await readWorkspace(query, ann, goal)).toEqual(stored);
-    expect(await insertWorkspace(query, { ...openedRow, personId: bob })).toMatchObject({
+    expect(await insertWorkspace(store, openedRow)).toBeNull();
+    expect(await readWorkspace(store, ann, goal)).toEqual(stored);
+    expect(await insertWorkspace(store, { ...openedRow, personId: bob })).toMatchObject({
       backup: openedRow.backup,
     });
   });

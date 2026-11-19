@@ -1,6 +1,8 @@
-import type { Query } from "../query";
+import { clearPathsOf, type Json, openWalk, sealInventory, sealWalk } from "../seal";
+import type { Store } from "../store";
 import { lostSeqRace } from "../thread/lost-seq-race";
 import { columns as rowColumns, type NewThreadRow, type ThreadRow } from "../thread/row";
+import { openWorkspace } from "./open-workspace";
 import { rowParams } from "./row-params";
 import {
   columns,
@@ -29,24 +31,31 @@ type Committed = ThreadRow & {
 };
 
 export async function commitWorkspaceAction(
-  query: Query,
+  store: Store,
   workspace: WorkspaceRow,
   base: string,
   row: Omit<NewThreadRow, "personId">,
 ): Promise<WorkspaceCommit | null> {
+  const { personId } = workspace;
+  const bodyPaths = clearPathsOf(sealInventory.thread.body, row.kind);
+
+  const body = await sealWalk(row.body as Json, bodyPaths, (value) =>
+    store.vault.seal(personId, value),
+  );
+
   const params = [
-    ...rowParams(workspace),
+    ...(await rowParams(store, workspace)),
     base,
     row.id,
     row.kind,
     row.itemId ?? null,
     row.runId ?? null,
     row.model ?? null,
-    JSON.stringify(row.body),
+    JSON.stringify(body),
   ];
 
-  const [committed] = await query<Committed>(commit, params).catch((error: unknown) => {
-    if (lostSeqRace(error)) return query<Committed>(commit, params);
+  const [committed] = await store.query<Committed>(commit, params).catch((error: unknown) => {
+    if (lostSeqRace(error)) return store.query<Committed>(commit, params);
 
     throw error;
   });
@@ -55,5 +64,16 @@ export async function commitWorkspaceAction(
 
   const { workspace: stored, ...added } = committed;
 
-  return { workspace: { ...stored, updatedAt: new Date(stored.updatedAt) }, row: added };
+  return {
+    workspace: await openWorkspace(store, personId, {
+      ...stored,
+      updatedAt: new Date(stored.updatedAt),
+    }),
+    row: {
+      ...added,
+      body: await openWalk(added.body as Json, bodyPaths, (token) =>
+        store.vault.open(personId, token),
+      ),
+    },
+  };
 }

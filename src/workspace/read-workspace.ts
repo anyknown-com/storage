@@ -1,14 +1,15 @@
-import type { Query } from "../query";
+import type { Store } from "../store";
+import { openWorkspace } from "./open-workspace";
 import { columns, type StoredWorkspace } from "./workspace";
 
 const select = `select ${columns} from workspace where person_id = $1 and scope = $2`;
 
 export async function readWorkspace(
-  query: Query,
+  store: Store,
   personId: string,
   scope: string,
 ): Promise<StoredWorkspace | null> {
-  const [stored] = await query<StoredWorkspace>(select, [personId, scope]);
+  const [stored] = await store.query<StoredWorkspace>(select, [personId, scope]);
 
-  return stored ?? null;
+  return stored ? openWorkspace(store, personId, stored) : null;
 }
