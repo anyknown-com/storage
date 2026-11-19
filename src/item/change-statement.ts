@@ -1,3 +1,5 @@
+import type { Json } from "../seal";
+import type { Store } from "../store";
 import { columns as rowColumns } from "../thread/row";
 import { columns as itemColumns, type ItemChange } from "./item";
 
@@ -25,10 +27,11 @@ const ctes = `with next as (
       jsonb_build_object('op', $18::text, 'by', $19::text, 'input', $20::int,
         'fields', to_jsonb($21::text[]), 'item', jsonb_build_object('id', n.id,
           'parentId', n.parent_id, 'goal', n.goal, 'title', n.title,
-          'doneDefinition', n.done_definition, 'owner', n.owner, 'state', n.state,
-          'priority', n.priority, 'startDate', n.start_date, 'dueDate', n.due_date,
-          'expireDate', n.expire_date, 'said', to_jsonb(n.said), 'rank', n.rank,
-          'origin', n.origin, 'stateAt', n.state_at, 'createdAt', n.created_at))
+          'doneDefinition', coalesce(n.done_definition, $24::text), 'owner', n.owner,
+          'state', n.state, 'priority', n.priority, 'startDate', n.start_date,
+          'dueDate', n.due_date, 'expireDate', n.expire_date, 'said', to_jsonb(n.said),
+          'rank', n.rank, 'origin', coalesce(n.origin, to_jsonb($24::text)),
+          'stateAt', n.state_at, 'createdAt', n.created_at))
         || case when $22::text is null then '{}'::jsonb
           else jsonb_build_object('proof', $22::text) end
     from next as n
@@ -51,18 +54,12 @@ const ctes = `with next as (
     returning ${itemColumns}
   )`;
 
-export function changeStatement({
-  personId,
-  rowId,
-  runId,
-  model,
-  op,
-  by,
-  input,
-  fields,
-  item,
-  proof,
-}: ItemChange): { ctes: string; params: unknown[] } {
+export async function changeStatement(
+  store: Store,
+  { personId, rowId, runId, model, op, by, input, fields, item, proof }: ItemChange,
+): Promise<{ ctes: string; params: unknown[] }> {
+  const seal = (value: Json) => store.vault.seal(personId, value);
+
   const params = [
     personId,
     rowId,
@@ -71,8 +68,8 @@ export function changeStatement({
     model ?? null,
     item.parentId,
     item.goal,
-    item.title,
-    item.doneDefinition,
+    await seal(item.title),
+    item.doneDefinition === null ? null : await seal(item.doneDefinition),
     item.owner,
     item.state,
     item.priority,
@@ -85,8 +82,9 @@ export function changeStatement({
     by,
     input,
     fields,
-    proof ?? null,
-    item.origin ?? null,
+    proof === undefined ? null : await seal(proof),
+    item.origin ? JSON.stringify(await seal(item.origin)) : null,
+    await seal(null),
   ];
 
   return { ctes, params };
