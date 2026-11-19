@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ann, attach, database, newFile } from "./fixture";
-import { insertFile } from "./insert-file";
+import { ann, attach, database, newFile, storeFile } from "./fixture";
 import { readSentFiles } from "./read-sent-files";
 
 const ids = [1, 2, 3, 4, 5].map((n) => `00000000-0000-0000-0000-0000000000f${n}`);
@@ -9,7 +8,7 @@ describe("readSentFiles", () => {
   it("pages sent files newest first by before, without free files", async () => {
     const query = await database();
 
-    for (const id of ids) await insertFile(query, newFile(id));
+    for (const id of ids) await storeFile(query, newFile(id));
 
     await attach(query, 1, [ids[0]]);
     await attach(query, 2, [ids[1], ids[2]]);

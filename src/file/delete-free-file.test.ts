@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { deleteFreeFile } from "./delete-free-file";
-import { ann, attach, bob, database, newFile } from "./fixture";
-import { insertFile } from "./insert-file";
+import { ann, attach, bob, database, newFile, storeFile } from "./fixture";
 import { readFile } from "./read-file";
 
 const free = "00000000-0000-0000-0000-0000000000f1";
@@ -12,7 +11,7 @@ describe("deleteFreeFile", () => {
   it("deletes a free file and returns its key", async () => {
     const query = await database();
 
-    await insertFile(query, newFile(free));
+    await storeFile(query, newFile(free));
 
     expect(await deleteFreeFile(query, ann, free)).toEqual({ key: `${ann}/${free}/attempt-1` });
     expect(await readFile(query, ann, free)).toBeNull();
@@ -21,7 +20,7 @@ describe("deleteFreeFile", () => {
   it("refuses an attached file and keeps it", async () => {
     const query = await database();
 
-    await insertFile(query, newFile(sent));
+    await storeFile(query, newFile(sent));
     await attach(query, 1, [sent]);
 
     expect(await deleteFreeFile(query, ann, sent)).toBe("attached");
@@ -31,7 +30,7 @@ describe("deleteFreeFile", () => {
   it("refuses a file of a memory and keeps it", async () => {
     const query = await database();
 
-    await insertFile(query, newFile(free));
+    await storeFile(query, newFile(free));
     await attach(query, 1, []);
     await query(
       `insert into memory (person_id, id, read, title, source, scope_by, read_by, state, seq)
@@ -50,7 +49,7 @@ describe("deleteFreeFile", () => {
   it("tells none for an unknown or foreign id", async () => {
     const query = await database();
 
-    await insertFile(query, newFile(free));
+    await storeFile(query, newFile(free));
 
     expect(await deleteFreeFile(query, bob, free)).toBe("none");
     expect(await deleteFreeFile(query, ann, sent)).toBe("none");

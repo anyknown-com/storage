@@ -14,11 +14,18 @@ export type SentFile = StoredFile & { inputSeq: number };
 
 export type NewFile = Omit<StoredFile, "inputSeq" | "createdAt"> & { personId: string };
 
-export type FileInsert = { file: StoredFile; won: boolean };
+export type FileInsert =
+  | { answer: "won" | "lost"; file: StoredFile }
+  | { answer: "gone" | "no-intent" };
 
 export type SentCursor = Pick<SentFile, "inputSeq" | "id">;
 
 export type FreeFileDelete = { key: string } | "attached" | "none";
 
+export type LostFile = { personId: string; id: string; lostAt: Date };
+
 export const columns = `id, name, key, media_type as "mediaType", size, width, height,
   input_seq::int as "inputSeq", created_at as "createdAt"`;
+
+export const scrubbed = `name = null, key = null, media_type = null, size = null, width = null,
+  height = null, purge_pending = true, purged_at = coalesce(file.purged_at, now())`;

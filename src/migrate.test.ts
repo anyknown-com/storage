@@ -127,6 +127,7 @@ describe("migrate", () => {
       "0020_app_slug_hold",
       "0021_app_version_shared_at",
       "0022_person_key",
+      "0023_file_markers",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(await query("select name from migration order by name")).toEqual([
@@ -147,6 +148,7 @@ describe("migrate", () => {
       { name: "0020_app_slug_hold" },
       { name: "0021_app_version_shared_at" },
       { name: "0022_person_key" },
+      { name: "0023_file_markers" },
     ]);
   });
 
@@ -172,6 +174,7 @@ describe("migrate", () => {
       "0020_app_slug_hold",
       "0021_app_version_shared_at",
       "0022_person_key",
+      "0023_file_markers",
     ]);
     expect(await migrate(query)).toEqual([]);
   });
@@ -197,6 +200,7 @@ describe("migrate", () => {
       "0020_app_slug_hold",
       "0021_app_version_shared_at",
       "0022_person_key",
+      "0023_file_markers",
     ]);
     expect(await migrate(query)).toEqual([]);
   });
@@ -220,6 +224,7 @@ describe("migrate", () => {
       "0020_app_slug_hold",
       "0021_app_version_shared_at",
       "0022_person_key",
+      "0023_file_markers",
     ]);
     expect(await query("select indexdef from pg_indexes where indexname = 'thread_kind'")).toEqual([
       { indexdef: "CREATE INDEX thread_kind ON public.thread USING btree (person_id, kind, seq)" },
@@ -242,6 +247,7 @@ describe("migrate", () => {
       "0020_app_slug_hold",
       "0021_app_version_shared_at",
       "0022_person_key",
+      "0023_file_markers",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_action'"),
@@ -268,6 +274,7 @@ describe("migrate", () => {
       "0020_app_slug_hold",
       "0021_app_version_shared_at",
       "0022_person_key",
+      "0023_file_markers",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_memory_opened'"),
@@ -292,6 +299,7 @@ describe("migrate", () => {
       "0020_app_slug_hold",
       "0021_app_version_shared_at",
       "0022_person_key",
+      "0023_file_markers",
     ]);
     expect(
       await query<{ table_name: string }>(
@@ -368,6 +376,7 @@ describe("migrate", () => {
       "0020_app_slug_hold",
       "0021_app_version_shared_at",
       "0022_person_key",
+      "0023_file_markers",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(
@@ -454,6 +463,25 @@ describe("migrate", () => {
     await use("auth", "proposed");
     await expect(use("auth", "sent")).rejects.toThrow(/pass_use_state_known/);
     await expect(use("provision", "proposed")).rejects.toThrow(/pass_use_with_for_provision/);
+  });
+
+  it("keeps a file empty exactly when purged, and a loss report only with a loss", async () => {
+    const query = await withPeople();
+
+    await query("insert into file (person_id, id, purged_at) values ($1, $2, now())", [ann, row]);
+    await expect(
+      query("insert into file (person_id, id) values ($1, $2)", [ann, other]),
+    ).rejects.toThrow(/file_purged_empty/);
+    await expect(
+      query(
+        `insert into file (person_id, id, name, key, media_type, size, purged_at)
+         values ($1, $2, 'a.txt', 'k', 'text/plain', 1, now())`,
+        [ann, other],
+      ),
+    ).rejects.toThrow(/file_purged_empty/);
+    await expect(
+      query("update file set lost_reported_at = now() where id = $1", [row]),
+    ).rejects.toThrow(/file_reported_lost/);
   });
 
   it("refuses negative usage, empty pending bytes and a takedown without a reason", async () => {

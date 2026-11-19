@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../app/create-app";
 import { flow, newApp, run } from "../../app/fixture";
-import { newFile } from "../../file/fixture";
-import { insertFile } from "../../file/insert-file";
+import { newFile, storeFile } from "../../file/fixture";
 import { applyMemory } from "../../memory/apply-memory/apply-memory";
 import { ann, bus, database, note } from "../../memory/apply-memory/fixture";
 import type { Query } from "../../query";
@@ -111,7 +110,7 @@ describe("purgeOne leaves no row that names the thing", () => {
       app: { appId: flow, version: 1, target },
     });
 
-    await insertFile(query, { ...newFile(shot), name: "畫面.png" });
+    await storeFile(query, { ...newFile(shot), name: "畫面.png" });
     await query("update file set input_seq = $2 where id = $1", [shot, fed]);
 
     expect(await removedBy(query, () => purgeOne(query, ann, "app", flow))).toEqual([

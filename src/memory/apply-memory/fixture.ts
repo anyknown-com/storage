@@ -1,6 +1,5 @@
 import { PGlite } from "@electric-sql/pglite";
-import { newFile } from "../../file/fixture";
-import { insertFile } from "../../file/insert-file";
+import { newFile, storeFile } from "../../file/fixture";
 import { migrate } from "../../migrate";
 import { pgWireQuery } from "../../pg-wire-query";
 import type { Query } from "../../query";
@@ -67,9 +66,9 @@ export async function database(): Promise<Query> {
        ($1, $3, true, 'anyknown 重來', 'person', 'doing', 'normal', 'a1', 2, now())`,
     [ann, goal, restart],
   );
-  await insertFile(query, { ...newFile(prompt), name: "prompt-template.md" });
-  await insertFile(query, { ...newFile(script), name: "check-agents.sh" });
-  await insertFile(query, newFile(foreign, bob));
+  await storeFile(query, { ...newFile(prompt), name: "prompt-template.md" });
+  await storeFile(query, { ...newFile(script), name: "check-agents.sh" });
+  await storeFile(query, newFile(foreign, bob));
 
   return query;
 }

@@ -88,14 +88,20 @@ export { deleteFreeFile } from "./file/delete-free-file";
 export type {
   FileInsert,
   FreeFileDelete,
+  LostFile,
   NewFile,
   SentCursor,
   SentFile,
   StoredFile,
 } from "./file/file";
 export { insertFile } from "./file/insert-file";
+export { markLost } from "./file/mark-lost";
+export { markLostReported } from "./file/mark-lost-reported";
 export { readFile } from "./file/read-file";
 export { readSentFiles } from "./file/read-sent-files";
+export { readUnreportedLost } from "./file/read-unreported-lost";
+export { scrubFile } from "./file/scrub-file";
+export { upsertPurged } from "./file/upsert-purged";
 export { applyChange } from "./item/apply-change";
 export { applyChangeWithRow } from "./item/apply-change-with-row";
 export type { Item, ItemChange, ItemOwner, ItemPriority, ItemState } from "./item/item";

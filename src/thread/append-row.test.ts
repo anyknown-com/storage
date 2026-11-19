@@ -2,8 +2,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { describe, expect, it } from "vitest";
 import { migrate } from "../migrate";
 import { pgWireQuery } from "../pg-wire-query";
-import { newFile } from "../file/fixture";
-import { insertFile } from "../file/insert-file";
+import { newFile, storeFile } from "../file/fixture";
 import type { Query } from "../query";
 import { markDeleting } from "../person-plan/mark-deleting";
 import { appendRow } from "./append-row";
@@ -180,8 +179,8 @@ describe("appendRow", () => {
     const query = await database();
 
     await appendRow(query, input(ann, first));
-    await insertFile(query, newFile(photo));
-    await insertFile(query, { ...newFile(report), ...reportRef, key: "k" });
+    await storeFile(query, newFile(photo));
+    await storeFile(query, { ...newFile(report), ...reportRef, key: "k" });
     const row = await appendRow(query, input(ann, second, "look"), [report, photo]);
 
     expect(row).toMatchObject({ seq: 2, body: { text: "look", files: [reportRef, photoRef] } });
@@ -194,8 +193,8 @@ describe("appendRow", () => {
   it("returns the stored row and changes nothing when an input with files is replayed", async () => {
     const query = await database();
 
-    await insertFile(query, newFile(photo));
-    await insertFile(query, newFile(report));
+    await storeFile(query, newFile(photo));
+    await storeFile(query, newFile(report));
     const stored = await appendRow(query, input(ann, first), [photo]);
 
     const again = await appendRow(query, input(ann, first, "resent"), [photo]);
@@ -213,8 +212,8 @@ describe("appendRow", () => {
   it("stores nothing and says unknown-file for a foreign, attached or missing file", async () => {
     const query = await database();
 
-    await insertFile(query, newFile(photo));
-    await insertFile(query, newFile(report, bob));
+    await storeFile(query, newFile(photo));
+    await storeFile(query, newFile(report, bob));
     await appendRow(query, input(ann, first), [photo]);
 
     expect(await appendRow(query, input(ann, second), [report])).toBe("unknown-file");
@@ -230,7 +229,7 @@ describe("appendRow", () => {
   it("stores no input and says deleting while the person is marked deleting", async () => {
     const query = await database();
 
-    await insertFile(query, newFile(photo));
+    await storeFile(query, newFile(photo));
     await markDeleting(query, ann);
 
     expect(await appendRow(query, input(ann, first))).toBe("deleting");

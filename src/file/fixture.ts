@@ -1,7 +1,8 @@
 import { PGlite } from "@electric-sql/pglite";
 import { migrate } from "../migrate";
 import type { Query } from "../query";
-import type { NewFile } from "./file";
+import type { NewFile, StoredFile } from "./file";
+import { insertFile } from "./insert-file";
 
 export const ann = "00000000-0000-0000-0000-000000000001";
 
@@ -47,4 +48,32 @@ export async function attach(query: Query, seq: number, ids: string[]) {
     seq,
     ids,
   ]);
+}
+
+export async function intend(query: Query, file: NewFile): Promise<void> {
+  await query("insert into pending_bytes (person_id, key, bytes) values ($1, $2, $3)", [
+    file.personId,
+    file.key,
+    file.size,
+  ]);
+}
+
+export async function insertIntended(query: Query, file: NewFile) {
+  await intend(query, file);
+
+  return insertFile(query, file);
+}
+
+export async function storeFile(query: Query, file: NewFile): Promise<StoredFile> {
+  const inserted = await insertIntended(query, file);
+
+  if (inserted.answer !== "won") throw new Error(inserted.answer);
+
+  return inserted.file;
+}
+
+export async function intents(query: Query): Promise<string[]> {
+  const rows = await query<{ key: string }>("select key from pending_bytes order by key");
+
+  return rows.map(({ key }) => key);
 }
