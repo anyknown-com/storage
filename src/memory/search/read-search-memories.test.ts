@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Query } from "../../query";
 import type { Store } from "../../store";
 import { readRows } from "../../thread/read-rows";
 import { sealBody } from "../../thread/seal-body";
@@ -121,17 +122,23 @@ describe("readSearchMemories", () => {
     ]);
   });
 
-  it("reads 200 memories over 20,000 thread rows in under half a second", async () => {
+  it("reads 200 memories over 20,000 thread rows with two statements", async () => {
     const store = await database();
     const sealed = await store.vault.seal(ann, "通勤路線");
+    const statements: string[] = [];
+
+    const query: Query = (statement, params) => {
+      statements.push(statement);
+
+      return store.query(statement, params);
+    };
 
     await store.query(seedMemories, [ann, sealed, await store.vault.seal(ann, null)]);
     await store.query(seedUses, [ann]);
 
-    const start = performance.now();
-    const { memories } = await readSearchMemories(store, ann, 0);
+    const { memories } = await readSearchMemories({ ...store, query }, ann, 0);
 
-    expect(performance.now() - start).toBeLessThan(500);
+    expect(statements).toHaveLength(2);
     expect(memories.map(({ uses }) => uses)).toEqual(Array(200).fill(100));
   });
 });
