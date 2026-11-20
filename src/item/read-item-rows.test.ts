@@ -2,6 +2,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { migrate } from "../migrate";
 import type { Query } from "../query";
+import { isToken, type Json } from "../seal";
 import { expectSealed } from "../seal/expect-sealed";
 import type { Store } from "../store";
 import { appendRow } from "../thread/append-row";
@@ -15,11 +16,16 @@ const bob = "00000000-0000-0000-0000-000000000002";
 const house = "00000000-0000-0000-0000-0000000000b1";
 const piano = "00000000-0000-0000-0000-0000000000b2";
 
-async function database(): Promise<Store> {
+async function database(selected?: unknown[]): Promise<Store> {
   const db = new PGlite();
 
-  const query: Query = async <Row>(sql: string, params?: unknown[]) =>
-    (await db.query<Row>(sql, params)).rows;
+  const query: Query = async <Row>(sql: string, params?: unknown[]) => {
+    const rows = (await db.query<Row>(sql, params)).rows;
+
+    if (sql.includes("chunks")) selected?.push(...rows);
+
+    return rows;
+  };
 
   await migrate(query);
   await query("insert into person (id, email) values ($1, $2), ($3, $4)", [
@@ -69,6 +75,13 @@ function say(store: Store, personId: string, text: string, itemId?: string) {
     body: { text },
   });
 }
+
+const holdsAToken = (value: unknown): boolean =>
+  Array.isArray(value)
+    ? value.some(holdsAToken)
+    : typeof value === "object" && value !== null
+      ? Object.entries(value).some(([key, child]) => key !== "~" && holdsAToken(child))
+      : isToken(value as Json);
 
 describe("readItemRows", () => {
   it("returns the rows of the item and the inputs they name, each one time", async () => {
@@ -150,6 +163,31 @@ describe("readItemRows", () => {
     expect(rows.map(({ personId, seq }) => ({ personId, seq }))).toEqual([
       { personId: bob, seq: 1 },
       { personId: bob, seq: 2 },
+    ]);
+  });
+
+  it("sends a text of more than one chunk as its count", async () => {
+    const selected: unknown[] = [];
+    const store = await database(selected);
+
+    await applyChange(store, change(ann, house, null));
+    await say(store, ann, "寫長一點", house);
+    await appendRow(store, {
+      personId: ann,
+      id: crypto.randomUUID(),
+      kind: "response",
+      itemId: house,
+      body: { text: "word ".repeat(400_000), upTo: 1 },
+    });
+
+    const rows = await readItemRows(store, ann, house);
+    const stored = selected.find((row) => (row as { seq: number }).seq === 3) as { body: object };
+
+    expect(stored.body).toEqual({ upTo: 1, chunks: { text: 8 } });
+    expect(holdsAToken(stored.body)).toBe(false);
+    expect(rows.slice(1).map(({ body }) => body)).toEqual([
+      { text: "寫長一點" },
+      { upTo: 1, chunks: { text: 8 } },
     ]);
   });
 });

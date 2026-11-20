@@ -1,9 +1,10 @@
 import type { Store } from "../store";
-import { columns, type ThreadRow } from "../thread/row";
+import { chunkedColumns } from "../thread/chunked-body";
+import type { ThreadRow } from "../thread/row";
 import { openRows } from "../thread/open-rows";
 
 const select = `select * from (
-    select ${columns} from thread
+    select ${chunkedColumns} from thread
     where person_id = $1
       and ($3::bigint is null or seq < $3)
       and (item_id = $2 or kind = 'input' and seq in (
