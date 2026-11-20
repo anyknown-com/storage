@@ -1,32 +1,75 @@
+import { NotAChunkError } from "../../seal";
 import type { Store } from "../../store";
-import { openRows } from "../../thread/open-rows";
-import { columns, type ThreadRow } from "../../thread/row";
+import type { SearchChunk } from "./types";
 
 const rowCap = 10_000;
 
-const select = `select ${columns} from (
-    select *, sum(octet_length(body::text)) over (order by seq) as reach,
-      row_number() over (order by seq) as at
+const sliceChunks = 64;
+
+type StoredChunk = Omit<SearchChunk, "text"> & { token: string };
+
+const select = `select seq, kind, "createdAt", at, "of", token from (
+    select *, sum(octet_length(token)) over (order by seq, at) as reach,
+      row_number() over (order by seq, at) as n
     from (
-      select person_id, seq, id, kind, item_id, run_id, model, created_at,
-        case when body ? '~' then jsonb_build_object('~', body -> '~') else '{}'::jsonb end as body
-      from thread
-      where person_id = $1 and seq > $2 and ($3::int is null or seq <= $3)
-        and kind in ('input', 'response', 'result')
-      order by seq limit $5
-    ) as next
+      select next.seq::int as seq, next.kind, next.created_at as "createdAt",
+        (chunk.at - 1)::int as at, jsonb_array_length(next.text)::int as "of", chunk.token
+      from (
+        select seq, kind, created_at, body -> 'text' as text
+        from thread
+        where person_id = $1 and seq >= $2 and ($4::int is null or seq <= $4)
+          and kind in ('input', 'response', 'result')
+          and jsonb_typeof(body -> 'text') = 'array'
+        order by seq limit $6
+      ) as next
+      cross join lateral jsonb_array_elements_text(next.text) with ordinality as chunk(token, at)
+      where (next.seq, chunk.at - 1) > ($2, $3)
+    ) as chunks
   ) as page
-  where reach <= $4 or at = 1
-  order by seq`;
+  where reach <= $5 or n = 1
+  order by seq, at`;
+
+async function openChunk(
+  store: Store,
+  personId: string,
+  { token, ...chunk }: StoredChunk,
+): Promise<SearchChunk> {
+  const opened = await store.vault.open(personId, token).catch((cause: unknown) => {
+    throw new Error(`thread row ${chunk.seq} of person ${personId} does not open`, { cause });
+  });
+
+  if (!Array.isArray(opened) || opened.length !== 3) throw new NotAChunkError();
+
+  const [at, of, text] = opened;
+
+  if (at !== chunk.at || of !== chunk.of || typeof text !== "string") throw new NotAChunkError();
+
+  return { ...chunk, text };
+}
 
 export async function readSearchTexts(
   store: Store,
   personId: string,
-  afterSeq: number,
+  after: Pick<SearchChunk, "seq" | "at">,
   untilSeq: number | null,
   bytes: number,
-): Promise<ThreadRow[]> {
-  const rows = await store.query<ThreadRow>(select, [personId, afterSeq, untilSeq, bytes, rowCap]);
+): Promise<SearchChunk[]> {
+  const chunks = await store.query<StoredChunk>(select, [
+    personId,
+    after.seq,
+    after.at,
+    untilSeq,
+    bytes,
+    rowCap,
+  ]);
 
-  return openRows(store, personId, rows);
+  const opened: SearchChunk[] = [];
+
+  for (let at = 0; at < chunks.length; at += sliceChunks) {
+    const slice = chunks.slice(at, at + sliceChunks);
+
+    opened.push(...(await Promise.all(slice.map((chunk) => openChunk(store, personId, chunk)))));
+  }
+
+  return opened;
 }
