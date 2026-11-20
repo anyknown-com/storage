@@ -6,7 +6,9 @@ import { chunkLength, isToken, type Json } from "../seal";
 import type { Store } from "../store";
 import { appendRow } from "./append-row";
 import { checkedStore } from "./fixture";
+import { openRow } from "./open-row";
 import { readRow } from "./read-row";
+import { columns, type ThreadRow } from "./row";
 
 const ann = "00000000-0000-0000-0000-000000000001";
 const answer = "00000000-0000-0000-0000-0000000000a1";
@@ -44,7 +46,17 @@ describe("sealBody", () => {
     expect((stored.text as Json[]).every(isToken)).toBe(true);
     expect(isToken(stored["~"])).toBe(true);
     expect(stored.upTo).toBe(3);
-    expect((await readRow(store, ann, answer))?.body).toEqual(body);
+
+    const [row] = await store.query<ThreadRow>(`select ${columns} from thread where id = $1`, [
+      answer,
+    ]);
+
+    expect((await openRow(store, ann, row)).body).toEqual(body);
+    expect((await readRow(store, ann, answer))?.body).toEqual({
+      thinking: "why",
+      upTo: 3,
+      chunks: { text: 2 },
+    });
   });
 
   it("seals the text of a kind without apart paths into the rest", async () => {

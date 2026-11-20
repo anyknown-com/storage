@@ -278,6 +278,8 @@ export { readOpenQuestions } from "./thread/read-open-questions";
 export { readQuestions } from "./thread/read-questions";
 export { readRow } from "./thread/read-row";
 export { readRows } from "./thread/read-rows";
+export { readTextChunk, type RowText } from "./thread/read-text-chunk";
+export type { ChunkKey } from "./thread/chunked-body";
 export type { NewThreadRow, ThreadKind, ThreadRow } from "./thread/row";
 export { admitCap } from "./usage/admit-cap";
 export { admitUsage } from "./usage/admit-usage";

@@ -1,9 +1,10 @@
 import { frozenSeqs } from "../purge/frozen/frozen-seqs";
 import type { Store } from "../store";
+import { chunkedColumns } from "./chunked-body";
 import { openRows } from "./open-rows";
-import { columns, type ThreadKind, type ThreadRow } from "./row";
+import type { ThreadKind, ThreadRow } from "./row";
 
-const select = `select * from (select ${columns} from thread where person_id = $1 and seq < $2 and seq not in (${frozenSeqs}) and ($4::text[] is null or kind <> all($4)) order by seq desc limit $3) before order by seq`;
+const select = `select * from (select ${chunkedColumns} from thread where person_id = $1 and seq < $2 and seq not in (${frozenSeqs}) and ($4::text[] is null or kind <> all($4)) order by seq desc limit $3) before order by seq`;
 
 export async function readBefore(
   store: Store,
