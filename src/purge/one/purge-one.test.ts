@@ -15,6 +15,7 @@ import {
 } from "../../memory/apply-memory/fixture";
 import type { MemoryChange } from "../../memory/memory";
 import type { Query } from "../../query";
+import { createPurgeJob } from "../job/create-purge-job";
 import { append, holding, removedBy } from "./fixture";
 import { purgeOne } from "./purge-one";
 
@@ -41,6 +42,18 @@ async function addSignal(query: Query, personId: string) {
        'none', 'on', gen_random_uuid())`,
     [personId, orders],
   );
+}
+
+const empty = { keys: [], prefixes: [], appIds: [], workspaceScopes: [], authUserIds: [] };
+
+function fenced(query: Query, target: string) {
+  return createPurgeJob(query, {
+    personId: ann,
+    id: crypto.randomUUID(),
+    what: "memory",
+    target,
+    inventory: empty,
+  });
 }
 
 function appRow() {
@@ -99,6 +112,8 @@ describe("purgeOne", () => {
       { id: crypto.randomUUID() },
     );
 
+    await fenced(query, busBoth);
+
     expect(await removedBy(query, () => purgeOne(query, ann, "memory", busBoth))).toEqual([
       ...Array(2).fill("memory"),
       ...Array(4).fill("memory_file"),
@@ -117,6 +132,7 @@ describe("purgeOne", () => {
       { id: crypto.randomUUID() },
     );
 
+    await fenced(query, bus);
     await purgeOne(query, ann, "memory", bus);
 
     expect(await query("select id from memory where person_id = $1", [ann])).toEqual([]);

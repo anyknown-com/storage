@@ -20,7 +20,14 @@ export type NewPurgeJob = {
 
 export type FrozenRow = { id: string; seq: number };
 
-export type JobInventory = PurgeInventory & { frozenRows: FrozenRow[]; frozenFileIds: string[] };
+export type RevokedUpload = { key: string; uploadId: string };
+
+export type JobInventory = PurgeInventory & {
+  frozenRows: FrozenRow[];
+  frozenFileIds: string[];
+  frozenMemoryIds: string[];
+  revokedUploads: RevokedUpload[];
+};
 
 export type PurgeJob = Omit<NewPurgeJob, "inventory"> & {
   inventory: JobInventory;

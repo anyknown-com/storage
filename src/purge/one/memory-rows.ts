@@ -1,9 +1,10 @@
-export const memoryRows = `with recursive versions as (
-    select id, replaces from memory where person_id = $1 and id = $2::uuid
-    union
-    select m.id, m.replaces from memory as m join versions as v
-      on m.id = v.replaces or m.replaces = v.id
-    where m.person_id = $1
+// Deletes the versions the fence froze into the open job, by id.
+export const memoryRows = `with recursive fence as (
+    select inventory from purge_job
+    where person_id = $1 and what = 'memory' and target = $2::text and state = 'open'
+  ),
+  versions as (
+    select v::uuid as id from fence cross join jsonb_array_elements_text(inventory->'frozenMemoryIds') as v
   ),
   answers as (
     select a.body->>'question' as id from thread as a

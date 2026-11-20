@@ -93,6 +93,13 @@ describe("purgeOne leaves no row that names the thing", () => {
     await ask(store, "改掉只看 307", { proposal: proposal("replace", bus) });
     await ask(store, "記下來：每天喝水", { proposal: proposal("add", null, "每天喝水") });
 
+    await createPurgeJob(query, {
+      personId: ann,
+      id: crypto.randomUUID(),
+      what: "memory",
+      target: bus,
+      inventory: empty,
+    });
     await purgeOne(query, ann, "memory", bus);
 
     expect(await holding(store, "只看 307")).toEqual([]);
