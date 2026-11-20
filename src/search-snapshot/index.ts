@@ -13,6 +13,7 @@ export type {
   NewSearchSnapshot,
   SearchCounts,
   SearchEpochs,
+  SearchOver,
   SearchSnapshot,
   SnapshotKey,
 } from "./search-snapshot";
