@@ -14,9 +14,9 @@ import { readRows } from "./read-rows";
 const ann = "00000000-0000-0000-0000-000000000001";
 const long = "00000000-0000-0000-0000-0000000000a1";
 
-const longText = "word ".repeat(400_000);
+const longText = "word ".repeat(200_000);
 
-const longThought = "hmm ".repeat(500_000);
+const longThought = "hmm ".repeat(250_000);
 
 async function database(): Promise<{ store: Store; selected: unknown[] }> {
   const db = new PGlite();
@@ -89,21 +89,21 @@ describe("the thread readers", () => {
       expect(stored.body).toEqual({
         upTo: 1,
         thinking: [expect.any(String)],
-        chunks: { text: 8 },
+        chunks: { text: 4 },
       });
       expect(holdsAToken({ ...stored.body, thinking: null })).toBe(false);
       expect(rows.find((row) => row?.seq === 2)?.body).toEqual({
         upTo: 1,
         thinking: "想一下",
-        chunks: { text: 8 },
+        chunks: { text: 4 },
       });
     }
 
     expect((await readLatest(store, ann, 10)).map(({ body }) => body)).toEqual([
       { text: "寫長一點" },
-      { upTo: 1, thinking: "想一下", chunks: { text: 8 } },
+      { upTo: 1, thinking: "想一下", chunks: { text: 4 } },
       { text: "好" },
-      { stuck: false, chunks: { text: 8, thinking: 8 } },
+      { stuck: false, chunks: { text: 4, thinking: 4 } },
     ]);
   });
 
@@ -123,7 +123,7 @@ describe("the thread readers", () => {
 
       const stored = selected.find((row) => (row as { seq: number }).seq === 4) as { body: object };
 
-      expect(stored.body).toEqual({ stuck: false, chunks: { text: 8, thinking: 8 } });
+      expect(stored.body).toEqual({ stuck: false, chunks: { text: 4, thinking: 4 } });
       expect(holdsAToken(stored.body)).toBe(false);
     }
   });

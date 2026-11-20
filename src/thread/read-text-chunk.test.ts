@@ -12,7 +12,7 @@ import { readTextChunk } from "./read-text-chunk";
 const ann = "00000000-0000-0000-0000-000000000001";
 const bob = "00000000-0000-0000-0000-000000000002";
 
-const longText = "word ".repeat(400_000);
+const longText = "word ".repeat(200_000);
 
 async function database(): Promise<Store> {
   const db = new PGlite();
@@ -50,11 +50,11 @@ describe("readTextChunk", () => {
     const store = await database();
     const parts = [];
 
-    for (let at = 0; at < 8; at++) parts.push(await readTextChunk(store, ann, 1, "text", at));
+    for (let at = 0; at < 4; at++) parts.push(await readTextChunk(store, ann, 1, "text", at));
 
     expect(
       parts.map((part) => part && { seq: part.seq, key: part.key, at: part.at, of: part.of }),
-    ).toEqual([...Array(8).keys()].map((at) => ({ seq: 1, key: "text", at, of: 8 })));
+    ).toEqual([...Array(4).keys()].map((at) => ({ seq: 1, key: "text", at, of: 4 })));
     expect(parts.map((part) => part?.text).join("")).toBe(longText);
   });
 
@@ -62,10 +62,10 @@ describe("readTextChunk", () => {
     const store = await database();
     const parts = [];
 
-    for (let at = 0; at < 8; at++) parts.push(await readTextChunk(store, ann, 2, "thinking", at));
+    for (let at = 0; at < 4; at++) parts.push(await readTextChunk(store, ann, 2, "thinking", at));
 
     expect(parts.map((part) => part && { key: part.key, at: part.at, of: part.of })).toEqual(
-      [...Array(8).keys()].map((at) => ({ key: "thinking", at, of: 8 })),
+      [...Array(4).keys()].map((at) => ({ key: "thinking", at, of: 4 })),
     );
     expect(parts.map((part) => part?.text).join("")).toBe(longText);
     await expect(readTextChunk(store, ann, 1, "thinking", 0)).rejects.toThrow("no chunk 0");

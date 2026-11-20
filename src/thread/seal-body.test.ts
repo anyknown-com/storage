@@ -1,8 +1,8 @@
 import { PGlite } from "@electric-sql/pglite";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { migrate } from "../migrate";
 import { pgWireQuery } from "../pg-wire-query";
-import { chunkLength, isToken, type Json } from "../seal";
+import { chunkLength, isToken, type Json, textCutMarker, textLimit } from "../seal";
 import type { Store } from "../store";
 import { appendRow } from "./append-row";
 import { checkedStore } from "./fixture";
@@ -63,7 +63,7 @@ describe("sealBody", () => {
 
   it("stores a long thinking as chunks outside ~ and keeps a null thinking in ~", async () => {
     const store = await database();
-    const thinking = "word ".repeat(400_000);
+    const thinking = "word ".repeat(200_000);
     const long = { text: "好", thinking, stuck: false };
     const none = { text: "好", thinking: null, upTo: 3 };
 
@@ -73,7 +73,7 @@ describe("sealBody", () => {
     const storedLong = await storedBody(store, answer);
     const storedNone = await storedBody(store, note);
 
-    expect(storedLong.thinking).toHaveLength(8);
+    expect(storedLong.thinking).toHaveLength(4);
     expect((storedLong.thinking as Json[]).every(isToken)).toBe(true);
     expect(storedLong["~"]).toBeUndefined();
     expect(storedNone.thinking).toBeUndefined();
@@ -86,8 +86,74 @@ describe("sealBody", () => {
     expect((await readRow(store, ann, answer))?.body).toEqual({
       text: "好",
       stuck: false,
-      chunks: { thinking: 8 },
+      chunks: { thinking: 4 },
     });
+  });
+
+  it("cuts a 2,000,000-unit text and thinking to the limit with the marker and logs ids only", async () => {
+    const store = await database();
+    const long = "word ".repeat(400_000);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    await appendRow(store, {
+      personId: ann,
+      id: answer,
+      kind: "response",
+      body: { text: long, thinking: long, upTo: 3 },
+    });
+
+    const [row] = await store.query<ThreadRow>(`select ${columns} from thread where id = $1`, [
+      answer,
+    ]);
+
+    const { text, thinking, upTo } = (await openRow(store, ann, row)).body as Record<string, Json>;
+    const kept = long.slice(0, textLimit - textCutMarker.length) + textCutMarker;
+
+    expect(text).toHaveLength(textLimit);
+    expect(text).toBe(kept);
+    expect(thinking).toBe(kept);
+    expect(upTo).toBe(3);
+    expect(warn.mock.calls.map(([line]) => JSON.parse(String(line)))).toEqual([
+      { code: "text-cut-at-limit", personId: ann, kind: "response", key: "text" },
+      { code: "text-cut-at-limit", personId: ann, kind: "response", key: "thinking" },
+    ]);
+    warn.mockRestore();
+  });
+
+  it("does not split a surrogate pair at the cut", async () => {
+    const store = await database();
+    const end = textLimit - textCutMarker.length;
+    const text = `${"-".repeat(end - 1)}😀${"-".repeat(10)}`;
+
+    await appendRow(store, { personId: ann, id: answer, kind: "result", body: { text } });
+
+    const [row] = await store.query<ThreadRow>(`select ${columns} from thread where id = $1`, [
+      answer,
+    ]);
+
+    const stored = (await openRow(store, ann, row)).body as { text: string };
+
+    expect(stored.text).toBe(`${"-".repeat(end - 1)}${textCutMarker}`);
+    expect(/[\ud800-\udfff]/.test(stored.text)).toBe(false);
+  });
+
+  it("keeps a text at the limit and does not cut an input", async () => {
+    const store = await database();
+    const atLimit = "-".repeat(textLimit);
+    const over = "-".repeat(textLimit + 1);
+
+    await appendRow(store, {
+      personId: ann,
+      id: answer,
+      kind: "response",
+      body: { text: atLimit },
+    });
+    await appendRow(store, { personId: ann, id: note, kind: "input", body: { text: over } });
+
+    const rows = await store.query<ThreadRow>(`select ${columns} from thread order by seq`);
+
+    expect((await openRow(store, ann, rows[0])).body).toEqual({ text: atLimit });
+    expect((await openRow(store, ann, rows[1])).body).toEqual({ text: over });
   });
 
   it("seals the text of a kind without apart paths into the rest", async () => {

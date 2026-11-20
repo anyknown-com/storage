@@ -19,6 +19,8 @@ export {
   type PlainCut,
   sealChunks,
   textChunksOf,
+  textCutMarker,
+  textLimit,
 } from "./chunk";
 export { apartPathsOf } from "./apart-paths-of";
 export { clearPathsOf } from "./clear-paths-of";

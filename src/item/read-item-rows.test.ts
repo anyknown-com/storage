@@ -177,17 +177,17 @@ describe("readItemRows", () => {
       id: crypto.randomUUID(),
       kind: "response",
       itemId: house,
-      body: { text: "word ".repeat(400_000), upTo: 1 },
+      body: { text: "word ".repeat(200_000), upTo: 1 },
     });
 
     const rows = await readItemRows(store, ann, house);
     const stored = selected.find((row) => (row as { seq: number }).seq === 3) as { body: object };
 
-    expect(stored.body).toEqual({ upTo: 1, chunks: { text: 8 } });
+    expect(stored.body).toEqual({ upTo: 1, chunks: { text: 4 } });
     expect(holdsAToken(stored.body)).toBe(false);
     expect(rows.slice(1).map(({ body }) => body)).toEqual([
       { text: "寫長一點" },
-      { upTo: 1, chunks: { text: 8 } },
+      { upTo: 1, chunks: { text: 4 } },
     ]);
   });
 });

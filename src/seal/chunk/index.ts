@@ -1,4 +1,4 @@
-export { chunkLength } from "./constants";
+export { chunkLength, textCutMarker, textLimit } from "./constants";
 export { cutOf } from "./cut-of";
 export { NotAChunkError } from "./not-a-chunk-error";
 export { openChunks } from "./open-chunks";
