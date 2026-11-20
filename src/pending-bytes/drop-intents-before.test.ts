@@ -15,4 +15,17 @@ describe("dropIntentsBefore", () => {
 
     expect(await pending(query)).toEqual([{ key: "c", bytes: 1 }]);
   });
+
+  it("keeps an old intent that holds an upload id, whose abort is not confirmed yet", async () => {
+    const query = await database();
+
+    await query(
+      `insert into pending_bytes (person_id, key, bytes, made_at, upload_id)
+      values ($1, 'a', 1, '2026-01-01', 'u1')`,
+      [ann],
+    );
+    await dropIntentsBefore(query, new Date("2026-02-01"));
+
+    expect(await pending(query)).toEqual([{ key: "a", bytes: 1 }]);
+  });
 });
