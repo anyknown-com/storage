@@ -8,26 +8,34 @@ const sliceChunks = 64;
 
 type StoredChunk = Omit<SearchChunk, "text"> & { token: string };
 
-const select = `select seq, kind, "createdAt", at, "of", token from (
-    select *, sum(octet_length(token)) over (order by seq, at) as reach,
-      row_number() over (order by seq, at) as n
-    from (
-      select next.seq::int as seq, next.kind, next.created_at as "createdAt",
-        (chunk.at - 1)::int as at, jsonb_array_length(next.text)::int as "of", chunk.token
-      from (
-        select seq, kind, created_at, body -> 'text' as text
-        from thread
-        where person_id = $1 and seq >= $2 and ($4::int is null or seq <= $4)
+const select = `with recursive walk as (
+    select $2::int as seq, null::text as kind, null::timestamptz as "createdAt", $3::int as at,
+      null::int as "of", null::text as token, 0::bigint as reach, 0 as n,
+      (select count(*)::int from thread
+        where person_id = $1 and seq = $2 and ($4::int is null or seq <= $4)
           and kind in ('input', 'response', 'result')
-          and jsonb_typeof(body -> 'text') = 'array'
-        order by seq limit $6
-      ) as next
-      cross join lateral jsonb_array_elements_text(next.text) with ordinality as chunk(token, at)
-      where (next.seq, chunk.at - 1) > ($2, $3)
-    ) as chunks
-  ) as page
-  where reach <= $5 or n = 1
-  order by seq, at`;
+          and jsonb_typeof(body -> 'text') = 'array') as rows
+    union all
+    select next.seq, next.kind, next."createdAt", next.at, next."of", next.token,
+      walk.reach + octet_length(next.token), walk.n + 1, walk.rows + (next.seq <> walk.seq)::int
+    from walk
+    cross join lateral (
+      select row.seq::int as seq, row.kind, row.created_at as "createdAt", place.at,
+        jsonb_array_length(chunks.text)::int as "of", chunks.text ->> place.at as token
+      from thread as row
+      cross join lateral (select row.body -> 'text' as text offset 0) as chunks
+      cross join lateral (
+        select case when row.seq = walk.seq then walk.at + 1 else 0 end as at
+      ) as place
+      where row.person_id = $1 and row.seq >= walk.seq and ($4::int is null or row.seq <= $4)
+        and row.kind in ('input', 'response', 'result')
+        and jsonb_typeof(chunks.text) = 'array' and place.at < jsonb_array_length(chunks.text)
+      order by row.seq limit 1
+    ) as next
+    where (walk.n = 0 or walk.reach + octet_length(next.token) <= $5)
+      and walk.rows + (next.seq <> walk.seq)::int <= $6
+  )
+  select seq, kind, "createdAt", at, "of", token from walk where n > 0 order by seq, at`;
 
 async function openChunk(
   store: Store,

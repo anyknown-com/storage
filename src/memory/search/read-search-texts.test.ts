@@ -14,6 +14,15 @@ async function row(store: Store, personId: string, kind: ThreadKind, body: unkno
   await appendRow(store, { personId, id: crypto.randomUUID(), kind, body });
 }
 
+type PlanNode = {
+  "Node Type": string;
+  Output: string[];
+  "Sort Space Used"?: number;
+  Plans?: PlanNode[];
+};
+
+const nodesOf = (node: PlanNode): PlanNode[] => [node, ...(node.Plans ?? []).flatMap(nodesOf)];
+
 const placesOf = (chunks: { seq: number; at: number; of: number }[]) =>
   chunks.map(({ seq, at, of }) => ({ seq, at, of }));
 
@@ -141,5 +150,35 @@ describe("readSearchTexts", () => {
 
     expect(pages).toEqual([0, 1, 2, 3].map((at) => [{ seq: 3, at, of: 4 }]));
     expect(read).toBe(text);
+  });
+
+  it("sorts only the chunk tokens it returns, never the text array of the row", async () => {
+    const store = await database();
+
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    await row(store, ann, "result", { text: "\u0001".repeat(1_000_000) });
+
+    const query = vi.spyOn(store, "query");
+    const page = await readSearchTexts(store, ann, { seq: 3, at: 0 }, null, 2 * megabyte);
+    const [sql, params] = query.mock.calls[0] ?? [];
+    const tokens: { token: string }[] = await query.mock.results[0]?.value;
+    const returned = tokens.reduce((sum, { token }) => sum + Buffer.byteLength(token), 0);
+
+    const [{ "QUERY PLAN": plan }] = await store.query<{ "QUERY PLAN": [{ Plan: PlanNode }] }>(
+      `explain (analyze, verbose, format json) ${sql}`,
+      params,
+    );
+
+    const sorts = nodesOf(plan[0].Plan).filter(({ "Node Type": type }) =>
+      ["Sort", "Incremental Sort", "WindowAgg"].includes(type),
+    );
+
+    expect(placesOf(page)).toEqual([{ seq: 3, at: 1, of: 4 }]);
+    expect(sorts.length).toBeGreaterThan(0);
+
+    for (const sort of sorts) {
+      expect(sort.Output.join()).not.toContain("body");
+      expect((sort["Sort Space Used"] ?? 0) * 1024).toBeLessThan(returned + 64 * 1024);
+    }
   });
 });
