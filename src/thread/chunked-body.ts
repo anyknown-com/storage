@@ -16,13 +16,35 @@ const longKeys = `select apart.key, case when jsonb_typeof(thread.body -> apart.
     where apart.kind = thread.kind`;
 
 // a key whose value is more than one token comes as its count in chunks, so pg never sends the tokens
-const chunkedBody = `coalesce((
+const chunkedBodyOf = (swapped: string) => `coalesce((
     select (thread.body - array_agg(long.key))
       || jsonb_build_object('chunks', jsonb_object_agg(long.key, long.parts))
     from (${longKeys}) as long
-    where long.parts > 1
+    where ${swapped}
     having count(*) > 0
   ), thread.body)`;
 
-export const chunkedColumns = `person_id as "personId", seq::int as seq, id, kind, item_id as "itemId",
-  run_id as "runId", model, ${chunkedBody} as body, created_at as "createdAt"`;
+const columnsOf = (
+  body: string,
+) => `person_id as "personId", seq::int as seq, id, kind, item_id as "itemId",
+  run_id as "runId", model, ${body} as body, created_at as "createdAt"`;
+
+export const chunkedColumns = columnsOf(chunkedBodyOf("long.parts > 1"));
+
+// a body alone over the page bytes comes with every apart key as its count, also a key of one token
+export const pagedColumns = (bytes: string) =>
+  columnsOf(
+    chunkedBodyOf(
+      `long.parts > 1 or (long.parts > 0 and octet_length(thread.body::text) > ${bytes})`,
+    ),
+  );
+
+// keeps rows in order while the running sum of their selected bodies is at most the page bytes, and always the first
+export const pageOf = (rows: string, order: string, bytes: string) => `select "personId", seq, id,
+    kind, "itemId", "runId", model, body, "createdAt"
+  from (
+    select *, sum(octet_length(body::text)) over (order by ${order}) as reach,
+      row_number() over (order by ${order}) as n
+    from (${rows}) as rows
+  ) as page
+  where ${bytes} is null or reach <= ${bytes} or n = 1`;

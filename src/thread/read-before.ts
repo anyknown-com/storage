@@ -1,10 +1,12 @@
 import { frozenSeqs } from "../purge/frozen/frozen-seqs";
 import type { Store } from "../store";
-import { chunkedColumns } from "./chunked-body";
+import { pagedColumns, pageOf } from "./chunked-body";
 import { openRows } from "./open-rows";
 import type { ThreadKind, ThreadRow } from "./row";
 
-const select = `select * from (select ${chunkedColumns} from thread where person_id = $1 and seq < $2 and seq not in (${frozenSeqs}) and ($4::text[] is null or kind <> all($4)) order by seq desc limit $3) before order by seq`;
+const before = `select ${pagedColumns("$5::bigint")} from thread where person_id = $1 and seq < $2 and seq not in (${frozenSeqs}) and ($4::text[] is null or kind <> all($4)) order by seq desc limit $3`;
+
+const select = `select * from (${pageOf(before, "seq desc", "$5::bigint")}) before order by seq`;
 
 export async function readBefore(
   store: Store,
@@ -12,8 +14,15 @@ export async function readBefore(
   beforeSeq: number,
   limit: number,
   except?: ThreadKind[],
+  bytes?: number,
 ): Promise<ThreadRow[]> {
-  const rows = await store.query<ThreadRow>(select, [personId, beforeSeq, limit, except ?? null]);
+  const rows = await store.query<ThreadRow>(select, [
+    personId,
+    beforeSeq,
+    limit,
+    except ?? null,
+    bytes ?? null,
+  ]);
 
   return openRows(store, personId, rows);
 }
