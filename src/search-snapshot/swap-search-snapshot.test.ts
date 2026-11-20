@@ -24,7 +24,7 @@ describe("swapSearchSnapshot", () => {
     const query = await database();
     const snapshot = await staged(query, 1);
 
-    await recordSearchOver(query, snapshot);
+    await recordSearchOver(query, { ...snapshot, purgeEpoch: 0 });
     await swapSearchSnapshot(query, snapshot, await readExportGate(query, ann));
 
     expect(await states(query)).toEqual([{ key: keyOf(1), state: "live" }]);

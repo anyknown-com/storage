@@ -13,13 +13,15 @@ export type SearchCounts = {
 
 export type NewSearchSnapshot = SearchCounts & { key: string; size: number };
 
+export type SearchOver = SearchCounts & { purgeEpoch: number };
+
 export type SearchSnapshot = { stagedAt: Date } & (
-  | (NewSearchSnapshot & { state: "live" })
-  | (SearchCounts & { state: "over"; key: null; size: null })
+  | (NewSearchSnapshot & { state: "live"; purgeEpoch: null })
+  | (SearchOver & { state: "over"; key: null; size: null })
 );
 
 export type SnapshotKey = { personId: string; key: string };
 
 export const columns = `person_id as "personId", key, to_seq::float8 as "toSeq", fingerprint,
   search_epoch as "searchEpoch", units::float8 as units, rows, size::float8 as size,
-  staged_at as "stagedAt", state`;
+  purge_epoch::int as "purgeEpoch", staged_at as "stagedAt", state`;

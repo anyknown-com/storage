@@ -152,6 +152,7 @@ export const sealInventory = {
     to_seq: "clear",
     fingerprint: "clear",
     search_epoch: "clear",
+    purge_epoch: "clear",
     units: "clear",
     rows: "clear",
     size: "clear",

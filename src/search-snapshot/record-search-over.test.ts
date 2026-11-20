@@ -10,13 +10,14 @@ describe("recordSearchOver", () => {
     const query = await database();
     const live = await staged(query, 1);
     const { key: _, size: __, ...counts } = await snapshotOf(query, 2);
+    const over = { ...counts, purgeEpoch: 3 };
 
     await swapSearchSnapshot(query, live, await readExportGate(query, ann));
-    await recordSearchOver(query, { ...counts, units: 50 });
-    await recordSearchOver(query, counts);
+    await recordSearchOver(query, { ...over, units: 50, purgeEpoch: 2 });
+    await recordSearchOver(query, over);
 
     expect(await readSearchSnapshot(query, ann)).toEqual({
-      ...counts,
+      ...over,
       key: null,
       size: null,
       state: "over",
