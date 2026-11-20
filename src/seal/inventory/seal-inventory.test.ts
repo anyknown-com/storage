@@ -36,6 +36,23 @@ describe("seal inventory coverage", () => {
     }
   });
 
+  it("declares apart paths only for walked kinds and never as clear paths", () => {
+    const misplaced = Object.entries(tables).flatMap(([table, columns]) =>
+      Object.entries(columns).flatMap(([column, rule]) => {
+        if (typeof rule === "string" || !("apart" in rule)) return [];
+
+        return Object.entries(rule.apart ?? {}).flatMap(([kind, apart]) =>
+          Object.keys(apart)
+            .filter((path) => !rule.walks[kind] || Object.hasOwn(rule.walks[kind], path))
+            .map((path) => `${table}.${column}.${kind}.${path}`),
+        );
+      }),
+    );
+
+    expect(misplaced).toEqual([]);
+    expect(Object.keys(sealInventory.thread.body.apart)).toEqual(["input", "response", "result"]);
+  });
+
   it("reports a new column without a declaration", async () => {
     const db = new PGlite();
     const query = pgWireQuery(db);

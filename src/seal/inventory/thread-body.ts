@@ -122,3 +122,11 @@ export const threadBody = {
     by: "createApp, publishVersion, shareVersion, restoreVersion write it",
   },
 } as const satisfies Record<string, StructuralPaths>;
+
+const chunked = { text: "readSearchTexts reads it one chunk at a time" };
+
+export const threadBodyApart = {
+  input: chunked,
+  response: chunked,
+  result: chunked,
+} as const satisfies Record<string, StructuralPaths>;

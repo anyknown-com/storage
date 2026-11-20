@@ -2,7 +2,7 @@ import type { TableSeal } from "../types";
 import { appTables } from "./app-tables";
 import { authTables } from "./auth-tables";
 import { passTables } from "./pass-tables";
-import { threadBody } from "./thread-body";
+import { threadBody, threadBodyApart } from "./thread-body";
 
 export const sealInventory = {
   ...appTables,
@@ -201,7 +201,7 @@ export const sealInventory = {
     item_id: "clear",
     run_id: "clear",
     model: "clear",
-    body: { walkBy: "kind", walks: threadBody },
+    body: { walkBy: "kind", walks: threadBody, apart: threadBodyApart },
     created_at: "clear",
   },
   usage: { owner: "clear", day: "clear", kind: "clear", amount: "clear" },

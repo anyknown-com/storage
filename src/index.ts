@@ -206,6 +206,7 @@ export { purgePerson } from "./purge/person/purge-person";
 export { UnreportedLossError } from "./purge/person/unreported-loss-error";
 export type { Query } from "./query";
 export {
+  apartPathsOf,
   clearPathsOf,
   type ColumnSeal,
   isToken,

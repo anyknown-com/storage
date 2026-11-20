@@ -20,6 +20,7 @@ export {
   sealChunks,
   textChunksOf,
 } from "./chunk";
+export { apartPathsOf } from "./apart-paths-of";
 export { clearPathsOf } from "./clear-paths-of";
 export { sealInventory } from "./inventory";
 export type { ColumnSeal, TableSeal, WalkedColumn } from "./types";
