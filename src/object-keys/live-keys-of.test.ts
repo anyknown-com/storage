@@ -75,6 +75,19 @@ describe("liveKeysOf", () => {
     ).toEqual([named]);
   });
 
+  it("answers a search snapshot key a row of the person names, in any state", async () => {
+    const query = await database();
+    const [named, unnamed] = [`${ann}/search/${attempt}`, `${ann}/search/${file}`];
+
+    await query(
+      `insert into search_snapshot (person_id, key, to_seq, fingerprint, search_epoch, units, rows, size, state)
+      select id, $2, 1, 'f1', search_epoch, 1, 1, 1, 'retired' from person where id = $1`,
+      [ann, named],
+    );
+
+    expect(await liveKeysOf(query, [named, unnamed])).toEqual([named]);
+  });
+
   it("answers an action's output key and a push manifest key an action or question names", async () => {
     const query = await database();
     const output = `actions/${ann}/${action}/${other}`;

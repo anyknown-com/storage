@@ -133,6 +133,7 @@ describe("migrate", () => {
       "0026_app_comment_text_sealed",
       "0027_app_slug_hold_outlives_person",
       "0029_purge_epoch",
+      "0030_search_snapshot",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(await query("select name from migration order by name")).toEqual([
@@ -159,6 +160,7 @@ describe("migrate", () => {
       { name: "0026_app_comment_text_sealed" },
       { name: "0027_app_slug_hold_outlives_person" },
       { name: "0029_purge_epoch" },
+      { name: "0030_search_snapshot" },
     ]);
   });
 
@@ -190,6 +192,7 @@ describe("migrate", () => {
       "0026_app_comment_text_sealed",
       "0027_app_slug_hold_outlives_person",
       "0029_purge_epoch",
+      "0030_search_snapshot",
     ]);
     expect(await migrate(query)).toEqual([]);
   });
@@ -221,6 +224,7 @@ describe("migrate", () => {
       "0026_app_comment_text_sealed",
       "0027_app_slug_hold_outlives_person",
       "0029_purge_epoch",
+      "0030_search_snapshot",
     ]);
     expect(await migrate(query)).toEqual([]);
   });
@@ -250,6 +254,7 @@ describe("migrate", () => {
       "0026_app_comment_text_sealed",
       "0027_app_slug_hold_outlives_person",
       "0029_purge_epoch",
+      "0030_search_snapshot",
     ]);
     expect(await query("select indexdef from pg_indexes where indexname = 'thread_kind'")).toEqual([
       { indexdef: "CREATE INDEX thread_kind ON public.thread USING btree (person_id, kind, seq)" },
@@ -278,6 +283,7 @@ describe("migrate", () => {
       "0026_app_comment_text_sealed",
       "0027_app_slug_hold_outlives_person",
       "0029_purge_epoch",
+      "0030_search_snapshot",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_action'"),
@@ -310,6 +316,7 @@ describe("migrate", () => {
       "0026_app_comment_text_sealed",
       "0027_app_slug_hold_outlives_person",
       "0029_purge_epoch",
+      "0030_search_snapshot",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_memory_opened'"),
@@ -340,6 +347,7 @@ describe("migrate", () => {
       "0026_app_comment_text_sealed",
       "0027_app_slug_hold_outlives_person",
       "0029_purge_epoch",
+      "0030_search_snapshot",
     ]);
     expect(
       await query<{ table_name: string }>(
@@ -373,6 +381,7 @@ describe("migrate", () => {
               "0020_app_slug_hold",
               "0027_app_slug_hold_outlives_person",
               "0029_purge_epoch",
+              "0030_search_snapshot",
             ].includes(name),
         ),
     );
@@ -384,6 +393,7 @@ describe("migrate", () => {
       "0020_app_slug_hold",
       "0027_app_slug_hold_outlives_person",
       "0029_purge_epoch",
+      "0030_search_snapshot",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(
@@ -431,6 +441,7 @@ describe("migrate", () => {
       "0026_app_comment_text_sealed",
       "0027_app_slug_hold_outlives_person",
       "0029_purge_epoch",
+      "0030_search_snapshot",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(
@@ -571,6 +582,7 @@ describe("migrate", () => {
               "0020_app_slug_hold",
               "0027_app_slug_hold_outlives_person",
               "0029_purge_epoch",
+              "0030_search_snapshot",
             ].includes(name),
         ),
     );
@@ -582,6 +594,7 @@ describe("migrate", () => {
       "0020_app_slug_hold",
       "0027_app_slug_hold_outlives_person",
       "0029_purge_epoch",
+      "0030_search_snapshot",
     ]);
     expect(await migrate(query)).toEqual([]);
   });

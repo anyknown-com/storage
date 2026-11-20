@@ -139,6 +139,18 @@ export const sealInventory = {
     auth: "clear",
     created_at: "clear",
   },
+  search_snapshot: {
+    person_id: "clear",
+    key: "clear",
+    to_seq: "clear",
+    fingerprint: "clear",
+    search_epoch: "clear",
+    units: "clear",
+    rows: "clear",
+    size: "clear",
+    staged_at: "clear",
+    state: "clear",
+  },
   setting: {
     person_id: "clear",
     name: "clear",

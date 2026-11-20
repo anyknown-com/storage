@@ -219,6 +219,7 @@ export {
   UnknownDataKeyError,
   type WalkedColumn,
 } from "./seal";
+export * from "./search-snapshot";
 export { readSettings } from "./setting/read-settings";
 export type { SettingWrite, StoredSetting } from "./setting/setting";
 export { applySignal } from "./signal/apply-signal/apply-signal";

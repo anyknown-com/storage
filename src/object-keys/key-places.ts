@@ -38,6 +38,11 @@ export const keyPlaces = {
           and q.body->'action'->'args'->>'app' = k.part[2]
           and ${holdsBlob("q.body->'action'->'args'->'manifest'")} and ${isOpen})`,
   },
+  "search-snapshot": {
+    column: "search_snapshot.key",
+    names: `k.part[2] = 'search' and cardinality(k.part) = 3
+      and exists (select from search_snapshot as s where s.person_id = k.first_id and s.key = k.key)`,
+  },
   "workspace-backup": {
     column: "workspace.backup",
     names: `k.part[1] = 'workspaces'

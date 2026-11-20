@@ -31,6 +31,7 @@ export const ownershipInventory = {
   person_key: [{ kind: "person-id", column: "person_id" }],
   purge_job: [{ kind: "person-id", column: "person_id" }],
   push_subscription: [{ kind: "person-id", column: "person_id" }],
+  search_snapshot: [{ kind: "person-cascade", column: "person_id" }],
   session: [{ kind: "parent", column: "userId", table: "user", referencedColumn: "id" }],
   setting: [{ kind: "person-id", column: "person_id" }],
   signal: [{ kind: "person-id", column: "person_id" }],
