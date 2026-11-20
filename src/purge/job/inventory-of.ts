@@ -21,7 +21,9 @@ export async function inventoryOf(query: Query, personId: string): Promise<Purge
   if (!ids) return null;
 
   const prefixes = [
-    ...objectNamespaces.person.map((prefix) => prefix.replace("<personId>", personId)),
+    ...[...objectNamespaces.person, ...objectNamespaces.held].map((prefix) =>
+      prefix.replace("<personId>", personId),
+    ),
     ...ids.appIds.flatMap((appId) =>
       objectNamespaces.app.map((prefix) => prefix.replace("<appId>", appId)),
     ),

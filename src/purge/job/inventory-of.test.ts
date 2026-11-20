@@ -31,6 +31,7 @@ describe("inventoryOf", () => {
         `${ann}/`,
         `actions/${ann}/`,
         `workspaces/${ann}/`,
+        `claude/${ann}/`,
         `apps/${apps[0]}/`,
         `apps/${apps[1]}/`,
       ],
