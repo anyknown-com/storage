@@ -679,4 +679,14 @@ alter table connection add constraint connection_no_secret_only_claude_subscript
   );
 `,
   },
+  {
+    name: "0034_connection_paths",
+    sql: `alter table connection add column cloud boolean not null default true;
+
+alter table connection add column mac boolean not null default false;
+
+alter table connection add constraint connection_mac_only_claude_subscription
+  check (not mac or (provider = 'claude' and method = 'subscription'));
+`,
+  },
 ];

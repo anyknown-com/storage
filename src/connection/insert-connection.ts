@@ -3,8 +3,10 @@ import { columns, type ConnectionRow, type StoredConnection } from "./connection
 import { rowParams } from "./row-params";
 
 const insert = `insert into connection
-  (person_id, provider, method, secret, iv, key_id, hint, state, models, checked_at, revision)
-  values ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, gen_random_uuid())
+  (person_id, provider, method, secret, iv, key_id, hint, state, models, checked_at, cloud, mac,
+    revision)
+  values ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, coalesce($11::boolean, true),
+    coalesce($12::boolean, false), gen_random_uuid())
   on conflict (person_id, provider) do nothing
   returning ${columns}`;
 

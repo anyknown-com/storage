@@ -12,5 +12,7 @@ export function rowParams(row: ConnectionRow): unknown[] {
     row.state,
     JSON.stringify(row.models),
     row.checkedAt,
+    row.cloud ?? null,
+    row.mac ?? null,
   ];
 }

@@ -15,6 +15,8 @@ describe("insertConnection", () => {
       state: "ok",
       models: keyRow.models,
       checkedAt: keyRow.checkedAt,
+      cloud: true,
+      mac: false,
     });
   });
 
@@ -26,5 +28,24 @@ describe("insertConnection", () => {
     expect(await readConnections(store, ann)).toEqual([stored]);
     expect(await insertConnection(store, { ...keyRow, provider: "gemini" })).not.toBeNull();
     expect(await insertConnection(store, { ...keyRow, personId: bob })).not.toBeNull();
+  });
+
+  it("stores a Mac-only Claude subscription and refuses the Mac for a key row", async () => {
+    const store = await database();
+
+    const mac = {
+      ...keyRow,
+      method: "subscription" as const,
+      secret: null,
+      iv: null,
+      keyId: null,
+      cloud: false,
+      mac: true,
+    };
+
+    expect(await insertConnection(store, mac)).toMatchObject({ cloud: false, mac: true });
+    await expect(
+      insertConnection(store, { ...keyRow, provider: "gemini", mac: true }),
+    ).rejects.toThrow(/connection_mac_only_claude_subscription/);
   });
 });

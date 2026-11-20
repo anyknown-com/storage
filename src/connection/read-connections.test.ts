@@ -16,7 +16,9 @@ describe("readConnections", () => {
     expect(connections[0]).toEqual(stored);
     expect(Object.keys(connections[0] ?? {}).toSorted()).toEqual([
       "checkedAt",
+      "cloud",
       "hint",
+      "mac",
       "method",
       "models",
       "provider",

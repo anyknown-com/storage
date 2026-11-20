@@ -23,6 +23,17 @@ describe("replaceConnection", () => {
     expect(await readSecret(store, ann, "claude")).toMatchObject({ secret: subscription.secret });
   });
 
+  it("keeps cloud and mac when the row leaves them out, and sets them when it gives them", async () => {
+    const store = await database();
+    const stored = await insertConnection(store, { ...subscription, cloud: false, mac: true });
+    const kept = await replaceConnection(store, subscription, stored?.revision ?? stale);
+
+    expect(kept).toMatchObject({ cloud: false, mac: true });
+    expect(
+      await replaceConnection(store, { ...subscription, cloud: true }, kept?.revision ?? stale),
+    ).toMatchObject({ cloud: true, mac: true });
+  });
+
   it("returns null and changes nothing on a stale revision or without a row", async () => {
     const store = await database();
     const stored = await insertConnection(store, keyRow);
