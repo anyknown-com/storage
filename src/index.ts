@@ -202,6 +202,7 @@ export {
   apartPathsOf,
   clearPathsOf,
   type ColumnSeal,
+  isSealedWalk,
   isToken,
   type Json,
   openText,
