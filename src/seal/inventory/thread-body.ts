@@ -125,8 +125,11 @@ export const threadBody = {
 
 const chunked = { text: "readSearchTexts reads it one chunk at a time" };
 
+// a null thinking is not a string, so it stays in ~
+const thought = { ...chunked, thinking: "readTextChunk reads it one chunk at a time" };
+
 export const threadBodyApart = {
   input: chunked,
-  response: chunked,
-  result: chunked,
+  response: thought,
+  result: thought,
 } as const satisfies Record<string, StructuralPaths>;

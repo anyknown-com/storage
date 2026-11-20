@@ -16,6 +16,8 @@ const long = "00000000-0000-0000-0000-0000000000a1";
 
 const longText = "word ".repeat(400_000);
 
+const longThought = "hmm ".repeat(500_000);
+
 async function database(): Promise<{ store: Store; selected: unknown[] }> {
   const db = new PGlite();
   const selected: unknown[] = [];
@@ -50,6 +52,12 @@ async function database(): Promise<{ store: Store; selected: unknown[] }> {
     kind: "input",
     body: { text: "好" },
   });
+  await appendRow(store, {
+    personId: ann,
+    id: crypto.randomUUID(),
+    kind: "result",
+    body: { text: longText, thinking: longThought, stuck: false },
+  });
 
   return { store, selected };
 }
@@ -78,8 +86,12 @@ describe("the thread readers", () => {
       const rows = await read();
       const stored = selected.find((row) => (row as { seq: number }).seq === 2) as { body: object };
 
-      expect(stored.body).toEqual({ upTo: 1, chunks: { text: 8 }, "~": expect.any(String) });
-      expect(holdsAToken(stored.body)).toBe(false);
+      expect(stored.body).toEqual({
+        upTo: 1,
+        thinking: [expect.any(String)],
+        chunks: { text: 8 },
+      });
+      expect(holdsAToken({ ...stored.body, thinking: null })).toBe(false);
       expect(rows.find((row) => row?.seq === 2)?.body).toEqual({
         upTo: 1,
         thinking: "想一下",
@@ -91,6 +103,28 @@ describe("the thread readers", () => {
       { text: "寫長一點" },
       { upTo: 1, thinking: "想一下", chunks: { text: 8 } },
       { text: "好" },
+      { stuck: false, chunks: { text: 8, thinking: 8 } },
     ]);
+  });
+
+  it("send a long thinking as its count, with no token", async () => {
+    const { store, selected } = await database();
+
+    const reads = [
+      () => readLatest(store, ann, 10),
+      () => readBefore(store, ann, 5, 10),
+      () => readRows(store, ann, 0),
+    ];
+
+    for (const read of reads) {
+      selected.length = 0;
+
+      await read();
+
+      const stored = selected.find((row) => (row as { seq: number }).seq === 4) as { body: object };
+
+      expect(stored.body).toEqual({ stuck: false, chunks: { text: 8, thinking: 8 } });
+      expect(holdsAToken(stored.body)).toBe(false);
+    }
   });
 });

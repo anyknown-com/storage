@@ -2,7 +2,9 @@ import { sealInventory } from "../seal";
 
 const apart = sealInventory.thread.body.apart;
 
-export type ChunkKey = keyof (typeof apart)[keyof typeof apart];
+export type ChunkKey = {
+  [kind in keyof typeof apart]: keyof (typeof apart)[kind];
+}[keyof typeof apart];
 
 const keyKinds = Object.entries(apart).flatMap(([kind, keys]) =>
   Object.keys(keys).map((key) => `('${key}', '${kind}')`),

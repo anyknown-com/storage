@@ -44,7 +44,9 @@ describe("sealBody", () => {
 
     expect(stored.text).toHaveLength(2);
     expect((stored.text as Json[]).every(isToken)).toBe(true);
-    expect(isToken(stored["~"])).toBe(true);
+    expect(stored.thinking).toHaveLength(1);
+    expect(isToken((stored.thinking as Json[])[0])).toBe(true);
+    expect(stored["~"]).toBeUndefined();
     expect(stored.upTo).toBe(3);
 
     const [row] = await store.query<ThreadRow>(`select ${columns} from thread where id = $1`, [
@@ -56,6 +58,35 @@ describe("sealBody", () => {
       thinking: "why",
       upTo: 3,
       chunks: { text: 2 },
+    });
+  });
+
+  it("stores a long thinking as chunks outside ~ and keeps a null thinking in ~", async () => {
+    const store = await database();
+    const thinking = "word ".repeat(400_000);
+    const long = { text: "好", thinking, stuck: false };
+    const none = { text: "好", thinking: null, upTo: 3 };
+
+    await appendRow(store, { personId: ann, id: answer, kind: "result", body: long });
+    await appendRow(store, { personId: ann, id: note, kind: "response", body: none });
+
+    const storedLong = await storedBody(store, answer);
+    const storedNone = await storedBody(store, note);
+
+    expect(storedLong.thinking).toHaveLength(8);
+    expect((storedLong.thinking as Json[]).every(isToken)).toBe(true);
+    expect(storedLong["~"]).toBeUndefined();
+    expect(storedNone.thinking).toBeUndefined();
+    expect(isToken(storedNone["~"])).toBe(true);
+
+    const rows = await store.query<ThreadRow>(`select ${columns} from thread order by seq`);
+
+    expect((await openRow(store, ann, rows[0])).body).toEqual(long);
+    expect((await openRow(store, ann, rows[1])).body).toEqual(none);
+    expect((await readRow(store, ann, answer))?.body).toEqual({
+      text: "好",
+      stuck: false,
+      chunks: { thinking: 8 },
     });
   });
 

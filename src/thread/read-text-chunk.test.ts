@@ -35,6 +35,12 @@ async function database(): Promise<Store> {
     kind: "response",
     body: { text: longText, upTo: 1 },
   });
+  await appendRow(store, {
+    personId: ann,
+    id: crypto.randomUUID(),
+    kind: "result",
+    body: { text: "好", thinking: longText, stuck: false },
+  });
 
   return store;
 }
@@ -52,11 +58,24 @@ describe("readTextChunk", () => {
     expect(parts.map((part) => part?.text).join("")).toBe(longText);
   });
 
+  it("gives each part of a thinking, which join to the thinking", async () => {
+    const store = await database();
+    const parts = [];
+
+    for (let at = 0; at < 8; at++) parts.push(await readTextChunk(store, ann, 2, "thinking", at));
+
+    expect(parts.map((part) => part && { key: part.key, at: part.at, of: part.of })).toEqual(
+      [...Array(8).keys()].map((at) => ({ key: "thinking", at, of: 8 })),
+    );
+    expect(parts.map((part) => part?.text).join("")).toBe(longText);
+    await expect(readTextChunk(store, ann, 1, "thinking", 0)).rejects.toThrow("no chunk 0");
+  });
+
   it("gives null for a row the person does not hold", async () => {
     const store = await database();
 
     expect(await readTextChunk(store, bob, 1, "text", 0)).toBeNull();
-    expect(await readTextChunk(store, ann, 2, "text", 0)).toBeNull();
+    expect(await readTextChunk(store, ann, 3, "text", 0)).toBeNull();
   });
 
   it("refuses an at past the end and a key that is not apart", async () => {

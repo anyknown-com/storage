@@ -67,8 +67,8 @@ describe("readSearchTexts", () => {
       read: { opened: [], context: "早安" },
     });
 
-    const [{ rest }] = await store.query<{ rest: string }>(
-      "select body ->> '~' as rest from thread where person_id = $1 and seq = 3",
+    const [{ rest, thought }] = await store.query<{ rest: string; thought: string }>(
+      "select body ->> '~' as rest, body -> 'thinking' ->> 0 as thought from thread where person_id = $1 and seq = 3",
       [ann],
     );
 
@@ -80,6 +80,7 @@ describe("readSearchTexts", () => {
 
     expect(read.map(({ seq, text }) => ({ seq, text }))).toEqual([{ seq: 3, text: "公車" }]);
     expect(selected).not.toContain(rest);
+    expect(selected).not.toContain(thought);
     expect(selected).not.toContain('"~"');
     expect(open).toHaveBeenCalledTimes(1);
   });
