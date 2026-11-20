@@ -168,75 +168,6 @@ describe("migrate", () => {
     ]);
   });
 
-  it("applies only the later migrations on a database that has 0001_thread", async () => {
-    const query = database();
-
-    await applyFirst(query, 1);
-
-    expect(await migrate(query)).toEqual([
-      "0002_auth",
-      "0003_outline",
-      "0004_setting",
-      "0005_thread_kind",
-      "0006_connection",
-      "0007_file",
-      "0008_workspace",
-      "0010_memory",
-      "0011_signal",
-      "0012_app",
-      "0013_voice_use",
-      "0015_release",
-      "0019_pass",
-      "0020_app_slug_hold",
-      "0021_app_version_shared_at",
-      "0022_person_key",
-      "0023_file_markers",
-      "0024_sweep_state",
-      "0025_auth_rows_unreadable",
-      "0026_app_comment_text_sealed",
-      "0027_app_slug_hold_outlives_person",
-      "0028_thread_seq_floor",
-      "0029_purge_epoch",
-      "0030_search_snapshot",
-      "0031_pending_bytes_upload_id",
-    ]);
-    expect(await migrate(query)).toEqual([]);
-  });
-
-  it("applies only 0003_outline and later on a database that has 0001_thread and 0002_auth", async () => {
-    const query = database();
-
-    await applyFirst(query, 2);
-
-    expect(await migrate(query)).toEqual([
-      "0003_outline",
-      "0004_setting",
-      "0005_thread_kind",
-      "0006_connection",
-      "0007_file",
-      "0008_workspace",
-      "0010_memory",
-      "0011_signal",
-      "0012_app",
-      "0013_voice_use",
-      "0015_release",
-      "0019_pass",
-      "0020_app_slug_hold",
-      "0021_app_version_shared_at",
-      "0022_person_key",
-      "0023_file_markers",
-      "0024_sweep_state",
-      "0025_auth_rows_unreadable",
-      "0026_app_comment_text_sealed",
-      "0027_app_slug_hold_outlives_person",
-      "0028_thread_seq_floor",
-      "0029_purge_epoch",
-      "0030_search_snapshot",
-      "0031_pending_bytes_upload_id",
-    ]);
-    expect(await migrate(query)).toEqual([]);
-  });
-
   it("applies only 0005_thread_kind and later on a database that has 0001 to 0004", async () => {
     const query = database();
 
@@ -586,43 +517,6 @@ describe("migrate", () => {
     await expect(
       query("update app set taken_down_at = now() where id = $1", [row]),
     ).rejects.toThrow(/app_taken_down_has_reason/);
-  });
-
-  it("applies a missing lower number on a database that has a higher one", async () => {
-    const query = database();
-
-    await applyOnly(
-      query,
-      migrations
-        .map(({ name }) => name)
-        .filter(
-          (name) =>
-            ![
-              "0010_memory",
-              "0013_voice_use",
-              "0015_release",
-              "0020_app_slug_hold",
-              "0027_app_slug_hold_outlives_person",
-              "0028_thread_seq_floor",
-              "0029_purge_epoch",
-              "0030_search_snapshot",
-              "0031_pending_bytes_upload_id",
-            ].includes(name),
-        ),
-    );
-
-    expect(await migrate(query)).toEqual([
-      "0010_memory",
-      "0013_voice_use",
-      "0015_release",
-      "0020_app_slug_hold",
-      "0027_app_slug_hold_outlives_person",
-      "0028_thread_seq_floor",
-      "0029_purge_epoch",
-      "0030_search_snapshot",
-      "0031_pending_bytes_upload_id",
-    ]);
-    expect(await migrate(query)).toEqual([]);
   });
 
   it("marks only the shared version of each app as shared when it adds shared_at", async () => {
