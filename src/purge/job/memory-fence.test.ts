@@ -51,6 +51,7 @@ describe("the memory purge fence", () => {
 
     expect(job.inventory.frozenMemoryIds).toEqual([bus, busBoth]);
     expect(job.inventory.revokedUploads).toEqual([]);
+    expect(job.inventory.format).toBe(2);
     expect(
       await query<{ epoch: number }>("select purge_epoch::int as epoch from person where id = $1", [
         ann,

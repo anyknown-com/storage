@@ -22,7 +22,11 @@ export type FrozenRow = { id: string; seq: number };
 
 export type RevokedUpload = { key: string; uploadId: string };
 
+// 2: the job freezes what it deletes; a job without a format is of the old form
+export const purgeJobFormat = 2;
+
 export type JobInventory = PurgeInventory & {
+  format: number;
   frozenRows: FrozenRow[];
   frozenFileIds: string[];
   frozenMemoryIds: string[];

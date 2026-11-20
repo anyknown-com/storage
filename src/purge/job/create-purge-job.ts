@@ -1,5 +1,5 @@
 import type { Query } from "../../query";
-import { columns, type NewPurgeJob, type PurgeJob } from "./purge-job";
+import { columns, type NewPurgeJob, type PurgeJob, purgeJobFormat } from "./purge-job";
 
 // what names the target's table for a memory, signal or app job
 const mark = (table: string) => `update ${table} set purge_pending = true
@@ -27,6 +27,7 @@ const statement = `with recursive feedback as (
   inserted as (
     insert into purge_job (person_id, id, what, target, inventory)
     values ($1, $2, $3, $4::text, $5::jsonb || jsonb_build_object(
+      'format', ${purgeJobFormat},
       'keys', ($5::jsonb->'keys')
         || coalesce((select jsonb_agg(key order by key) from attached where key is not null), '[]'),
       'frozenRows', coalesce(

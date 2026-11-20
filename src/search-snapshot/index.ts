@@ -1,3 +1,4 @@
+export { admitSnapshotIntent } from "./admit-snapshot-intent";
 export { deleteSearchSnapshot } from "./delete-search-snapshot";
 export { deleteStaleStaged } from "./delete-stale-staged";
 export { markSearchSnapshotLost } from "./mark-search-snapshot-lost";
