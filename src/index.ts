@@ -71,24 +71,7 @@ export { readViewers } from "./app/viewer/read-viewers";
 export { removeViewer } from "./app/viewer/remove-viewer";
 export { setVisibility } from "./app/viewer/set-visibility";
 export type { AppViewerChange, AppVisibilityChange } from "./app/viewer/types";
-export type {
-  ConnectionMethod,
-  ConnectionModel,
-  ConnectionRow,
-  ConnectionSecret,
-  ConnectionState,
-  NoSecret,
-  Sealed,
-  StoredConnection,
-  StoredSecret,
-} from "./connection/connection";
-export { deleteConnection } from "./connection/delete-connection";
-export { insertConnection } from "./connection/insert-connection";
-export { readConnections } from "./connection/read-connections";
-export { readSecret } from "./connection/read-secret";
-export { replaceConnection } from "./connection/replace-connection";
-export { resealConnection } from "./connection/reseal-connection";
-export { writeState } from "./connection/write-state";
+export * from "./connection";
 export * from "./file";
 export { applyChange } from "./item/apply-change";
 export { applyChangeWithRow } from "./item/apply-change-with-row";
