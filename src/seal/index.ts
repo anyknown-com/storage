@@ -8,7 +8,18 @@ export {
   type TextKeys,
   UnknownDataKeyError,
 } from "./text";
-export { type ClearPaths, type Open, openWalk, type Seal, sealWalk } from "./walk";
+export { type ClearPaths, isSealedWalk, type Open, openWalk, type Seal, sealWalk } from "./walk";
+export {
+  chunkLength,
+  type Cut,
+  type CutKind,
+  cutOf,
+  NotAChunkError,
+  openChunks,
+  type PlainCut,
+  sealChunks,
+  textChunksOf,
+} from "./chunk";
 export { clearPathsOf } from "./clear-paths-of";
 export { sealInventory } from "./inventory";
 export type { ColumnSeal, TableSeal, WalkedColumn } from "./types";

@@ -1,13 +1,23 @@
+import { type PlainCut, sealChunks } from "../chunk";
 import type { Json } from "../text";
 import { restKey } from "./constants";
 import { placeOf } from "./place-of";
 import type { Seal, Segments } from "./types";
 
+const isApart = (apart: Segments, at: readonly string[]) =>
+  apart.some(
+    (path) =>
+      path.length === at.length &&
+      at.every((segment, index) => path[index] === "*" || path[index] === segment),
+  );
+
 export async function sealAt(
   value: Json,
   paths: Segments,
+  apart: Segments,
   at: readonly string[],
   seal: Seal,
+  plainCut?: PlainCut,
 ): Promise<Json> {
   const place = placeOf(paths, at);
 
@@ -16,7 +26,7 @@ export async function sealAt(
 
   if (Array.isArray(value)) {
     return Promise.all(
-      value.map((child, index) => sealAt(child, paths, [...at, `${index}`], seal)),
+      value.map((child, index) => sealAt(child, paths, apart, [...at, `${index}`], seal, plainCut)),
     );
   }
 
@@ -24,8 +34,13 @@ export async function sealAt(
   const rest: Record<string, Json> = {};
 
   for (const [key, child] of Object.entries(value)) {
-    if (placeOf(paths, [...at, key]) === "seal") rest[key] = child;
-    else walked[key] = await sealAt(child, paths, [...at, key], seal);
+    const childAt = [...at, key];
+
+    if (placeOf(paths, childAt) !== "seal") {
+      walked[key] = await sealAt(child, paths, apart, childAt, seal, plainCut);
+    } else if (typeof child === "string" && isApart(apart, childAt)) {
+      walked[key] = await sealChunks(child, seal, plainCut);
+    } else rest[key] = child;
   }
 
   if (Object.keys(rest).length > 0) walked[restKey] = await seal(rest);

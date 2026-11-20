@@ -6,6 +6,7 @@ import { clearPathsOf } from "./clear-paths-of";
 import { expectSealed } from "./expect-sealed";
 import { sealInventory } from "./inventory";
 import { testStore } from "./test-store";
+import type { Json } from "./text";
 import { sealWalk } from "./walk";
 
 const ann = "6f1c0d2e-4b7a-4c1e-9a3b-2d5e8f7a1c90";
@@ -34,6 +35,35 @@ describe("expectSealed", () => {
       await query(insert, [ann, 1, "action", JSON.stringify(sealed)]);
 
       await expect(expectSealed(query, "thread")).resolves.toBeUndefined();
+    } finally {
+      await db.close();
+    }
+  });
+
+  it("passes for a body with text as a chunk array", async () => {
+    const { db, query, store } = await database();
+    const body = { text: "公車到了", thinking: "check the bus" };
+    const paths = clearPathsOf(sealInventory.thread.body, "response");
+    const seal = (value: Json) => store.vault.seal(ann, value);
+    const sealed = await sealWalk(body, paths, seal, ["text"]);
+
+    try {
+      await query(insert, [ann, 1, "response", JSON.stringify(sealed)]);
+
+      await expect(expectSealed(query, "thread")).resolves.toBeUndefined();
+    } finally {
+      await db.close();
+    }
+  });
+
+  it("fails for a clear string at text next to a sealed rest", async () => {
+    const { db, query, store } = await database();
+    const rest = await store.vault.seal(ann, { thinking: "check the bus" });
+
+    try {
+      await query(insert, [ann, 1, "response", JSON.stringify({ text: "公車到了", "~": rest })]);
+
+      await expect(expectSealed(query, "thread")).rejects.toThrow("clear content in thread");
     } finally {
       await db.close();
     }

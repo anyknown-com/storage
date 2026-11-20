@@ -1,5 +1,7 @@
+import { openChunks } from "../chunk";
 import { isToken, type Json, NotATokenError } from "../text";
 import { restKey } from "./constants";
+import { isChunkArray } from "./is-chunk-array";
 import { openTokensIn } from "./open-tokens-in";
 import { placeOf } from "./place-of";
 import type { Open, Segments } from "./types";
@@ -14,6 +16,7 @@ export async function openAt(
 
   if (place === "clear") return openTokensIn(value, open);
   if (isToken(value)) return open(value);
+  if (place === "seal" && isChunkArray(value)) return openChunks(value, open);
   if (place === "seal" || value === null || typeof value !== "object") throw new NotATokenError();
 
   if (Array.isArray(value)) {
