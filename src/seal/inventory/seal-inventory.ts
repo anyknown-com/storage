@@ -97,7 +97,13 @@ export const sealInventory = {
     added_at: "clear",
   },
   migration: { name: "clear", applied_at: "clear" },
-  pending_bytes: { person_id: "clear", key: "clear", bytes: "clear", made_at: "clear" },
+  pending_bytes: {
+    person_id: "clear",
+    key: "clear",
+    bytes: "clear",
+    made_at: "clear",
+    upload_id: "clear",
+  },
   person: {
     id: "clear",
     email: "clear",

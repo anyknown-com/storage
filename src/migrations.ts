@@ -650,4 +650,9 @@ alter table person add column search_epoch uuid not null default gen_random_uuid
 );
 `,
   },
+  {
+    name: "0031_pending_bytes_upload_id",
+    sql: `alter table pending_bytes add column upload_id text;
+`,
+  },
 ];
