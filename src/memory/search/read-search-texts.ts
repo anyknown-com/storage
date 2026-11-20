@@ -8,7 +8,9 @@ const select = `select ${columns} from (
     select *, sum(octet_length(body::text)) over (order by seq) as reach,
       row_number() over (order by seq) as at
     from (
-      select * from thread
+      select person_id, seq, id, kind, item_id, run_id, model, created_at,
+        case when body ? '~' then jsonb_build_object('~', body -> '~') else '{}'::jsonb end as body
+      from thread
       where person_id = $1 and seq > $2 and ($3::int is null or seq <= $3)
         and kind in ('input', 'response', 'result')
       order by seq limit $5

@@ -36,6 +36,21 @@ describe("readSearchTexts", () => {
     expect(await texts(bob, 0, null)).toEqual([{ seq: 1, kind: "input", body: { text: "公車" } }]);
   });
 
+  it("selects only the sealed token that holds the text, never the clear or walked fields", async () => {
+    const store = await database();
+
+    await appendRow(store, {
+      personId: ann,
+      id: crypto.randomUUID(),
+      kind: "response",
+      body: { text: "公車", upTo: 1, read: { opened: [], context: "早安" } },
+    });
+
+    const read = await readSearchTexts(store, ann, 0, null, megabyte);
+
+    expect(read.at(-1)?.body).toEqual({ text: "公車" });
+  });
+
   it("reads rows up to the stored bytes, and one row when it alone is larger", async () => {
     const store = await database();
 
