@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NotATokenError, openText, sealText, UnknownDataKeyError } from ".";
+import { isToken, NotATokenError, openText, sealText, UnknownDataKeyError } from ".";
 import { base64urlOf } from "./base64url-of";
 import { bytesOfBase64url } from "./bytes-of-base64url";
 import { randomTextKey, textKeysOf } from "./fixture";
@@ -63,5 +63,31 @@ describe("sealText and openText", () => {
 
     await expect(opened).rejects.toBeInstanceOf(NotATokenError);
     await expect(opened).rejects.not.toThrow("clear title");
+  });
+
+  it("decodes base64url as atob does, for every length", () => {
+    for (let length = 0; length < 70; length++) {
+      const bytes = crypto.getRandomValues(new Uint8Array(length));
+
+      expect(bytesOfBase64url(`s1.1.${base64urlOf(bytes)}`, 5)).toEqual(bytes);
+    }
+
+    expect(() => bytesOfBase64url("abcde")).toThrow(DOMException);
+    expect(() => bytesOfBase64url("ab+d")).toThrow(DOMException);
+  });
+
+  it.each([
+    ["s1.1.abc_-9", true],
+    ["s1.12.A", true],
+    ["s1.0.abc", false],
+    ["s1.01.abc", false],
+    ["s1..abc", false],
+    ["s1.1.", false],
+    ["s1.1.ab.c", false],
+    ["s1.1.ab=", false],
+    ["s2.1.abc", false],
+    ["s1.x.abc", false],
+  ])("reads %s as a token: %s", (value, token) => {
+    expect(isToken(value)).toBe(token);
   });
 });

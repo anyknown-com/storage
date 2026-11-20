@@ -4,10 +4,11 @@ import { keyOf } from "./key-of";
 import { parseToken } from "./parse-token";
 import type { Json, TextKeys } from "./types";
 
-export async function openText(keys: TextKeys, personId: string, token: string): Promise<Json> {
+// Each stage is its own frame, so its copy (sealed bytes, clear bytes) is dropped when the next starts.
+const clearOf = (keys: TextKeys, personId: string, token: string) => {
   const { n, sealed } = parseToken(token);
 
-  const clear = await crypto.subtle.decrypt(
+  return crypto.subtle.decrypt(
     {
       name: "AES-GCM",
       iv: sealed.subarray(0, ivLength),
@@ -16,6 +17,11 @@ export async function openText(keys: TextKeys, personId: string, token: string):
     keyOf(keys, n),
     sealed.subarray(ivLength),
   );
+};
 
-  return JSON.parse(new TextDecoder().decode(clear));
+const jsonOf = async (keys: TextKeys, personId: string, token: string) =>
+  new TextDecoder().decode(await clearOf(keys, personId, token));
+
+export async function openText(keys: TextKeys, personId: string, token: string): Promise<Json> {
+  return JSON.parse(await jsonOf(keys, personId, token));
 }
