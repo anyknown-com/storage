@@ -200,6 +200,7 @@ export { UnreportedLossError } from "./purge/person/unreported-loss-error";
 export type { Query } from "./query";
 export {
   apartPathsOf,
+  chunkLength,
   clearPathsOf,
   type ColumnSeal,
   isSealedWalk,
@@ -211,6 +212,7 @@ export {
   sealText,
   sealWalk,
   type TableSeal,
+  textChunksOf,
   textKeyOf,
   type TextKeys,
   UnknownDataKeyError,
