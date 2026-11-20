@@ -83,6 +83,9 @@ describe("readTextChunk", () => {
 
     await expect(readTextChunk(store, ann, 1, "text", 8)).rejects.toThrow("no chunk 8");
     await expect(readTextChunk(store, ann, 1, "text", -1)).rejects.toThrow("no chunk -1");
+    await expect(readTextChunk(store, ann, 1, "text", Number.MAX_SAFE_INTEGER)).rejects.toThrow(
+      `no chunk ${Number.MAX_SAFE_INTEGER}`,
+    );
     await expect(readTextChunk(store, ann, 1, "upTo" as ChunkKey, 0)).rejects.toThrow(
       "not sealed apart",
     );

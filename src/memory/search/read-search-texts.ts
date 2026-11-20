@@ -8,8 +8,10 @@ const sliceChunks = 64;
 
 type StoredChunk = Omit<SearchChunk, "text"> & { token: string };
 
+// The loop passes at = Number.MAX_SAFE_INTEGER for "past this row"; least keeps it and at + 1 in int.
 const select = `with recursive walk as (
-    select $2::int as seq, null::text as kind, null::timestamptz as "createdAt", $3::int as at,
+    select $2::int as seq, null::text as kind, null::timestamptz as "createdAt",
+      least($3::bigint, 2147483646)::int as at,
       null::int as "of", null::text as token, 0::bigint as reach, 0 as n,
       (select count(*)::int from thread
         where person_id = $1 and seq = $2 and ($4::int is null or seq <= $4)

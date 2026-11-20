@@ -8,7 +8,8 @@ export type RowText = { seq: number; key: ChunkKey; at: number; of: number; text
 
 type StoredPart = { kind: ThreadKind; token: string | null; parts: number | null };
 
-const select = `select kind, body -> $3::text ->> $4::int as token,
+// least keeps an at such as Number.MAX_SAFE_INTEGER in int; it is past the end of any array.
+const select = `select kind, body -> $3::text ->> least($4::bigint, 2147483647)::int as token,
     case when jsonb_typeof(body -> $3::text) = 'array'
       then jsonb_array_length(body -> $3::text) end::int as parts
   from thread where person_id = $1 and seq = $2 and seq not in (${frozenSeqs})`;

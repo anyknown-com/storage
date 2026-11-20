@@ -105,6 +105,26 @@ describe("readSearchTexts", () => {
     expect(read.map(({ seq }) => seq)).toEqual([4]);
   });
 
+  it("reads an at of Number.MAX_SAFE_INTEGER as past every chunk of the row", async () => {
+    const store = await database();
+
+    await row(store, ann, "result", { text: "a ".repeat(chunkLength) });
+    await row(store, ann, "response", { text: "今天天氣" });
+
+    const places = async (seq: number) =>
+      placesOf(
+        await readSearchTexts(store, ann, { seq, at: Number.MAX_SAFE_INTEGER }, null, megabyte),
+      );
+
+    expect(await places(3)).toEqual([{ seq: 4, at: 0, of: 1 }]);
+    expect(await places(0)).toEqual([
+      { seq: 1, at: 0, of: 1 },
+      { seq: 3, at: 0, of: 2 },
+      { seq: 3, at: 1, of: 2 },
+      { seq: 4, at: 0, of: 1 },
+    ]);
+  });
+
   it("reads chunks up to the stored bytes of their tokens, and one chunk when it alone is larger", async () => {
     const store = await database();
 
