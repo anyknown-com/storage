@@ -1,3 +1,4 @@
+import { frozenSeqs } from "../../purge/frozen/frozen-seqs";
 import { columns as rowColumns } from "../../thread/row";
 import { columns } from "../memory";
 import { memoryBody } from "./memory-body";
@@ -10,6 +11,7 @@ export const addStatement = withReplay(
     select $1, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, 'live', $18,
       (select coalesce(max(seq), 0) + 1 from thread where person_id = $1)
     where not exists (select 1 from known)
+      and not exists (select from (${frozenSeqs}) as frozen where frozen.seq = $18)
     returning ${columns}
   ),
   attached as (

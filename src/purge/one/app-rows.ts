@@ -4,13 +4,15 @@ import { scrubbed } from "../../file/file";
 export const appRows = `with target as (
     select id, slug from app where person_id = $1 and id = $2::uuid
   ),
+  fence as (
+    select inventory from purge_job
+    where person_id = $1 and what = 'app' and target = $2::text and state = 'open'
+  ),
   feedback as (
-    select seq from thread
-    where person_id = $1 and kind = 'input' and body->'app'->>'appId' = $2::text
-      and seq not in (select from_seq from memory where person_id = $1 and from_seq is not null)
+    select (r->>'id')::uuid as id from fence cross join jsonb_array_elements(inventory->'frozenRows') as r
   ),
   attached as (
-    select id from file where person_id = $1 and input_seq in (select seq from feedback)
+    select f::uuid as id from fence cross join jsonb_array_elements_text(inventory->'frozenFileIds') as f
   ),
   held as (
     insert into app_slug_hold (slug, person_id, held_until)
@@ -33,7 +35,7 @@ export const appRows = `with target as (
     delete from thread
     where person_id = $1 and (
       (kind in ('comment', 'takedown') and body->>'appId' = $2::text)
-      or seq in (select seq from feedback)
+      or id in (select id from feedback)
     )
   )
   delete from app where person_id = $1 and id = $2::uuid`;

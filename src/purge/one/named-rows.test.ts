@@ -6,6 +6,8 @@ import { applyMemory } from "../../memory/apply-memory/apply-memory";
 import { ann, bus, database, note } from "../../memory/apply-memory/fixture";
 import type { Query } from "../../query";
 import type { Store } from "../../store";
+import { createPurgeJob } from "../job/create-purge-job";
+import { empty } from "../job/fixture";
 import { append, holding, removedBy } from "./fixture";
 import { purgeOne } from "./purge-one";
 
@@ -117,6 +119,13 @@ describe("purgeOne leaves no row that names the thing", () => {
 
     await storeFile(store, { ...newFile(shot), name: "畫面.png" });
     await query("update file set input_seq = $2 where id = $1", [shot, fed]);
+    await createPurgeJob(query, {
+      personId: ann,
+      id: crypto.randomUUID(),
+      what: "app",
+      target: flow,
+      inventory: empty,
+    });
 
     expect(await removedBy(query, () => purgeOne(query, ann, "app", flow))).toEqual([
       "app",

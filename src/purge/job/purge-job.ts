@@ -18,7 +18,12 @@ export type NewPurgeJob = {
   inventory: PurgeInventory;
 };
 
-export type PurgeJob = NewPurgeJob & {
+export type FrozenRow = { id: string; seq: number };
+
+export type JobInventory = PurgeInventory & { frozenRows: FrozenRow[]; frozenFileIds: string[] };
+
+export type PurgeJob = Omit<NewPurgeJob, "inventory"> & {
+  inventory: JobInventory;
   step: number;
   state: "open" | "done";
   attempts: number;

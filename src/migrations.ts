@@ -608,4 +608,11 @@ delete from "verification" where "identifier" like 'sign-in-otp-%' or "identifie
     sql: `alter table app_slug_hold drop constraint app_slug_hold_person_id_fkey;
 `,
   },
+  {
+    name: "0029_purge_epoch",
+    sql: `alter table person add column purge_epoch bigint not null default 0;
+
+alter table person add column search_epoch uuid not null default gen_random_uuid();
+`,
+  },
 ];

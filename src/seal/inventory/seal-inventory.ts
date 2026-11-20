@@ -108,6 +108,8 @@ export const sealInventory = {
     terms_at: "clear",
     deleting_at: "clear",
     auth_user_id: "clear",
+    purge_epoch: "clear",
+    search_epoch: "clear",
   },
   person_key: {
     person_id: "clear",

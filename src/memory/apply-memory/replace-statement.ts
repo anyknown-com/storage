@@ -1,3 +1,4 @@
+import { frozenSeqs } from "../../purge/frozen/frozen-seqs";
 import { columns as rowColumns } from "../../thread/row";
 import { columns } from "../memory";
 import { memoryBody } from "./memory-body";
@@ -15,6 +16,7 @@ export const replaceStatement = withReplay(
     select $1, $6, $7, $8, $9, $10, $11, o.links, $12, $13, $14, $15, $16, $17, 'live', o.id, $18,
       (select coalesce(max(seq), 0) + 1 from thread where person_id = $1)
     from old as o
+    where not exists (select from (${frozenSeqs}) as frozen where frozen.seq = $18)
     returning ${columns}
   ),
   retired as (

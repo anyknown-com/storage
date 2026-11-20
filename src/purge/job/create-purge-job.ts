@@ -1,20 +1,38 @@
 import type { Query } from "../../query";
 import { columns, type NewPurgeJob, type PurgeJob } from "./purge-job";
 
-// what names the target's table for a file, memory, signal or app job
+// what names the target's table for a memory, signal or app job
 const mark = (table: string) => `update ${table} set purge_pending = true
     where $3 = '${table}' and person_id = $1 and id = $4::uuid and exists (select 1 from inserted)`;
 
 // A known id changes nothing and returns the first job. The target is marked in the same
 // statement: purge_pending on its row (on every version of a memory), or deleting_at on the
-// person for an account job.
-const statement = `with recursive inserted as (
+// person for an account job. An app job freezes its feedback rows and their files here, once.
+const statement = `with recursive feedback as (
+    select id, seq from thread
+    where $3 = 'app' and person_id = $1 and kind = 'input' and body->'app'->>'appId' = $4::text
+      and seq not in (select from_seq from memory where person_id = $1 and from_seq is not null)
+  ),
+  attached as (
+    select id, key from file where person_id = $1 and input_seq in (select seq from feedback)
+  ),
+  inserted as (
     insert into purge_job (person_id, id, what, target, inventory)
-    values ($1, $2, $3, $4::text, $5::jsonb)
+    values ($1, $2, $3, $4::text, $5::jsonb || jsonb_build_object(
+      'keys', ($5::jsonb->'keys')
+        || coalesce((select jsonb_agg(key order by key) from attached where key is not null), '[]'),
+      'frozenRows', coalesce(
+        (select jsonb_agg(jsonb_build_object('id', id, 'seq', seq) order by seq) from feedback), '[]'),
+      'frozenFileIds', coalesce((select jsonb_agg(id order by id) from attached), '[]')
+    ))
     on conflict (person_id, id) do nothing
     returning *
   ),
-  file_marked as (${mark("file")}),
+  file_marked as (
+    update file set purge_pending = true
+    where person_id = $1 and exists (select 1 from inserted)
+      and (($3 = 'file' and id = $4::uuid) or id in (select id from attached))
+  ),
   memory_versions as (
     select id, replaces from memory where $3 = 'memory' and person_id = $1 and id = $4::uuid
     union
@@ -29,8 +47,9 @@ const statement = `with recursive inserted as (
   signal_marked as (${mark("signal")}),
   app_marked as (${mark("app")}),
   person_marked as (
-    update person set deleting_at = coalesce(deleting_at, now())
-    where $3 = 'account' and id = $1 and exists (select 1 from inserted)
+    update person set purge_epoch = purge_epoch + 1,
+      deleting_at = case when $3 = 'account' then coalesce(deleting_at, now()) else deleting_at end
+    where id = $1 and exists (select 1 from inserted)
   )
   select ${columns} from inserted
   union all

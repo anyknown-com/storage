@@ -191,6 +191,7 @@ export { insertDataKey } from "./person-key/insert-data-key";
 export { readDataKeys } from "./person-key/read-data-keys";
 export { rewrapDataKey } from "./person-key/rewrap-data-key";
 export { readPersonOf, type ExistingPerson } from "./person/read-person/read-person-of";
+export { type JobInventory, type PurgeState, readPurgeState } from "./purge/frozen";
 export { advanceJob } from "./purge/job/advance-job";
 export { countStalePurgeJobs } from "./purge/job/count-stale-purge-jobs";
 export { createPurgeJob } from "./purge/job/create-purge-job";
