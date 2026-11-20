@@ -137,6 +137,7 @@ describe("migrate", () => {
       "0030_search_snapshot",
       "0031_pending_bytes_upload_id",
       "0032_search_over_purge_epoch",
+      "0033_connection_no_secret",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(await query("select name from migration order by name")).toEqual([
@@ -167,6 +168,7 @@ describe("migrate", () => {
       { name: "0030_search_snapshot" },
       { name: "0031_pending_bytes_upload_id" },
       { name: "0032_search_over_purge_epoch" },
+      { name: "0033_connection_no_secret" },
     ]);
   });
 
@@ -199,6 +201,7 @@ describe("migrate", () => {
       "0030_search_snapshot",
       "0031_pending_bytes_upload_id",
       "0032_search_over_purge_epoch",
+      "0033_connection_no_secret",
     ]);
     expect(await query("select indexdef from pg_indexes where indexname = 'thread_kind'")).toEqual([
       { indexdef: "CREATE INDEX thread_kind ON public.thread USING btree (person_id, kind, seq)" },
@@ -231,6 +234,7 @@ describe("migrate", () => {
       "0030_search_snapshot",
       "0031_pending_bytes_upload_id",
       "0032_search_over_purge_epoch",
+      "0033_connection_no_secret",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_action'"),
@@ -267,6 +271,7 @@ describe("migrate", () => {
       "0030_search_snapshot",
       "0031_pending_bytes_upload_id",
       "0032_search_over_purge_epoch",
+      "0033_connection_no_secret",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_memory_opened'"),
@@ -301,6 +306,7 @@ describe("migrate", () => {
       "0030_search_snapshot",
       "0031_pending_bytes_upload_id",
       "0032_search_over_purge_epoch",
+      "0033_connection_no_secret",
     ]);
     expect(
       await query<{ table_name: string }>(
@@ -338,6 +344,7 @@ describe("migrate", () => {
               "0030_search_snapshot",
               "0031_pending_bytes_upload_id",
               "0032_search_over_purge_epoch",
+              "0033_connection_no_secret",
             ].includes(name),
         ),
     );
@@ -353,6 +360,7 @@ describe("migrate", () => {
       "0030_search_snapshot",
       "0031_pending_bytes_upload_id",
       "0032_search_over_purge_epoch",
+      "0033_connection_no_secret",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(
@@ -404,6 +412,7 @@ describe("migrate", () => {
       "0030_search_snapshot",
       "0031_pending_bytes_upload_id",
       "0032_search_over_purge_epoch",
+      "0033_connection_no_secret",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(
@@ -526,6 +535,30 @@ describe("migrate", () => {
     await expect(
       query("update app set taken_down_at = now() where id = $1", [row]),
     ).rejects.toThrow(/app_taken_down_has_reason/);
+  });
+
+  it("stores a connection without a secret only for a Claude subscription", async () => {
+    const query = await withPeople();
+
+    const connect = (provider: string, method: string, secret: Uint8Array | null) =>
+      query(
+        `insert into connection (person_id, provider, method, secret, iv, key_id, revision, hint,
+           state, models, checked_at)
+         values ($1, $2, $3, $4, $4, $5, gen_random_uuid(), '', 'ok', '[]', now())`,
+        [ann, provider, method, secret, secret && "k1"],
+      );
+
+    await connect("claude", "subscription", null);
+    await connect("gemini", "key", new Uint8Array([1]));
+    await expect(connect("anthropic", "key", null)).rejects.toThrow(
+      /connection_no_secret_only_claude_subscription/,
+    );
+    await expect(connect("chatgpt", "subscription", null)).rejects.toThrow(
+      /connection_no_secret_only_claude_subscription/,
+    );
+    await expect(
+      query("update connection set iv = null where provider = 'gemini'"),
+    ).rejects.toThrow(/connection_no_secret_only_claude_subscription/);
   });
 
   it("marks only the shared version of each app as shared when it adds shared_at", async () => {

@@ -11,6 +11,9 @@ export type ConnectionModel = {
 
 export type Sealed = { secret: Uint8Array; iv: Uint8Array; keyId: string };
 
+// Only a Claude subscription row has no secret: the sign-in lives in the person's container.
+export type NoSecret = { secret: null; iv: null; keyId: null };
+
 export type StoredConnection = {
   provider: string;
   method: ConnectionMethod;
@@ -23,7 +26,11 @@ export type StoredConnection = {
 
 export type StoredSecret = Sealed & { revision: string };
 
-export type ConnectionRow = Sealed &
+export type AgentSecret = NoSecret & { revision: string };
+
+export type ConnectionSecret = StoredSecret | AgentSecret;
+
+export type ConnectionRow = (Sealed | NoSecret) &
   Omit<StoredConnection, "revision"> & {
     personId: string;
   };

@@ -11,7 +11,7 @@ export const bob = "00000000-0000-0000-0000-000000000002";
 
 export const stale = "00000000-0000-0000-0000-0000000000ff";
 
-export const keyRow: ConnectionRow = {
+export const keyRow = {
   personId: ann,
   provider: "claude",
   method: "key",
@@ -22,7 +22,7 @@ export const keyRow: ConnectionRow = {
   state: "ok",
   models: [{ id: "claude-opus-5-5", label: "Opus 5.5", owner: null, thinking: ["low", "high"] }],
   checkedAt: new Date("2026-11-18T10:20:00Z"),
-};
+} satisfies ConnectionRow;
 
 export async function database(): Promise<Store> {
   const db = new PGlite();

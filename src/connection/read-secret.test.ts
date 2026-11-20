@@ -17,4 +17,32 @@ describe("readSecret", () => {
     expect(await readSecret(store, ann, "gemini")).toBeNull();
     expect(await readSecret(store, bob, "claude")).toBeNull();
   });
+
+  it("returns an agent secret with no bytes for a Claude subscription without a secret", async () => {
+    const store = await database();
+
+    const stored = await insertConnection(store, {
+      ...keyRow,
+      method: "subscription",
+      secret: null,
+      iv: null,
+      keyId: null,
+    });
+
+    expect(await readSecret(store, ann, "claude")).toEqual({
+      secret: null,
+      iv: null,
+      keyId: null,
+      revision: stored?.revision,
+    });
+    await expect(
+      insertConnection(store, {
+        ...keyRow,
+        provider: "anthropic",
+        secret: null,
+        iv: null,
+        keyId: null,
+      }),
+    ).rejects.toThrow(/connection_no_secret_only_claude_subscription/);
+  });
 });
