@@ -21,7 +21,7 @@ describe("deleteFreeFile", () => {
     const { query, store } = await database();
 
     await storeFile(store, newFile(sent));
-    await attach(query, 1, [sent]);
+    await attach(query, [sent]);
 
     expect(await deleteFreeFile(query, ann, sent)).toBe("attached");
     expect(await readFile(store, ann, sent)).not.toBeNull();
@@ -31,7 +31,7 @@ describe("deleteFreeFile", () => {
     const { query, store } = await database();
 
     await storeFile(store, newFile(free));
-    await attach(query, 1, []);
+    await attach(query, []);
     await query(
       `insert into memory (person_id, id, read, title, source, scope_by, read_by, state, seq)
        values ($1, $2, 'search', '參考', 'person', 'person', 'person', 'live', 1)`,

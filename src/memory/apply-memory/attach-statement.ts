@@ -29,7 +29,7 @@ export const attachStatement = withReplay(
   updated as (
     update memory set
       links = links || coalesce((select jsonb_agg(link) from link_added), '[]'::jsonb),
-      seq = (select coalesce(max(seq), 0) + 1 from thread where person_id = $1)
+      seq = thread_next_seq($1)
     where person_id = $1 and id = $6 and exists (select 1 from added)
     returning ${columns}
   ),

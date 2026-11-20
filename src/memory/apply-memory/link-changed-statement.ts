@@ -17,7 +17,7 @@ export const linkChangedStatement = withReplay(
       links = (select jsonb_agg(case when l = $7::jsonb
           then l || jsonb_build_object('changedAt', now()) else l end order by n)
         from jsonb_array_elements(links) with ordinality as e(l, n)),
-      seq = (select coalesce(max(seq), 0) + 1 from thread where person_id = $1)
+      seq = thread_next_seq($1)
     where person_id = $1 and id in (select id from target)
     returning ${columns}
   ),

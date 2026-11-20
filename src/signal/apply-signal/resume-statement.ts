@@ -1,5 +1,4 @@
 import { columns as rowColumns } from "../../thread/row";
-import { next } from "./with-replay";
 import { updateStatement } from "./update-statement";
 
 const reported = `exists (select 1 from thread as r
@@ -25,9 +24,9 @@ export const resumeStatement = updateStatement("resume", {
     handled_seq = coalesce((select top from handled), handled_seq)`,
   after: `late as (
       insert into thread (person_id, seq, id, kind, body)
-      select $1, ${next} + 1, $11::uuid, 'report', jsonb_build_object('signalId', u.id,
-        'title', u.title, 'fires', o.late, 'outcome', 'late', 'text', $12::text)
-      from updated as u cross join handled as o
+      select $1, thread_next_seq($1), $11::uuid, 'report', jsonb_build_object(
+        'signalId', u.id, 'title', u.title, 'fires', o.late, 'outcome', 'late', 'text', $12::text)
+      from inserted as i cross join updated as u cross join handled as o
       where o.late > 0
       returning ${rowColumns}
     )`,

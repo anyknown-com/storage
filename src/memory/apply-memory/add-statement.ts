@@ -9,7 +9,7 @@ export const addStatement = withReplay(
     insert into memory (person_id, id, scope_id, read, title, "when", body, source, agreed,
       always_seq, always_rev, scope_by, read_by, state, from_seq, seq)
     select $1, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, 'live', $18,
-      (select coalesce(max(seq), 0) + 1 from thread where person_id = $1)
+      thread_next_seq($1)
     where not exists (select 1 from known)
       and not exists (select from (${frozenSeqs}) as frozen where frozen.seq = $18)
     returning ${columns}

@@ -90,8 +90,7 @@ export async function insertFire(store: Store, signalId: string, cause: string):
 
   const [fire] = await store.query<{ id: string }>(
     `insert into thread (person_id, seq, id, kind, body)
-     select $1, coalesce(max(seq), 0) + 1, gen_random_uuid(), 'fire', $2::jsonb
-     from thread where person_id = $1
+     values ($1, thread_next_seq($1), gen_random_uuid(), 'fire', $2::jsonb)
      returning id`,
     [ann, JSON.stringify(body)],
   );
@@ -102,9 +101,8 @@ export async function insertFire(store: Store, signalId: string, cause: string):
 export async function insertReport({ query }: Store, signalId: string, fireIds: string[]) {
   await query(
     `insert into thread (person_id, seq, id, kind, body)
-     select $1, coalesce(max(seq), 0) + 1, gen_random_uuid(), 'report',
-       jsonb_build_object('signalId', $2::text, 'outcome', 'told', 'fireIds', $3::jsonb)
-     from thread where person_id = $1`,
+     values ($1, thread_next_seq($1), gen_random_uuid(), 'report',
+       jsonb_build_object('signalId', $2::text, 'outcome', 'told', 'fireIds', $3::jsonb))`,
     [ann, signalId, JSON.stringify(fireIds)],
   );
 }

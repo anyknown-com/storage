@@ -37,5 +37,9 @@ export const appRows = `with target as (
       (kind in ('comment', 'takedown') and body->>'appId' = $2::text)
       or id in (select id from feedback)
     )
+    returning seq
+  ),
+  raised as (
+    update person set seq_floor = greatest(seq_floor, (select max(seq) from named)) where id = $1
   )
   delete from app where person_id = $1 and id = $2::uuid`;

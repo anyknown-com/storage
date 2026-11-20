@@ -64,8 +64,8 @@ export async function database(): Promise<Store> {
   ]);
   await query(
     `insert into thread (person_id, seq, id, kind, body) values
-       ($1, 1, gen_random_uuid(), 'input', $2::jsonb),
-       ($1, 2, gen_random_uuid(), 'outline', '{}')`,
+       ($1, thread_next_seq($1), gen_random_uuid(), 'input', $2::jsonb),
+       ($1, thread_next_seq($1), gen_random_uuid(), 'outline', '{}')`,
     [ann, JSON.stringify(await sealBody(store, ann, "input", { text: "以後公車都看 307 就好" }))],
   );
   await query(

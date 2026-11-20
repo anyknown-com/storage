@@ -10,9 +10,9 @@ describe("readSentFiles", () => {
 
     for (const id of ids) await storeFile(store, newFile(id));
 
-    await attach(query, 1, [ids[0]]);
-    await attach(query, 2, [ids[1], ids[2]]);
-    await attach(query, 3, [ids[3]]);
+    await attach(query, [ids[0]]);
+    await attach(query, [ids[1], ids[2]]);
+    await attach(query, [ids[3]]);
 
     const first = await readSentFiles(store, ann, null, 2);
 

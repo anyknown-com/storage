@@ -84,7 +84,7 @@ export async function database(): Promise<Store> {
   ]);
   await query(
     `insert into thread (person_id, seq, id, kind, body)
-     values ($1, 1, gen_random_uuid(), 'outline', '{}')`,
+     values ($1, thread_next_seq($1), gen_random_uuid(), 'outline', '{}')`,
     [ann],
   );
   await query(

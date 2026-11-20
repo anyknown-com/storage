@@ -3,13 +3,14 @@ import { columns } from "../memory";
 import { memoryBody } from "./memory-body";
 import { withReplay } from "./with-replay";
 
-const next = "(select coalesce(max(seq), 0) + 1 from thread where person_id = $1)";
-
 export const setStatement = withReplay(
   `target as (
     select id from memory
     where person_id = $1 and id = $6 and state = 'live' and ($7::bigint is null or seq = $7)
       and not purge_pending and not exists (select 1 from known)
+  ),
+  reserved as (
+    select thread_next_seq($1) as seq from target
   ),
   updated as (
     update memory set
@@ -20,10 +21,10 @@ export const setStatement = withReplay(
       agreed = case when $10::text is null then agreed
         else $10::text = 'always' and source = 'ai' end,
       always_seq = case when $10::text is null then always_seq
-        when $10::text = 'always' and $5::text = 'person' then ${next} end,
+        when $10::text = 'always' and $5::text = 'person' then (select seq from reserved) end,
       always_rev = case when $10::text is null then always_rev
         when $10::text = 'always' and $5::text = 'person' then seq end,
-      seq = ${next}
+      seq = (select seq from reserved)
     where person_id = $1 and id in (select id from target)
     returning ${columns}
   ),

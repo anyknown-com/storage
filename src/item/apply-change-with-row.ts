@@ -1,5 +1,4 @@
 import type { Store } from "../store";
-import { lostSeqRace } from "../thread/lost-seq-race";
 import { openRow } from "../thread/open-row";
 import { openRows } from "../thread/open-rows";
 import { columns as rowColumns, type NewThreadRow, type ThreadRow } from "../thread/row";
@@ -38,7 +37,13 @@ export async function applyChangeWithRow(
 ): Promise<{ row: ThreadRow; item: Item; extras: ThreadRow[] }> {
   const { query } = store;
   const { personId } = change;
-  const { ctes, params: changeParams } = await changeStatement(store, change);
+
+  const { ctes, params: changeParams } = await changeStatement(
+    store,
+    change,
+    "thread_next_seq($1, 1 + jsonb_array_length($25::jsonb))",
+  );
+
   const statement = `${ctes}${tail}`;
 
   const sealedExtras = await Promise.all(
@@ -54,11 +59,7 @@ export async function applyChangeWithRow(
 
   const params = [...changeParams, JSON.stringify(sealedExtras)];
 
-  const [changed] = await query<Changed>(statement, params).catch((error: unknown) => {
-    if (lostSeqRace(error)) return query<Changed>(statement, params);
-
-    throw error;
-  });
+  const [changed] = await query<Changed>(statement, params);
 
   if (changed) {
     const { item: stored, extras: added, ...row } = changed;

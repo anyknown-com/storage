@@ -1,9 +1,7 @@
 import type { Store } from "../../store";
-import { lostSeqRace } from "../../thread/lost-seq-race";
 import { openRow } from "../../thread/open-row";
 import { columns as rowColumns, type ThreadRow } from "../../thread/row";
 import { sealBody } from "../../thread/seal-body";
-import { next } from "../apply-signal/with-replay";
 import { openSignal } from "../sealed";
 import { columns, type StoredSignal } from "../signal";
 import { json, rowOf, type JsonRow } from "./json";
@@ -32,7 +30,8 @@ const statement = `with target as (
   ),
   inserted as (
     insert into thread (person_id, seq, id, kind, body)
-    select $1, ${next}, $3::uuid, 'fire', $4::jsonb || jsonb_build_object('signalId', t.id)
+    select $1, thread_next_seq($1), $3::uuid, 'fire',
+      $4::jsonb || jsonb_build_object('signalId', t.id)
     from target as t
     on conflict (person_id, id) do nothing
     returning ${rowColumns}
@@ -54,11 +53,7 @@ export async function fireSignal(
   const body = await sealBody(store, personId, "fire", row.body);
   const params = [personId, signal.id, row.id, json(body), signal.nextAt, nextAt];
 
-  const [written] = await store.query<Written>(statement, params).catch((error: unknown) => {
-    if (lostSeqRace(error)) return store.query<Written>(statement, params);
-
-    throw error;
-  });
+  const [written] = await store.query<Written>(statement, params);
 
   if (!written) return null;
 

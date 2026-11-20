@@ -11,7 +11,7 @@ export const againStatement = withReplay(
   ),
   inserted as (
     insert into thread (person_id, seq, id, kind, item_id, run_id, model, body)
-    select $1, (select coalesce(max(seq), 0) + 1 from thread where person_id = $1), $2, 'memory',
+    select $1, thread_next_seq($1), $2, 'memory',
       t."scopeId", $3, $4, ${memoryBody("again", "t", "$7")}
     from target as t
     returning ${rowColumns}

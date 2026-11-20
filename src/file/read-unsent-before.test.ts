@@ -31,7 +31,7 @@ describe("readUnsentBefore", () => {
     for (const id of [oldest, young, sent, ofMemory, pending]) await storeFile(store, newFile(id));
 
     await storeFile(store, newFile(older, bob));
-    await attach(query, 1, [sent]);
+    await attach(query, [sent]);
     await linked(query, ofMemory);
     await query("update file set purge_pending = true where id = $1", [pending]);
     await aged(query, oldest, "2026-11-17T00:00:00Z");

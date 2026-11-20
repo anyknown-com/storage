@@ -1,7 +1,7 @@
 import { columns as rowColumns } from "../../thread/row";
 import { columns } from "../signal";
 import { signalBody } from "./signal-body";
-import { next, withReplay } from "./with-replay";
+import { withReplay } from "./with-replay";
 
 export const addStatement = withReplay(
   `added as (
@@ -15,7 +15,7 @@ export const addStatement = withReplay(
   ),
   inserted as (
     insert into thread (person_id, seq, id, kind, run_id, model, body)
-    select $1, ${next}, $2, 'signal', $3, $4, ${signalBody("add", "a")}
+    select $1, thread_next_seq($1), $2, 'signal', $3, $4, ${signalBody("add", "a")}
     from added as a
     returning ${rowColumns}
   )`,

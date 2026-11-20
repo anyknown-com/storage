@@ -1,7 +1,7 @@
 import { columns as rowColumns } from "../../thread/row";
 import { columns, type SignalOp } from "../signal";
 import { signalBody } from "./signal-body";
-import { next, withReplay } from "./with-replay";
+import { withReplay } from "./with-replay";
 
 type Update = { from: string; set: string; before?: string; after?: string; late?: string };
 
@@ -33,7 +33,7 @@ export function updateStatement(op: SignalOp, { from, set, before = "", after, l
     ),
     inserted as (
       insert into thread (person_id, seq, id, kind, run_id, model, body)
-      select $1, ${next}, $2, 'signal', $3, $4, ${signalBody(op, "u")}
+      select $1, thread_next_seq($1), $2, 'signal', $3, $4, ${signalBody(op, "u")}
       from updated as u
       returning ${rowColumns}
     )${after ? `,\n    ${after}` : ""}`,

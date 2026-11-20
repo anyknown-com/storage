@@ -1,5 +1,4 @@
 import type { Store } from "../store";
-import { lostSeqRace } from "./lost-seq-race";
 import { openRow } from "./open-row";
 import { columns, type NewThreadRow, type ThreadKind, type ThreadRow } from "./row";
 import { sealBody } from "./seal-body";
@@ -30,7 +29,7 @@ const insert = `with open as (
   ),
   inserted as (
     insert into thread (person_id, seq, id, kind, item_id, run_id, model, body)
-    select $1, (select coalesce(max(seq), 0) + 1 from thread where person_id = $1), $2, $3, $4, $5,
+    select $1, thread_next_seq($1), $2, $3, $4, $5,
       $6, case when cardinality($8::uuid[]) = 0 then $7::jsonb
         else $7::jsonb || jsonb_build_object('files', (select files from refs)) end
     where (select ok from allowed) and (select ok from open)
@@ -89,13 +88,7 @@ export async function appendRow(
     row.consumes ?? null,
   ];
 
-  const [{ open, consumed, ...stored }] = await store
-    .query<Stored>(insert, params)
-    .catch((error: unknown) => {
-      if (lostSeqRace(error)) return store.query<Stored>(insert, params);
-
-      throw error;
-    });
+  const [{ open, consumed, ...stored }] = await store.query<Stored>(insert, params);
 
   if (stored.id !== null) return openRow(store, row.personId, stored as ThreadRow);
 

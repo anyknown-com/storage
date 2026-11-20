@@ -19,7 +19,7 @@ describe("isUnsentBefore", () => {
     await query("update file set created_at = '2026-11-17T00:00:00Z' where id = $1", [id]);
     expect(await isUnsentBefore(query, cutoff, ann, id)).toBe(true);
 
-    await attach(query, 1, []);
+    await attach(query, []);
     await query(
       `insert into memory (person_id, id, read, title, source, scope_by, read_by, state, seq)
        values ($1, $2, 'search', '參考', 'person', 'person', 'person', 'live', 1)`,
@@ -37,7 +37,7 @@ describe("isUnsentBefore", () => {
 
     await storeFile(store, newFile(id));
     await query("update file set created_at = '2026-11-17T00:00:00Z' where id = $1", [id]);
-    await attach(query, 1, [id]);
+    await attach(query, [id]);
 
     expect(await isUnsentBefore(query, cutoff, ann, id)).toBe(false);
   });

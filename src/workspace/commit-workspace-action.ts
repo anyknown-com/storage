@@ -1,5 +1,4 @@
 import type { Store } from "../store";
-import { lostSeqRace } from "../thread/lost-seq-race";
 import { openRow } from "../thread/open-row";
 import { columns as rowColumns, type NewThreadRow, type ThreadRow } from "../thread/row";
 import { sealBody } from "../thread/seal-body";
@@ -40,8 +39,7 @@ const commit = `with base as (
   ),
   inserted as (
     insert into thread (person_id, seq, id, kind, item_id, run_id, model, body)
-    select $1, (select coalesce(max(seq), 0) + 1 from thread where person_id = $1), $8::uuid,
-      $9::text, $10::uuid, $11::uuid, $12::text, $13::jsonb
+    select $1, thread_next_seq($1), $8::uuid, $9::text, $10::uuid, $11::uuid, $12::text, $13::jsonb
     from updated
     returning ${rowColumns}
   )
@@ -71,11 +69,7 @@ export async function commitWorkspaceAction(
     JSON.stringify(body),
   ];
 
-  const [committed] = await store.query<Committed>(commit, params).catch((error: unknown) => {
-    if (lostSeqRace(error)) return store.query<Committed>(commit, params);
-
-    throw error;
-  });
+  const [committed] = await store.query<Committed>(commit, params);
 
   if (!committed) return null;
 

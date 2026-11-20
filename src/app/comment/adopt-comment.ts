@@ -14,7 +14,7 @@ const statement = `with source as (
   ${receiptOf("app-adopt", "select item_id from source")},
   inserted as (
     insert into thread (person_id, seq, id, kind, item_id, body)
-    select $1, (select coalesce(max(seq), 0) + 1 from thread where person_id = $1), $2, 'input',
+    select $1, thread_next_seq($1), $2, 'input',
       source.item_id, $5::jsonb || jsonb_build_object('text', $4::text, 'app',
         jsonb_build_object('appId', app_id, 'version', source.version, 'comment', $6::uuid))
     from receipt cross join source

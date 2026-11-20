@@ -33,7 +33,7 @@ const create = `with owner as (${liveOwner}),
   ),
   inserted as (
     insert into thread (person_id, seq, id, kind, item_id, run_id, model, body)
-    select $1, (select coalesce(max(seq), 0) + 1 from thread where person_id = $1), $8, 'app',
+    select $1, thread_next_seq($1), $8, 'app',
       $5, $9, $10, ${appBody("c", { version: "c.version", note: "$7::text", by: "'ai'" })}
     from created as c
     returning ${rowColumns}

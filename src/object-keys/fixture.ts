@@ -23,7 +23,7 @@ export async function database(): Promise<Query> {
 export async function addThreadRow(query: Query, kind: string, body: unknown): Promise<string> {
   const [row] = await query<{ id: string }>(
     `insert into thread (person_id, seq, id, kind, body)
-    select $1, coalesce(max(seq), 0) + 1, gen_random_uuid(), $2, $3 from thread where person_id = $1
+    values ($1, thread_next_seq($1), gen_random_uuid(), $2, $3)
     returning id`,
     [ann, kind, JSON.stringify(body)],
   );

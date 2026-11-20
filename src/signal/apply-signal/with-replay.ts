@@ -1,8 +1,6 @@
 import { columns as rowColumns } from "../../thread/row";
 import { columns } from "../signal";
 
-export const next = "(select coalesce(max(seq), 0) + 1 from thread where person_id = $1)";
-
 export function withReplay(ctes: string, written: string, late = "null::jsonb"): string {
   return `with known as (
     select ${rowColumns} from thread where person_id = $1 and id = $2

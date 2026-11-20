@@ -30,5 +30,9 @@ export const memoryRows = `with recursive versions as (
       or (kind = 'question' and id::text in (select id from asked))
       or (kind = 'remind' and body->>'question' in (select id from asked))
     )
+    returning seq
+  ),
+  raised as (
+    update person set seq_floor = greatest(seq_floor, (select max(seq) from recorded)) where id = $1
   )
   delete from memory where person_id = $1 and id in (select id from versions)`;

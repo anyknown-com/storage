@@ -1,5 +1,4 @@
 import type { Store } from "../../store";
-import { lostSeqRace } from "../../thread/lost-seq-race";
 import { openRow } from "../../thread/open-row";
 import type { ThreadRow } from "../../thread/row";
 import { openSignal } from "../sealed";
@@ -33,11 +32,7 @@ export async function applySignal(
     ...changeParams,
   ];
 
-  const [written] = await store.query<Written>(statement, params).catch((error: unknown) => {
-    if (lostSeqRace(error)) return store.query<Written>(statement, params);
-
-    throw error;
-  });
+  const [written] = await store.query<Written>(statement, params);
 
   if (!written) return null;
 

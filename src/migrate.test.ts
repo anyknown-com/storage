@@ -132,6 +132,7 @@ describe("migrate", () => {
       "0025_auth_rows_unreadable",
       "0026_app_comment_text_sealed",
       "0027_app_slug_hold_outlives_person",
+      "0028_thread_seq_floor",
       "0029_purge_epoch",
       "0030_search_snapshot",
     ]);
@@ -159,6 +160,7 @@ describe("migrate", () => {
       { name: "0025_auth_rows_unreadable" },
       { name: "0026_app_comment_text_sealed" },
       { name: "0027_app_slug_hold_outlives_person" },
+      { name: "0028_thread_seq_floor" },
       { name: "0029_purge_epoch" },
       { name: "0030_search_snapshot" },
     ]);
@@ -191,6 +193,7 @@ describe("migrate", () => {
       "0025_auth_rows_unreadable",
       "0026_app_comment_text_sealed",
       "0027_app_slug_hold_outlives_person",
+      "0028_thread_seq_floor",
       "0029_purge_epoch",
       "0030_search_snapshot",
     ]);
@@ -223,6 +226,7 @@ describe("migrate", () => {
       "0025_auth_rows_unreadable",
       "0026_app_comment_text_sealed",
       "0027_app_slug_hold_outlives_person",
+      "0028_thread_seq_floor",
       "0029_purge_epoch",
       "0030_search_snapshot",
     ]);
@@ -253,6 +257,7 @@ describe("migrate", () => {
       "0025_auth_rows_unreadable",
       "0026_app_comment_text_sealed",
       "0027_app_slug_hold_outlives_person",
+      "0028_thread_seq_floor",
       "0029_purge_epoch",
       "0030_search_snapshot",
     ]);
@@ -282,6 +287,7 @@ describe("migrate", () => {
       "0025_auth_rows_unreadable",
       "0026_app_comment_text_sealed",
       "0027_app_slug_hold_outlives_person",
+      "0028_thread_seq_floor",
       "0029_purge_epoch",
       "0030_search_snapshot",
     ]);
@@ -315,6 +321,7 @@ describe("migrate", () => {
       "0025_auth_rows_unreadable",
       "0026_app_comment_text_sealed",
       "0027_app_slug_hold_outlives_person",
+      "0028_thread_seq_floor",
       "0029_purge_epoch",
       "0030_search_snapshot",
     ]);
@@ -346,6 +353,7 @@ describe("migrate", () => {
       "0025_auth_rows_unreadable",
       "0026_app_comment_text_sealed",
       "0027_app_slug_hold_outlives_person",
+      "0028_thread_seq_floor",
       "0029_purge_epoch",
       "0030_search_snapshot",
     ]);
@@ -380,6 +388,7 @@ describe("migrate", () => {
               "0015_release",
               "0020_app_slug_hold",
               "0027_app_slug_hold_outlives_person",
+              "0028_thread_seq_floor",
               "0029_purge_epoch",
               "0030_search_snapshot",
             ].includes(name),
@@ -392,6 +401,7 @@ describe("migrate", () => {
       "0015_release",
       "0020_app_slug_hold",
       "0027_app_slug_hold_outlives_person",
+      "0028_thread_seq_floor",
       "0029_purge_epoch",
       "0030_search_snapshot",
     ]);
@@ -440,6 +450,7 @@ describe("migrate", () => {
       "0025_auth_rows_unreadable",
       "0026_app_comment_text_sealed",
       "0027_app_slug_hold_outlives_person",
+      "0028_thread_seq_floor",
       "0029_purge_epoch",
       "0030_search_snapshot",
     ]);
@@ -581,6 +592,7 @@ describe("migrate", () => {
               "0015_release",
               "0020_app_slug_hold",
               "0027_app_slug_hold_outlives_person",
+              "0028_thread_seq_floor",
               "0029_purge_epoch",
               "0030_search_snapshot",
             ].includes(name),
@@ -593,6 +605,7 @@ describe("migrate", () => {
       "0015_release",
       "0020_app_slug_hold",
       "0027_app_slug_hold_outlives_person",
+      "0028_thread_seq_floor",
       "0029_purge_epoch",
       "0030_search_snapshot",
     ]);

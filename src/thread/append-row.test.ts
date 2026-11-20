@@ -84,30 +84,6 @@ const reportRef = {
   height: null,
 };
 
-async function anotherWriterCommitsFirst(store: Store) {
-  const { seq } = await storedRow(appendRow(store, input(ann, crypto.randomUUID())));
-
-  await store.query(
-    "insert into thread (person_id, seq, id, kind, body) values ($1, $2, $3, $4, $5)",
-    [ann, seq, crypto.randomUUID(), "input", {}],
-  );
-}
-
-function racing(store: Store, losses: number): Store {
-  let left = losses;
-
-  const query = async <Row>(sql: string, params?: unknown[]) => {
-    if (left > 0 && sql.includes("insert into thread")) {
-      left -= 1;
-      await anotherWriterCommitsFirst(store);
-    }
-
-    return store.query<Row>(sql, params);
-  };
-
-  return { ...store, query };
-}
-
 describe("appendRow", () => {
   it.each([
     ["a string", "stopped"],
@@ -173,22 +149,6 @@ describe("appendRow", () => {
 
     expect(row.seq).toBe(1);
     expect((await readRows(store, bob, 0)).map(({ id }) => id)).toEqual([first]);
-  });
-
-  it("retries once when another writer takes the same seq", async () => {
-    const store = await database();
-
-    const row = await storedRow(appendRow(racing(store, 1), input(ann, first)));
-
-    expect(row.seq).toBe(2);
-    expect((await readRows(store, ann, 0)).map(({ seq }) => seq)).toEqual([1, 2]);
-  });
-
-  it("fails the caller when the retry also loses", async () => {
-    const store = await database();
-
-    await expect(appendRow(racing(store, 2), input(ann, first))).rejects.toThrow(/thread_pkey/);
-    expect((await readRows(store, ann, 0)).map(({ id }) => id)).not.toContain(first);
   });
 
   it("attaches two free files and copies their refs into the body in the given order", async () => {

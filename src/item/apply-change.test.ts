@@ -73,40 +73,6 @@ async function items(store: Store, personId: string): Promise<Item[]> {
   return Promise.all(stored.map((item) => openItem(store, personId, item)));
 }
 
-async function anotherWriterCommitsFirst(store: Store) {
-  const stored = await appendRow(store, {
-    personId: ann,
-    id: crypto.randomUUID(),
-    kind: "input",
-    body: { text: "hi" },
-  });
-
-  if (stored === "deleting") throw new Error("refused while deleting");
-
-  const { seq } = stored;
-
-  await store.query(
-    "insert into thread (person_id, seq, id, kind, body) values ($1, $2, $3, $4, $5)",
-    [ann, seq, crypto.randomUUID(), "input", {}],
-  );
-}
-
-function racing(store: Store, losses: number): Store {
-  let left = losses;
-
-  const query: Query = async <Row>(sql: string, params?: unknown[]) => {
-    if (left > 0 && sql.startsWith("with next")) {
-      left -= 1;
-
-      await anotherWriterCommitsFirst(store);
-    }
-
-    return store.query<Row>(sql, params);
-  };
-
-  return { ...store, query };
-}
-
 describe("applyChange", () => {
   it("stores a new item with the seq of its outline row", async () => {
     const store = await database();
@@ -309,23 +275,5 @@ describe("applyChange", () => {
     ).rejects.toThrow(/foreign key/);
     expect(await items(store, ann)).toEqual([]);
     expect(await readRows(store, ann, 0)).toEqual([]);
-  });
-
-  it("retries once when another writer takes the same seq", async () => {
-    const store = await database();
-
-    const { row, item } = await applyChange(racing(store, 1), add(ann, first));
-
-    expect(row.seq).toBe(2);
-    expect(item.seq).toBe(2);
-    expect((await readRows(store, ann, 0)).map(({ seq }) => seq)).toEqual([1, 2]);
-  });
-
-  it("fails the caller when the retry also loses", async () => {
-    const store = await database();
-
-    await expect(applyChange(racing(store, 2), add(ann, first))).rejects.toThrow(/thread_pkey/);
-    expect(await items(store, ann)).toEqual([]);
-    expect((await readRows(store, ann, 0)).map(({ id }) => id)).not.toContain(first);
   });
 });

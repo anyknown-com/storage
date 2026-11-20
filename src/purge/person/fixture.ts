@@ -25,7 +25,8 @@ const seed: [string, string[]][] = [
   ],
   [
     `insert into thread (person_id, seq, id, kind, body)
-    values ($1, 1, gen_random_uuid(), 'outline', '{}'), ($2, 1, gen_random_uuid(), 'input', '{}')`,
+    values ($1, thread_next_seq($1), gen_random_uuid(), 'outline', '{}'),
+      ($2, thread_next_seq($2), gen_random_uuid(), 'input', '{}')`,
     [ann, bob],
   ],
   [

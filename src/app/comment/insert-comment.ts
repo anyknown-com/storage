@@ -28,11 +28,9 @@ const statement = `with existing as (
   ),
   notice as (
     insert into thread (person_id, seq, id, kind, body)
-    select a.person_id,
-      (select coalesce(max(seq), 0) + 1 from thread where person_id = a.person_id),
-      gen_random_uuid(), 'comment', jsonb_build_object('appId', a.id, 'title', a.title,
-        'commentId', c.id, 'number', c.number, 'author', p.email, 'target', $7::jsonb,
-        'version', c.version)
+    select a.person_id, thread_next_seq(a.person_id), gen_random_uuid(), 'comment',
+      jsonb_build_object('appId', a.id, 'title', a.title, 'commentId', c.id,
+        'number', c.number, 'author', p.email, 'target', $7::jsonb, 'version', c.version)
     from added as c join app as a on a.id = c."appId" join person as p on p.id = c.author
     returning ${rowColumns}
   )

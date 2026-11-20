@@ -26,7 +26,7 @@ export const detachStatement = withReplay(
     update memory set
       links = (select coalesce(jsonb_agg(l order by n), '[]'::jsonb)
         from jsonb_array_elements(links) with ordinality as e(l, n) where l is distinct from $8::jsonb),
-      seq = (select coalesce(max(seq), 0) + 1 from thread where person_id = $1)
+      seq = thread_next_seq($1)
     where person_id = $1 and id = $6 and exists (select 1 from gone)
     returning ${columns}
   ),

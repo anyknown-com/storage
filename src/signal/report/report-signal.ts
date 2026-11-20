@@ -1,9 +1,8 @@
 import type { Store } from "../../store";
-import { lostSeqRace } from "../../thread/lost-seq-race";
 import { openRow } from "../../thread/open-row";
 import { columns as rowColumns, type ThreadRow } from "../../thread/row";
 import { sealBody } from "../../thread/seal-body";
-import { next, withReplay } from "../apply-signal/with-replay";
+import { withReplay } from "../apply-signal/with-replay";
 import type { SignalKey } from "../fire/fire-signal";
 import { json, signalOf, type JsonSignal } from "../fire/json";
 import { openSignal, sealValue } from "../sealed";
@@ -69,7 +68,7 @@ const statement = withReplay(
   ),
   inserted as (
     insert into thread (person_id, seq, id, kind, run_id, model, body)
-    select $1, ${next}, $2, 'report', $3, $4,
+    select $1, thread_next_seq($1), $2, 'report', $3, $4,
       $7::jsonb || jsonb_build_object('signalId', u.id, 'title', u.title)
     from updated as u
     returning ${rowColumns}
@@ -102,11 +101,7 @@ export async function reportSignal(
     fields.nextAt ?? null,
   ];
 
-  const [written] = await store.query<Written>(statement, params).catch((error: unknown) => {
-    if (lostSeqRace(error)) return store.query<Written>(statement, params);
-
-    throw error;
-  });
+  const [written] = await store.query<Written>(statement, params);
 
   if (!written) return null;
 

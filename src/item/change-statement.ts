@@ -5,7 +5,7 @@ import { columns as itemColumns, type ItemChange } from "./item";
 
 const nowAtJsDatePrecision = "date_trunc('milliseconds', now())";
 
-const ctes = `with next as (
+const ctesOf = (nextSeq: string) => `with next as (
     select $3::uuid as id, $6::uuid as parent_id, $7::boolean as goal, $8::text as title,
       $9::text as done_definition, $10::text as owner, $11::text as state, $12::text as priority,
       $13::text as start_date, $14::text as due_date, $15::text as expire_date,
@@ -22,8 +22,7 @@ const ctes = `with next as (
   ),
   added as (
     insert into thread (person_id, seq, id, kind, item_id, run_id, model, body)
-    select $1, (select coalesce(max(seq), 0) + 1 from thread where person_id = $1), $2::uuid,
-      'outline', n.id, $4::uuid, $5::text,
+    select $1, ${nextSeq}, $2::uuid, 'outline', n.id, $4::uuid, $5::text,
       jsonb_build_object('op', $18::text, 'by', $19::text, 'input', $20::int,
         'fields', to_jsonb($21::text[]), 'item', jsonb_build_object('id', n.id,
           'parentId', n.parent_id, 'goal', n.goal, 'title', n.title,
@@ -57,6 +56,7 @@ const ctes = `with next as (
 export async function changeStatement(
   store: Store,
   { personId, rowId, runId, model, op, by, input, fields, item, proof }: ItemChange,
+  nextSeq = "thread_next_seq($1)",
 ): Promise<{ ctes: string; params: unknown[] }> {
   const seal = (value: Json) => store.vault.seal(personId, value);
 
@@ -87,5 +87,5 @@ export async function changeStatement(
     await seal(null),
   ];
 
-  return { ctes, params };
+  return { ctes: ctesOf(nextSeq), params };
 }

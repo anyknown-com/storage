@@ -1,9 +1,7 @@
 import type { Store } from "../../store";
-import { lostSeqRace } from "../../thread/lost-seq-race";
 import { openRows } from "../../thread/open-rows";
 import { columns as rowColumns, type ThreadRow } from "../../thread/row";
 import { sealBody } from "../../thread/seal-body";
-import { next } from "../apply-signal/with-replay";
 import { json, rowOf, type JsonRow } from "../fire/json";
 import type { FireRow, SignalKey } from "../fire/fire-signal";
 import { openSignal } from "../sealed";
@@ -28,9 +26,13 @@ const statement = `with target as (
       where person_id = $1 and id = (e.value->>'id')::uuid)
     order by e.value->>'id', e.n
   ),
+  reserved as (
+    select thread_next_seq($1, count(*)::int) as seq from fires
+  ),
   inserted as (
     insert into thread (person_id, seq, id, kind, body)
-    select $1, ${next} + row_number() over (order by n) - 1, id, 'fire', body from fires
+    select $1, r.seq + row_number() over (order by f.n) - 1, f.id, 'fire', f.body
+    from fires as f cross join reserved as r
     on conflict (person_id, id) do nothing
     returning ${rowColumns}
   ),
@@ -59,11 +61,7 @@ export async function checkpointMail(
 
   const params = [personId, signal.id, json(sealed), json(base), json(cursor), nextAt];
 
-  const [written] = await store.query<Written>(statement, params).catch((error: unknown) => {
-    if (lostSeqRace(error)) return store.query<Written>(statement, params);
-
-    throw error;
-  });
+  const [written] = await store.query<Written>(statement, params);
 
   if (!written) return null;
 

@@ -1,5 +1,4 @@
 import type { Store } from "../store";
-import { lostSeqRace } from "../thread/lost-seq-race";
 import { openRow } from "../thread/open-row";
 import { columns as rowColumns, type ThreadRow } from "../thread/row";
 import { changeStatement } from "./change-statement";
@@ -25,11 +24,7 @@ export async function applyChange(
   const { ctes, params } = await changeStatement(store, change);
   const statement = `${ctes}${tail}`;
 
-  const [changed] = await query<Changed>(statement, params).catch((error: unknown) => {
-    if (lostSeqRace(error)) return query<Changed>(statement, params);
-
-    throw error;
-  });
+  const [changed] = await query<Changed>(statement, params);
 
   if (changed) {
     const { item: stored, ...row } = changed;

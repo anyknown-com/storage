@@ -1,5 +1,4 @@
 import type { Store } from "../store";
-import { lostSeqRace } from "./lost-seq-race";
 import { openRows } from "./open-rows";
 import { columns, type NewThreadRow, type ThreadRow } from "./row";
 import { sealBody } from "./seal-body";
@@ -21,8 +20,8 @@ const insert = `with open as (
   ),
   inserted as (
     insert into thread (person_id, seq, id, kind, item_id, run_id, model, body)
-    select $1, (select coalesce(max(seq), 0) + 1 from thread where person_id = $1), $2, $3, $4, $5,
-      $6, $7::jsonb
+    select $1, thread_next_seq($1, 1 + jsonb_array_length($8::jsonb)), $2, $3, $4, $5, $6,
+      $7::jsonb
     where not exists (select 1 from known) and not exists (select 1 from existing)
       and (select ok from open)
     on conflict (person_id, id) do nothing
@@ -73,12 +72,7 @@ export async function appendAnswer(
     once,
   ];
 
-  const run = () =>
-    store.query<Stored>(insert, params).catch((error: unknown) => {
-      if (lostSeqRace(error)) return store.query<Stored>(insert, params);
-
-      throw error;
-    });
+  const run = () => store.query<Stored>(insert, params);
 
   const first = await run();
   const found = first[0].id === null && first[0].open ? await run() : first;

@@ -19,7 +19,7 @@ const statement = `with files as (
   ${receiptOf("app-feedback", "select item_id from source")},
   inserted as (
     insert into thread (person_id, seq, id, kind, item_id, body)
-    select $1, (select coalesce(max(seq), 0) + 1 from thread where person_id = $1), $2, 'input',
+    select $1, thread_next_seq($1), $2, 'input',
       source.item_id, $5::jsonb || jsonb_build_object('text', $4::text, 'app',
         jsonb_build_object('appId', app_id, 'version', $6::int, 'target', $7::jsonb)) ||
         case when cardinality($8::uuid[]) = 0 then '{}'::jsonb else jsonb_build_object('files', (

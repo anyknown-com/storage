@@ -16,7 +16,7 @@ export function stateStatement(
     ),
     updated as (
       update memory set state = '${to}', state_at = now(),
-        seq = (select coalesce(max(seq), 0) + 1 from thread where person_id = $1)
+        seq = thread_next_seq($1)
       where person_id = $1 and id in (select id from target)
       returning ${columns}
     ),

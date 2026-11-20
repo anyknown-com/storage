@@ -26,13 +26,12 @@ const statement = `with target as (
   ),
   inserted as (
     insert into thread (person_id, seq, id, kind, item_id, run_id, model, body)
-    select $1, (select coalesce(max(seq), 0) + 1 from thread where person_id = $1), $6, 'app',
-      $7, $8, $9, ${appBody("m", {
-        version: "$4::int",
-        note: "t.note",
-        shared: "$4::int",
-        by: "$5::text",
-      })}
+    select $1, thread_next_seq($1), $6, 'app', $7, $8, $9, ${appBody("m", {
+      version: "$4::int",
+      note: "t.note",
+      shared: "$4::int",
+      by: "$5::text",
+    })}
     from moved as m cross join target as t
     returning ${rowColumns}
   )

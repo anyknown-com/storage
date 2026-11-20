@@ -56,8 +56,7 @@ export async function append(
 ): Promise<number> {
   const [{ seq }] = await store.query<{ seq: number }>(
     `insert into thread (person_id, seq, id, kind, body)
-     select $1, coalesce(max(seq), 0) + 1, $4::uuid, $2, $3::jsonb
-     from thread where person_id = $1
+     values ($1, thread_next_seq($1), $4::uuid, $2, $3::jsonb)
      returning seq::int`,
     [personId, kind, JSON.stringify(await sealBody(store, personId, kind, body)), id],
   );

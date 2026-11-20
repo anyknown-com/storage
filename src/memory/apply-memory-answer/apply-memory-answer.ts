@@ -1,5 +1,4 @@
 import type { Store } from "../../store";
-import { lostSeqRace } from "../../thread/lost-seq-race";
 import { openRow } from "../../thread/open-row";
 import type { NewThreadRow, ThreadRow } from "../../thread/row";
 import { sealBody } from "../../thread/seal-body";
@@ -81,12 +80,7 @@ export async function applyMemoryAnswer(
     await store.vault.seal(personId, null),
   ];
 
-  const run = () =>
-    store.query<Answered>(statement, params).catch((error: unknown) => {
-      if (lostSeqRace(error)) return store.query<Answered>(statement, params);
-
-      throw error;
-    });
+  const run = () => store.query<Answered>(statement, params);
 
   const first = await run();
   const [answered] = first[0].id === null && first[0].open ? await run() : first;

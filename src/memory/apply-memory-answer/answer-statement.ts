@@ -12,8 +12,7 @@ export function answerStatement(action: MemoryAnswerChange["action"]): string {
   ),
   answered as (
     insert into thread (person_id, seq, id, kind, item_id, run_id, model, body)
-    select $1, (select coalesce(max(seq), 0) + 1 from thread where person_id = $1),
-      $6, 'input', $7, $8, $9, $10::jsonb
+    select $1, thread_next_seq($1, 2), $6, 'input', $7, $8, $9, $10::jsonb
     where not exists (select 1 from known) and (select ok from open)
     on conflict (person_id, id) do nothing
     returning ${rowColumns}

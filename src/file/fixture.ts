@@ -44,16 +44,17 @@ export async function database(): Promise<{ query: Query; store: Store }> {
   return { query, store: await testStore(query) };
 }
 
-export async function attach(query: Query, seq: number, ids: string[]) {
+export async function attach(query: Query, ids: string[]) {
   await query(
-    `insert into thread (person_id, seq, id, kind, body) values ($1, $2, gen_random_uuid(), 'input', '{}')`,
-    [ann, seq],
+    `with input as (
+      insert into thread (person_id, seq, id, kind, body)
+      values ($1, thread_next_seq($1), gen_random_uuid(), 'input', '{}')
+      returning seq
+    )
+    update file set input_seq = input.seq from input
+    where person_id = $1 and id = any($2::uuid[])`,
+    [ann, ids],
   );
-  await query("update file set input_seq = $2 where person_id = $1 and id = any($3::uuid[])", [
-    ann,
-    seq,
-    ids,
-  ]);
 }
 
 export async function intend(query: Query, file: NewFile): Promise<void> {
