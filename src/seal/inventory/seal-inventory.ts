@@ -21,6 +21,8 @@ export const sealInventory = {
     models: "clear",
     checked_at: "clear",
     created_at: "clear",
+    cloud: "clear",
+    mac: "clear",
   },
   file: {
     person_id: "clear",
