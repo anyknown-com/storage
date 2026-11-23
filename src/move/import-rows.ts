@@ -4,7 +4,7 @@ import { countStatement, importStatement } from "./export-statement";
 import type { StoredRow } from "./export-rows";
 import { inTransaction } from "./in-transaction";
 import { movedCounts } from "./export-rows";
-import type { MovedCounts, MovedTable } from "./moved-tables";
+import type { CountedTable, MovedCounts } from "./moved-tables";
 
 const lock = `select importing from person where id = $1 for update`;
 
@@ -30,7 +30,7 @@ export async function isImporting(query: Query, personId: string): Promise<boole
 export function importRows(
   query: Query,
   personId: string,
-  table: MovedTable,
+  table: CountedTable,
   rows: StoredRow[],
 ): Promise<number> {
   return whileImporting(query, personId, async () => {
@@ -42,7 +42,7 @@ export function importRows(
   });
 }
 
-export type Finish = { done: boolean; counts: MovedCounts; missing: MovedTable[] };
+export type Finish = { done: boolean; counts: MovedCounts; missing: CountedTable[] };
 
 export function finishImport(
   query: Query,
@@ -52,7 +52,7 @@ export function finishImport(
   return whileImporting(query, personId, async () => {
     const counts = await movedCounts(query, personId);
 
-    const missing = (Object.keys(counts) as MovedTable[]).filter(
+    const missing = (Object.keys(counts) as CountedTable[]).filter(
       (table) => counts[table] !== expected[table],
     );
 

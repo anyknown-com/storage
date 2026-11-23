@@ -1,13 +1,13 @@
 import type { Query } from "../query";
 import { countStatement, exportStatement } from "./export-statement";
-import { movedTables, type MovedCounts, type MovedTable } from "./moved-tables";
+import { countedTables, type CountedTable, type MovedCounts } from "./moved-tables";
 
 export type StoredRow = Record<string, unknown>;
 
 export async function exportRows(
   query: Query,
   personId: string,
-  table: MovedTable,
+  table: CountedTable,
 ): Promise<StoredRow[]> {
   const rows = await query<{ row: StoredRow }>(exportStatement(table), [personId]);
 
@@ -25,7 +25,7 @@ export async function exportPerson(query: Query, personId: string): Promise<Stor
 
 export async function movedCounts(query: Query, personId: string): Promise<MovedCounts> {
   const counts = await Promise.all(
-    movedTables.map(async (table) => {
+    countedTables.map(async (table) => {
       const [{ n }] = await query<{ n: number }>(countStatement(table), [personId]);
 
       return [table, n] as const;

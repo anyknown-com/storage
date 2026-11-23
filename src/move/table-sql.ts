@@ -1,4 +1,4 @@
-import type { MovedTable } from "./moved-tables";
+import type { CountedTable } from "./moved-tables";
 
 type TableSql = {
   table: string;
@@ -24,7 +24,7 @@ const freeSlugs = `(select coalesce(json_agg(case
     else e end), '[]')
   from jsonb_array_elements($2::jsonb) e)`;
 
-export const tableSql: Record<Exclude<MovedTable, "thread_item">, TableSql> = {
+export const tableSql: Record<Exclude<CountedTable, "thread_item">, TableSql> = {
   thread: { table: "thread", owned: ofPerson(), order: "seq", rows: withoutItem },
   item: { table: "item", owned: ofPerson(), order: "id" },
   file: { table: "file", owned: ofPerson(), order: "id" },
@@ -48,4 +48,8 @@ export const tableSql: Record<Exclude<MovedTable, "thread_item">, TableSql> = {
     order: "staged_at, key",
     conflict: "(person_id, key)",
   },
+  pass_item: { table: "pass_item", owned: ofPerson(), order: "id" },
+  pass_value: { table: "pass_value", owned: ofPerson(), order: "item_id, field" },
+  pass_grant: { table: "pass_grant", owned: ofPerson(), order: "id" },
+  pass_use: { table: "pass_use", owned: ofPerson(), order: "goal_id, action_id" },
 };

@@ -1,4 +1,4 @@
-import type { MovedTable } from "./moved-tables";
+import type { CountedTable } from "./moved-tables";
 import { tableSql } from "./table-sql";
 
 const itemsParentsFirst = `with recursive tree (id, depth) as (
@@ -12,7 +12,7 @@ const itemsParentsFirst = `with recursive tree (id, depth) as (
 const threadItems = `select jsonb_build_object('seq', seq, 'item_id', item_id) as row from thread
   where person_id = $1 and item_id is not null order by seq`;
 
-export function exportStatement(table: MovedTable): string {
+export function exportStatement(table: CountedTable): string {
   if (table === "item") return itemsParentsFirst;
 
   if (table === "thread_item") return threadItems;
@@ -22,14 +22,14 @@ export function exportStatement(table: MovedTable): string {
   return `select to_jsonb(t) as row from "${table}" t where ${owned("t")} order by ${order}`;
 }
 
-export function countStatement(table: MovedTable): string {
+export function countStatement(table: CountedTable): string {
   if (table === "thread_item")
     return `select count(*)::int as n from thread where person_id = $1 and item_id is not null`;
 
   return `select count(*)::int as n from "${table}" t where ${tableSql[table].owned("t")}`;
 }
 
-export function importStatement(table: MovedTable): string {
+export function importStatement(table: CountedTable): string {
   if (table === "thread_item")
     return `update thread t set item_id = r.item_id
       from json_to_recordset($2::json) as r (seq bigint, item_id uuid)
