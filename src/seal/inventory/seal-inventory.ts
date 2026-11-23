@@ -117,6 +117,7 @@ export const sealInventory = {
     seq_floor: "clear",
     purge_epoch: "clear",
     search_epoch: "clear",
+    importing: "clear",
   },
   person_key: {
     person_id: "clear",

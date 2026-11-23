@@ -1,0 +1,270 @@
+import { PGlite } from "@electric-sql/pglite";
+import { describe, expect, it } from "vitest";
+import { migrate } from "../migrate";
+import { pgWireQuery } from "../pg-wire-query";
+import { readDataKeys } from "../person-key/read-data-keys";
+import type { Query } from "../query";
+import { testStore } from "../seal/test-store";
+import type { Store } from "../store";
+import { appendRow } from "../thread/append-row";
+import { readLatest } from "../thread/read-latest";
+import { adoptPerson } from "./adopt-person";
+import { HasDataError, NotImportingError } from "./errors";
+import { exportPerson, exportRows, movedCounts } from "./export-rows";
+import { finishImport, importRows } from "./import-rows";
+import { movedTables } from "./moved-tables";
+
+const local = "0c9a3f6e-2d41-4b8a-9e57-6a1b3c2d4e5f";
+const signedUp = "00000000-0000-0000-0000-0000000000c1";
+const bob = "00000000-0000-0000-0000-0000000000b0";
+const parent = "00000000-0000-0000-0000-0000000000d1";
+const child = "00000000-0000-0000-0000-0000000000d2";
+const file = "00000000-0000-0000-0000-0000000000f1";
+const memory = "00000000-0000-0000-0000-0000000000e1";
+const app = "00000000-0000-0000-0000-0000000000a1";
+const bobApp = "00000000-0000-0000-0000-0000000000a2";
+const texts = ["公車 at nine", "second line", "third line"];
+
+const key = (n: number, fill: number) => [
+  n,
+  `\\x${"0".repeat(95)}${fill}`,
+  `\\x${"0".repeat(23)}${fill}`,
+];
+
+const seed = (id: string): [string, unknown[]][] => [
+  [
+    `insert into person_key (person_id, n, wrapped, iv, ring_key_id) values ($1, $2, $3, $4, 'local')`,
+    [id, ...key(1, 1)],
+  ],
+  [
+    `insert into item (person_id, id, parent_id, goal, title, owner, state, priority, rank, seq, state_at)
+    values ($1, $2, null, true, 't1', 'person', 'todo', 'normal', 'a0', 1, now()),
+      ($1, $3, $2, false, 't2', 'person', 'todo', 'normal', 'a1', 2, now())`,
+    [id, parent, child],
+  ],
+  [`update thread set item_id = $2 where person_id = $1 and seq = 1`, [id, parent]],
+  [
+    `insert into file (person_id, id, name, key, media_type, size, input_seq)
+    values ($1, $2, 'n', $3, 'image/png', 10, 1)`,
+    [id, file, `${id}/${file}/a`],
+  ],
+  [
+    `insert into memory (person_id, id, scope_id, read, title, source, scope_by, read_by, state, seq)
+    values ($1, $2, $3, 'search', 'm', 'person', 'person', 'person', 'on', 2)`,
+    [id, memory, parent],
+  ],
+  [
+    `insert into memory_file (person_id, memory_id, file_id, kind) values ($1, $2, $3, 'source')`,
+    [id, memory, file],
+  ],
+  [
+    `insert into setting (person_id, name, value, version) values ($1, 'reply_language', '"v"', 1)`,
+    [id],
+  ],
+  [
+    `insert into signal (person_id, id, kind, title, summary, instruction, spec, scope, state, revision)
+    values ($1, gen_random_uuid(), 'time', 's', 's', 's', '{"kind": "time"}', 'x', 'on', gen_random_uuid())`,
+    [id],
+  ],
+  [
+    `insert into workspace (person_id, scope, revision) values ($1, 'main', gen_random_uuid())`,
+    [id],
+  ],
+  [`insert into usage (owner, day, kind, amount) values ($1, current_date, 'ai', 4)`, [id]],
+  [
+    `insert into voice_use (person_id, day, kind, amount) values ($1, current_date, 'nova', 2)`,
+    [id],
+  ],
+  [
+    `insert into connection (person_id, provider, method, secret, iv, key_id, revision, hint, state, models, checked_at)
+    values ($1, 'openai', 'key', '\\x0102', '\\x03', 'k1', gen_random_uuid(), 'sk-…', 'ok', '[]', now())`,
+    [id],
+  ],
+  [
+    `insert into app (id, person_id, slug, title, version) values ($2, $1, 'notes', 'Notes', 1)`,
+    [id, app],
+  ],
+  [
+    `insert into app_version (app_id, version, manifest, note) values ($1, 1, '{"a": [1]}', 'v1')`,
+    [app],
+  ],
+  [
+    `insert into app_comment (app_id, id, author, text, version) values ($1, gen_random_uuid(), $2, 'c', 1)`,
+    [app, id],
+  ],
+  [
+    `insert into app_receipt (person_id, frame_id, kind, app_id) values ($1, gen_random_uuid(), 'comment', $2)`,
+    [id, app],
+  ],
+  [`insert into app_viewer (app_id, email) values ($1, 'cy@example.com')`, [app]],
+  [
+    `insert into search_snapshot (person_id, key, to_seq, fingerprint, search_epoch, units, rows, size, state)
+    values ($1, $2, 3, 'f', gen_random_uuid(), 3, 3, 9, 'live')`,
+    [id, `${id}/search/s1`],
+  ],
+];
+
+async function database(): Promise<Store> {
+  const query = pgWireQuery(new PGlite());
+
+  await migrate(query);
+
+  return testStore(query);
+}
+
+async function localStore(): Promise<Store> {
+  const store = await database();
+
+  await store.query(`insert into person (id, email) values ($1, 'local@anyknown.invalid')`, [
+    local,
+  ]);
+
+  for (const text of texts)
+    await appendRow(store, {
+      personId: local,
+      id: crypto.randomUUID(),
+      kind: "input",
+      body: { text },
+    });
+
+  for (const [statement, params] of seed(local)) await store.query(statement, params);
+
+  return store;
+}
+
+async function cloudQuery(): Promise<Query> {
+  const { query } = await database();
+
+  await query(
+    `insert into person (id, email, auth_user_id, terms_version, terms_at)
+    values ($1, 'ann@example.com', 'user-ann', 3, now()), ($2, 'bob@example.com', 'user-bob', 3, now())`,
+    [signedUp, bob],
+  );
+  await query(
+    `insert into person_key (person_id, n, wrapped, iv, ring_key_id) values ($1, $2, $3, $4, 'cloud')`,
+    [signedUp, ...key(1, 2)],
+  );
+  await query(
+    `insert into app (id, person_id, slug, title, version) values ($1, $2, 'bobs', 'Bob', 1)`,
+    [bobApp, bob],
+  );
+
+  return query;
+}
+
+async function move(from: Query, to: Query, signedIn: string) {
+  const counts = await movedCounts(from, local);
+
+  const keys = (await readDataKeys(from, local)).map((stored) => ({
+    ...stored,
+    ringKeyId: "cloud",
+  }));
+
+  await adoptPerson(to, { signedIn, person: await exportPerson(from, local), keys });
+
+  for (const table of movedTables) {
+    const rows = await exportRows(from, local, table);
+
+    for (const row of rows) await importRows(to, local, table, [row]);
+  }
+
+  return finishImport(to, local, counts);
+}
+
+describe("move to cloud", () => {
+  it("puts every row of the local person into the signed-up account under the local id", async () => {
+    const from = await localStore();
+    const to = await cloudQuery();
+
+    const finished = await move(from.query, to, signedUp);
+
+    expect(finished).toMatchObject({ done: true, missing: [] });
+
+    for (const table of movedTables)
+      expect([table, await exportRows(to, local, table)]).toEqual([
+        table,
+        await exportRows(from.query, local, table),
+      ]);
+
+    const person = await exportPerson(from.query, local);
+    const moved = await exportPerson(to, local);
+
+    expect(moved).toEqual({
+      ...person,
+      email: "ann@example.com",
+      auth_user_id: "user-ann",
+      terms_version: "3",
+      terms_at: moved.terms_at,
+    });
+    expect(await to(`select id from person order by id`)).toEqual([{ id: bob }, { id: local }]);
+    expect((await readDataKeys(to, local)).map(({ n, ringKeyId }) => [n, ringKeyId])).toEqual([
+      [1, "cloud"],
+    ]);
+
+    const read = await readLatest({ query: to, vault: from.vault }, local, 10, ["input"]);
+
+    expect(read.map((row) => row.body)).toEqual(texts.map((text) => ({ text })));
+  });
+
+  it("refuses a second import into an account that has data", async () => {
+    const from = await localStore();
+    const to = await cloudQuery();
+
+    await move(from.query, to, signedUp);
+
+    const other = { ...(await exportPerson(from.query, local)), id: crypto.randomUUID() };
+
+    await expect(adoptPerson(to, { signedIn: local, person: other, keys: [] })).rejects.toThrow(
+      HasDataError,
+    );
+    await expect(
+      adoptPerson(to, { signedIn: local, person: await exportPerson(from.query, local), keys: [] }),
+    ).rejects.toThrow(HasDataError);
+    await expect(importRows(to, local, "setting", [])).rejects.toThrow(NotImportingError);
+  });
+
+  it("refuses an account that already has data before any row moves", async () => {
+    const from = await localStore();
+    const to = await cloudQuery();
+
+    await expect(move(from.query, to, bob)).rejects.toThrow(HasDataError);
+    expect(await to(`select id from person order by id`)).toEqual([{ id: bob }, { id: signedUp }]);
+  });
+
+  it("drops rows of another person and gives a taken slug a suffix", async () => {
+    const from = await localStore();
+    const to = await cloudQuery();
+
+    await to(`update app set slug = 'notes' where id = $1`, [bobApp]);
+    await adoptPerson(to, {
+      signedIn: signedUp,
+      person: await exportPerson(from.query, local),
+      keys: [],
+    });
+
+    const [stored] = await exportRows(from.query, local, "app");
+
+    expect(
+      await importRows(to, local, "app", [
+        stored,
+        { ...stored, id: crypto.randomUUID(), person_id: bob },
+      ]),
+    ).toBe(1);
+    expect(await to(`select slug from app where person_id = $1`, [local])).toEqual([
+      { slug: "notes-00000000" },
+    ]);
+  });
+
+  it("lets the first call run again after a cut before any row", async () => {
+    const from = await localStore();
+    const to = await cloudQuery();
+    const person = await exportPerson(from.query, local);
+
+    await adoptPerson(to, { signedIn: signedUp, person, keys: [] });
+    await adoptPerson(to, { signedIn: local, person, keys: [] });
+
+    expect(await to(`select importing from person where id = $1`, [local])).toEqual([
+      { importing: true },
+    ]);
+  });
+});

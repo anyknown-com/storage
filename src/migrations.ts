@@ -689,4 +689,9 @@ alter table connection add constraint connection_mac_only_claude_subscription
   check (not mac or (provider = 'claude' and method = 'subscription'));
 `,
   },
+  {
+    name: "0035_person_importing",
+    sql: `alter table person add column importing boolean not null default false;
+`,
+  },
 ];

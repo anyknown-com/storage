@@ -139,6 +139,7 @@ describe("migrate", () => {
       "0032_search_over_purge_epoch",
       "0033_connection_no_secret",
       "0034_connection_paths",
+      "0035_person_importing",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(await query("select name from migration order by name")).toEqual([
@@ -171,6 +172,7 @@ describe("migrate", () => {
       { name: "0032_search_over_purge_epoch" },
       { name: "0033_connection_no_secret" },
       { name: "0034_connection_paths" },
+      { name: "0035_person_importing" },
     ]);
   });
 
@@ -205,6 +207,7 @@ describe("migrate", () => {
       "0032_search_over_purge_epoch",
       "0033_connection_no_secret",
       "0034_connection_paths",
+      "0035_person_importing",
     ]);
     expect(await query("select indexdef from pg_indexes where indexname = 'thread_kind'")).toEqual([
       { indexdef: "CREATE INDEX thread_kind ON public.thread USING btree (person_id, kind, seq)" },
@@ -239,6 +242,7 @@ describe("migrate", () => {
       "0032_search_over_purge_epoch",
       "0033_connection_no_secret",
       "0034_connection_paths",
+      "0035_person_importing",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_action'"),
@@ -277,6 +281,7 @@ describe("migrate", () => {
       "0032_search_over_purge_epoch",
       "0033_connection_no_secret",
       "0034_connection_paths",
+      "0035_person_importing",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_memory_opened'"),
@@ -313,6 +318,7 @@ describe("migrate", () => {
       "0032_search_over_purge_epoch",
       "0033_connection_no_secret",
       "0034_connection_paths",
+      "0035_person_importing",
     ]);
     expect(
       await query<{ table_name: string }>(
@@ -352,6 +358,7 @@ describe("migrate", () => {
               "0032_search_over_purge_epoch",
               "0033_connection_no_secret",
               "0034_connection_paths",
+              "0035_person_importing",
             ].includes(name),
         ),
     );
@@ -369,6 +376,7 @@ describe("migrate", () => {
       "0032_search_over_purge_epoch",
       "0033_connection_no_secret",
       "0034_connection_paths",
+      "0035_person_importing",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(
@@ -422,6 +430,7 @@ describe("migrate", () => {
       "0032_search_over_purge_epoch",
       "0033_connection_no_secret",
       "0034_connection_paths",
+      "0035_person_importing",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(

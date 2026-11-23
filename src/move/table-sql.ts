@@ -1,0 +1,51 @@
+import type { MovedTable } from "./moved-tables";
+
+type TableSql = {
+  table: string;
+  owned: (row: string) => string;
+  order: string;
+  rows?: string;
+  conflict?: string;
+};
+
+const ofPerson =
+  (column = "person_id") =>
+  (row: string) =>
+    `${row}."${column}" = $1`;
+
+const ofApp = (row: string) => `${row}.app_id in (select id from app where person_id = $1)`;
+
+const withoutItem = `(select coalesce(json_agg(e::jsonb - 'item_id'), '[]') from json_array_elements($2::json) e)`;
+
+// Local apps were never public, so a slug taken in the cloud can change.
+const freeSlugs = `(select coalesce(json_agg(case
+    when exists (select from app a where a.slug = e->>'slug' and a.id <> (e->>'id')::uuid)
+    then jsonb_set(e, '{slug}', to_jsonb(left(e->>'slug', 31) || '-' || left(replace(e->>'id', '-', ''), 8)))
+    else e end), '[]')
+  from jsonb_array_elements($2::jsonb) e)`;
+
+export const tableSql: Record<Exclude<MovedTable, "thread_item">, TableSql> = {
+  thread: { table: "thread", owned: ofPerson(), order: "seq", rows: withoutItem },
+  item: { table: "item", owned: ofPerson(), order: "id" },
+  file: { table: "file", owned: ofPerson(), order: "id" },
+  memory: { table: "memory", owned: ofPerson(), order: "seq, id" },
+  memory_file: { table: "memory_file", owned: ofPerson(), order: "memory_id, file_id" },
+  setting: { table: "setting", owned: ofPerson(), order: "name" },
+  signal: { table: "signal", owned: ofPerson(), order: "id" },
+  workspace: { table: "workspace", owned: ofPerson(), order: "scope" },
+  usage: { table: "usage", owned: (row) => `${row}.owner = $1::text`, order: "day, kind" },
+  voice_use: { table: "voice_use", owned: ofPerson(), order: "day, kind" },
+  connection: { table: "connection", owned: ofPerson(), order: "provider" },
+  app: { table: "app", owned: ofPerson(), order: "id", rows: freeSlugs },
+  app_version: { table: "app_version", owned: ofApp, order: "app_id, version" },
+  app_comment: { table: "app_comment", owned: ofApp, order: "app_id, id" },
+  app_receipt: { table: "app_receipt", owned: ofPerson(), order: "frame_id" },
+  app_viewer: { table: "app_viewer", owned: ofApp, order: "app_id, email" },
+  search_snapshot: {
+    table: "search_snapshot",
+    owned: (row) => `${row}.person_id = $1 and not exists (select from search_snapshot s
+      where s.person_id = $1 and s.staged_at = ${row}.staged_at and s.state = ${row}.state)`,
+    order: "staged_at, key",
+    conflict: "(person_id, key)",
+  },
+};

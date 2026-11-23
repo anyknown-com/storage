@@ -1,0 +1,64 @@
+import type { Query } from "../query";
+import { NotImportingError } from "./errors";
+import { countStatement, importStatement } from "./export-statement";
+import type { StoredRow } from "./export-rows";
+import { inTransaction } from "./in-transaction";
+import { movedCounts } from "./export-rows";
+import type { MovedCounts, MovedTable } from "./moved-tables";
+
+const lock = `select importing from person where id = $1 for update`;
+
+async function whileImporting<Result>(query: Query, personId: string, run: () => Promise<Result>) {
+  return inTransaction(query, async () => {
+    const [person] = await query<{ importing: boolean }>(lock, [personId]);
+
+    if (!person?.importing) throw new NotImportingError(personId);
+
+    return run();
+  });
+}
+
+export async function isImporting(query: Query, personId: string): Promise<boolean> {
+  const [person] = await query<{ importing: boolean }>(
+    `select importing from person where id = $1`,
+    [personId],
+  );
+
+  return Boolean(person?.importing);
+}
+
+export function importRows(
+  query: Query,
+  personId: string,
+  table: MovedTable,
+  rows: StoredRow[],
+): Promise<number> {
+  return whileImporting(query, personId, async () => {
+    await query(importStatement(table), [personId, JSON.stringify(rows)]);
+
+    const [{ n }] = await query<{ n: number }>(countStatement(table), [personId]);
+
+    return n;
+  });
+}
+
+export type Finish = { done: boolean; counts: MovedCounts; missing: MovedTable[] };
+
+export function finishImport(
+  query: Query,
+  personId: string,
+  expected: MovedCounts,
+): Promise<Finish> {
+  return whileImporting(query, personId, async () => {
+    const counts = await movedCounts(query, personId);
+
+    const missing = (Object.keys(counts) as MovedTable[]).filter(
+      (table) => counts[table] !== expected[table],
+    );
+
+    if (missing.length === 0)
+      await query(`update person set importing = false where id = $1`, [personId]);
+
+    return { done: missing.length === 0, counts, missing };
+  });
+}

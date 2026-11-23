@@ -107,6 +107,7 @@ export { readMemory, type MemoryDetail, type MemoryUse } from "./memory/read-mem
 export { readScopeTree, type ScopeNode } from "./memory/read-scope-tree/read-scope-tree";
 export * from "./memory/search";
 export { migrate } from "./migrate";
+export * from "./move";
 export { liveKeysOf } from "./object-keys/live-keys-of";
 export { nonPersonTables } from "./ownership/non-person-tables";
 export { objectNamespaces } from "./ownership/object-namespaces";
