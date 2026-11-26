@@ -72,6 +72,8 @@ export { removeViewer } from "./app/viewer/remove-viewer";
 export { setVisibility } from "./app/viewer/set-visibility";
 export type { AppViewerChange, AppVisibilityChange } from "./app/viewer/types";
 export * from "./connection";
+export * from "./device";
+export * from "./environment";
 export * from "./file";
 export { applyChange } from "./item/apply-change";
 export { applyChangeWithRow } from "./item/apply-change-with-row";

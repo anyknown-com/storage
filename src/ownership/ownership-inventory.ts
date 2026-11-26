@@ -18,6 +18,8 @@ export const ownershipInventory = {
     { kind: "person-email", column: "email" },
   ],
   connection: [{ kind: "person-id", column: "person_id" }],
+  device: [{ kind: "person-id", column: "person_id" }],
+  environment: [{ kind: "person-id", column: "person_id" }],
   file: [{ kind: "person-id", column: "person_id" }],
   item: [{ kind: "person-id", column: "person_id" }],
   memory: [{ kind: "person-id", column: "person_id" }],

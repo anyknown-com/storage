@@ -24,6 +24,23 @@ export const sealInventory = {
     cloud: "clear",
     mac: "clear",
   },
+  device: {
+    person_id: "clear",
+    id: "clear",
+    name: "sealed",
+    platform: "clear",
+    exec: "clear",
+    secret_hash: "clear",
+    created_at: "clear",
+    seen_at: "clear",
+  },
+  environment: {
+    person_id: "clear",
+    scope: "clear",
+    target: "clear",
+    version: "clear",
+    updated_at: "clear",
+  },
   file: {
     person_id: "clear",
     id: "clear",

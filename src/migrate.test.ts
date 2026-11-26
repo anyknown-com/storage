@@ -140,6 +140,7 @@ describe("migrate", () => {
       "0033_connection_no_secret",
       "0034_connection_paths",
       "0035_person_importing",
+      "0036_device",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(await query("select name from migration order by name")).toEqual([
@@ -173,6 +174,7 @@ describe("migrate", () => {
       { name: "0033_connection_no_secret" },
       { name: "0034_connection_paths" },
       { name: "0035_person_importing" },
+      { name: "0036_device" },
     ]);
   });
 
@@ -208,6 +210,7 @@ describe("migrate", () => {
       "0033_connection_no_secret",
       "0034_connection_paths",
       "0035_person_importing",
+      "0036_device",
     ]);
     expect(await query("select indexdef from pg_indexes where indexname = 'thread_kind'")).toEqual([
       { indexdef: "CREATE INDEX thread_kind ON public.thread USING btree (person_id, kind, seq)" },
@@ -243,6 +246,7 @@ describe("migrate", () => {
       "0033_connection_no_secret",
       "0034_connection_paths",
       "0035_person_importing",
+      "0036_device",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_action'"),
@@ -282,6 +286,7 @@ describe("migrate", () => {
       "0033_connection_no_secret",
       "0034_connection_paths",
       "0035_person_importing",
+      "0036_device",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_memory_opened'"),
@@ -319,6 +324,7 @@ describe("migrate", () => {
       "0033_connection_no_secret",
       "0034_connection_paths",
       "0035_person_importing",
+      "0036_device",
     ]);
     expect(
       await query<{ table_name: string }>(
@@ -359,6 +365,7 @@ describe("migrate", () => {
               "0033_connection_no_secret",
               "0034_connection_paths",
               "0035_person_importing",
+              "0036_device",
             ].includes(name),
         ),
     );
@@ -377,6 +384,7 @@ describe("migrate", () => {
       "0033_connection_no_secret",
       "0034_connection_paths",
       "0035_person_importing",
+      "0036_device",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(
@@ -431,6 +439,7 @@ describe("migrate", () => {
       "0033_connection_no_secret",
       "0034_connection_paths",
       "0035_person_importing",
+      "0036_device",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(
@@ -839,5 +848,21 @@ describe("migrate", () => {
       /thread_person_id_item_id_fkey/,
     );
     await insertRow(query, bob, 2, other, goal);
+  });
+
+  it("0036 gives every scope that has a workspace a cloud environment row", async () => {
+    const query = database();
+
+    await applyFirst(query, migrations.length - 1);
+    await query("insert into person (id, email) values ($1, 'ann@example.com')", [ann]);
+    await query(
+      "insert into workspace (person_id, scope, revision) values ($1, $2, gen_random_uuid())",
+      [ann, goal],
+    );
+
+    expect(await migrate(query)).toEqual(["0036_device"]);
+    expect(await query("select person_id, scope, target, version from environment")).toEqual([
+      { person_id: ann, scope: goal, target: "cloud", version: 1 },
+    ]);
   });
 });
