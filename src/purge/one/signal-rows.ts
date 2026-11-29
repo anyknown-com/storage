@@ -13,14 +13,27 @@ export const signalRows = `with asked as (
     returning seq
   ),
   delivered as (
-    delete from thread as d
+    select d.seq, coalesce((
+      select jsonb_agg(s order by o) from jsonb_array_elements(d.body->'seqs') with ordinality as e(s, o)
+      where not exists (select 1 from named where named.seq = s::bigint)
+    ), '[]') as kept
+    from thread as d
     where d.person_id = $1 and d.kind = 'delivery'
       and exists (select 1 from named where d.body->'seqs' @> to_jsonb(named.seq))
-    returning seq
+  ),
+  trimmed as (
+    update thread as d set body = jsonb_set(d.body, '{seqs}', t.kept)
+    from delivered as t
+    where d.person_id = $1 and d.seq = t.seq and t.kept <> '[]'
+  ),
+  emptied as (
+    delete from thread as d using delivered as t
+    where d.person_id = $1 and d.seq = t.seq and t.kept = '[]'
+    returning d.seq
   ),
   raised as (
     update person set seq_floor = greatest(seq_floor,
-      (select max(seq) from (select seq from named union all select seq from delivered) as gone))
+      (select max(seq) from (select seq from named union all select seq from emptied) as gone))
     where id = $1
   )
   delete from signal where person_id = $1 and id = $2::uuid`;
