@@ -38,6 +38,13 @@ const proposal = (op: string, memoryId: string | null, title = "只看 307") => 
   memory: { op, memoryId, rev: null, content: { title }, source: "ai" },
 });
 
+const delivery = (seq: number) => ({
+  subscriptionId: "main",
+  deliveryId: crypto.randomUUID(),
+  seqs: [seq],
+  more: false,
+});
+
 async function ask(store: Store, title: string, body: object, id = crypto.randomUUID()) {
   await append(store, ann, "question", { kind: "agree", title, ...body }, id);
   await append(store, ann, "remind", reminder(id, title));
@@ -67,6 +74,28 @@ describe("purgeOne leaves no row that names the thing", () => {
       ...Array(4).fill("thread"),
     ]);
     expect(await holding(store, "新訂單")).toEqual([]);
+  });
+
+  it("removes the delivery rows that delivered a signal's rows, not another signal's", async () => {
+    const store = await database();
+    const { query } = store;
+    const other = crypto.randomUUID();
+
+    await addSignal(query);
+
+    const fired = await append(store, ann, "fire", { signalId: orders, cause: "hook" });
+    const kept = await append(store, ann, "fire", { signalId: other, cause: "hook" });
+
+    await append(store, ann, "delivery", delivery(fired));
+    await append(store, ann, "delivery", delivery(kept));
+    await purgeOne(query, ann, "signal", orders);
+
+    const left = await query<{ seqs: number[] }>(
+      "select body->'seqs' as seqs from thread where person_id = $1 and kind = 'delivery'",
+      [ann],
+    );
+
+    expect(left).toEqual([{ seqs: [kept] }]);
   });
 
   it("removes the questions that proposed a memory, their re-asks and reminders", async () => {
