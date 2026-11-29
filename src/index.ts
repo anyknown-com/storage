@@ -159,7 +159,6 @@ export { unknownBeforeOf } from "./pass/use/unknown-before-of";
 export { unknownOfSending } from "./pass/use/unknown-of-sending";
 export * from "./pending-bytes";
 export type { Permission, PermissionBody } from "./permission/permission";
-export { readPermissions } from "./permission/read-permissions";
 export { markDeleting } from "./person-plan/mark-deleting";
 export type { PersonPlan, Plan } from "./person-plan/person-plan";
 export { readPlan } from "./person-plan/read-plan";
