@@ -205,6 +205,7 @@ export {
   type WalkedColumn,
 } from "./seal";
 export * from "./search-snapshot";
+export { readSetting } from "./setting/read-setting";
 export { readSettings } from "./setting/read-settings";
 export type { SettingWrite, StoredSetting } from "./setting/setting";
 export { applySignal } from "./signal/apply-signal/apply-signal";

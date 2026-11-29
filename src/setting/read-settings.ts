@@ -2,7 +2,7 @@ import type { Store } from "../store";
 import { openSetting } from "./open-setting";
 import type { StoredSetting } from "./setting";
 
-const select = `select name, version, value from setting where person_id = $1`;
+const select = `select name, version, value from setting where person_id = $1 and name not like 'view:%'`;
 
 export async function readSettings(
   store: Store,
