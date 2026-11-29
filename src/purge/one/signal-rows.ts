@@ -12,7 +12,15 @@ export const signalRows = `with asked as (
     )
     returning seq
   ),
+  delivered as (
+    delete from thread as d
+    where d.person_id = $1 and d.kind = 'delivery'
+      and exists (select 1 from named where d.body->'seqs' @> to_jsonb(named.seq))
+    returning seq
+  ),
   raised as (
-    update person set seq_floor = greatest(seq_floor, (select max(seq) from named)) where id = $1
+    update person set seq_floor = greatest(seq_floor,
+      (select max(seq) from (select seq from named union all select seq from delivered) as gone))
+    where id = $1
   )
   delete from signal where person_id = $1 and id = $2::uuid`;
