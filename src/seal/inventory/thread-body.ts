@@ -96,6 +96,12 @@ export const threadBody = {
     signalId: "readOpenFires, countHookFires, resumeStatement, updateStatement, purge signalRows",
     cause: "readOpenFires, countHookFires, resumeStatement, updateStatement",
   },
+  delivery: {
+    subscriptionId: "deliver writes thread_subscription.id",
+    deliveryId: "deliver writes the deterministic delivery id",
+    "seqs.*": "deliver writes the delivered thread seqs; messagesOf reads them",
+    more: "deliver writes whether the limit cut the batch",
+  },
   report: {
     signalId: "index thread_report_signal, readSignals, readSignalReports, purge signalRows",
     fires: "resumeStatement writes the late count",
