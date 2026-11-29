@@ -5,6 +5,7 @@ export type StatementReading = {
   model: string | null;
   target: string | null;
   kinds: string[];
+  groups?: string[];
   level: ActionLevel;
 };
 
