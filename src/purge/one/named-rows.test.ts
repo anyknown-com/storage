@@ -38,10 +38,10 @@ const proposal = (op: string, memoryId: string | null, title = "只看 307") => 
   memory: { op, memoryId, rev: null, content: { title }, source: "ai" },
 });
 
-const delivery = (seq: number) => ({
+const delivery = (seqs: number[]) => ({
   subscriptionId: "main",
   deliveryId: crypto.randomUUID(),
-  seqs: [seq],
+  seqs,
   more: false,
 });
 
@@ -76,7 +76,7 @@ describe("purgeOne leaves no row that names the thing", () => {
     expect(await holding(store, "新訂單")).toEqual([]);
   });
 
-  it("removes the delivery rows that delivered a signal's rows, not another signal's", async () => {
+  it("trims a signal's seqs out of deliveries and deletes a delivery left with none", async () => {
     const store = await database();
     const { query } = store;
     const other = crypto.randomUUID();
@@ -86,16 +86,18 @@ describe("purgeOne leaves no row that names the thing", () => {
     const fired = await append(store, ann, "fire", { signalId: orders, cause: "hook" });
     const kept = await append(store, ann, "fire", { signalId: other, cause: "hook" });
 
-    await append(store, ann, "delivery", delivery(fired));
-    await append(store, ann, "delivery", delivery(kept));
+    await append(store, ann, "delivery", delivery([fired]));
+    await append(store, ann, "delivery", delivery([fired, kept]));
+    await append(store, ann, "delivery", delivery([kept]));
     await purgeOne(query, ann, "signal", orders);
 
     const left = await query<{ seqs: number[] }>(
-      "select body->'seqs' as seqs from thread where person_id = $1 and kind = 'delivery'",
+      `select body->'seqs' as seqs from thread where person_id = $1 and kind = 'delivery'
+       order by seq`,
       [ann],
     );
 
-    expect(left).toEqual([{ seqs: [kept] }]);
+    expect(left).toEqual([{ seqs: [kept] }, { seqs: [kept] }]);
   });
 
   it("removes the questions that proposed a memory, their re-asks and reminders", async () => {
