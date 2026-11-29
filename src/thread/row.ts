@@ -15,6 +15,7 @@ export type ThreadKind =
   | "comment"
   | "signal"
   | "fire"
+  | "delivery"
   | "report"
   | "remind"
   | "summary"
