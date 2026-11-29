@@ -6,6 +6,7 @@ export const movedTables = [
   "memory",
   "memory_file",
   "setting",
+  "statement",
   "signal",
   "workspace",
   "usage",

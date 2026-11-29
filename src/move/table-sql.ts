@@ -31,6 +31,7 @@ export const tableSql: Record<Exclude<CountedTable, "thread_item">, TableSql> = 
   memory: { table: "memory", owned: ofPerson(), order: "seq, id" },
   memory_file: { table: "memory_file", owned: ofPerson(), order: "memory_id, file_id" },
   setting: { table: "setting", owned: ofPerson(), order: "name" },
+  statement: { table: "statement", owned: ofPerson(), order: "created_at, id" },
   signal: { table: "signal", owned: ofPerson(), order: "id" },
   workspace: { table: "workspace", owned: ofPerson(), order: "scope" },
   usage: { table: "usage", owned: (row) => `${row}.owner = $1::text`, order: "day, kind" },

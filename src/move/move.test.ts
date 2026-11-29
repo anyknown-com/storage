@@ -62,6 +62,11 @@ const seed = (id: string): [string, unknown[]][] => [
     [id],
   ],
   [
+    `insert into statement (person_id, id, text, reading, patterns)
+    values ($1, gen_random_uuid(), 't', '{"level": "ask"}', '"p"')`,
+    [id],
+  ],
+  [
     `insert into signal (person_id, id, kind, title, summary, instruction, spec, scope, state, revision)
     values ($1, gen_random_uuid(), 'time', 's', 's', 's', '{"kind": "time"}', 'x', 'on', gen_random_uuid())`,
     [id],
