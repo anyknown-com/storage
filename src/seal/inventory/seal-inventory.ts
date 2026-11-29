@@ -213,6 +213,14 @@ export const sealInventory = {
     updated_at: "clear",
     purge_pending: "clear",
   },
+  statement: {
+    person_id: "clear",
+    id: "clear",
+    text: "sealed",
+    reading: "clear",
+    patterns: "sealed",
+    created_at: "clear",
+  },
   sweep_state: { name: "clear", cursor: "clear", started_at: "clear", updated_at: "clear" },
   thread: {
     person_id: "clear",

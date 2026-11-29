@@ -257,6 +257,7 @@ export type {
   StoredSignal,
 } from "./signal/signal";
 export { writeSetting } from "./setting/write-setting";
+export * from "./statement";
 export type { Store, Vault } from "./store";
 export { readSweepCursor, readSweepStartedAt, saveSweepCursor } from "./sweep-state";
 export { appendAnswer } from "./thread/append-answer";

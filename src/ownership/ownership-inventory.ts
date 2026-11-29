@@ -37,6 +37,7 @@ export const ownershipInventory = {
   session: [{ kind: "parent", column: "userId", table: "user", referencedColumn: "id" }],
   setting: [{ kind: "person-id", column: "person_id" }],
   signal: [{ kind: "person-id", column: "person_id" }],
+  statement: [{ kind: "person-id", column: "person_id" }],
   thread: [{ kind: "person-id", column: "person_id" }],
   // Match the person ID as text so the shared 'platform' row is left intact.
   usage: [{ kind: "person-id", column: "owner" }],
