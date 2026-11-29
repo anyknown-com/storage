@@ -154,26 +154,26 @@ describe("applyChangeWithRow", () => {
   it("stores three next rows in order with the change, or none of them", async () => {
     const { store, item } = await withTask();
 
-    const grants = ["mail", "web", "run"].map((kind, at) => ({
+    const inputs = ["mail", "web", "run"].map((text, at) => ({
       id: `00000000-0000-0000-0000-0000000000d${at}`,
-      kind: "permission" as const,
-      body: { scope: task, kind, level: "never", by: "person" },
+      kind: "input" as const,
+      body: { text },
     }));
 
     await appendRow(store, {
       personId: ann,
-      id: grants[2].id,
+      id: inputs[2].id,
       kind: "input",
       body: { text: "hi" },
     });
 
-    await expect(applyChangeWithRow(store, change(doing), grants)).rejects.toThrow(
+    await expect(applyChangeWithRow(store, change(doing), inputs)).rejects.toThrow(
       /thread_person_id_id_key/,
     );
     expect(await items(store)).toEqual([item]);
-    expect((await readRows(store, ann, 0)).map(({ id }) => id)).toEqual([added, grants[2].id]);
+    expect((await readRows(store, ann, 0)).map(({ id }) => id)).toEqual([added, inputs[2].id]);
 
-    const unknown = grants.map((grant, at) => ({ ...grant, id: `${grant.id.slice(0, -2)}e${at}` }));
+    const unknown = inputs.map((input, at) => ({ ...input, id: `${input.id.slice(0, -2)}e${at}` }));
     const stored = await applyChangeWithRow(store, change(doing), unknown);
 
     expect(stored.extras.map(({ seq, kind, body }) => ({ seq, kind, body }))).toEqual(

@@ -60,11 +60,6 @@ export const threadBody = {
     outputKey: "object-keys action-output, appendOutputRow, commitWorkspaceAction",
     "args.manifestKey": "object-keys push-manifest",
   },
-  permission: {
-    scope: "old rows stay clear, no reader",
-    kind: "old rows stay clear, no reader",
-    level: "old rows stay clear, no reader",
-  },
   question: {
     reAsks: "purge memoryRows",
     "proposal.memory.memoryId": "purge memoryRows",

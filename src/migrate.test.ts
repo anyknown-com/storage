@@ -142,6 +142,7 @@ describe("migrate", () => {
       "0035_person_importing",
       "0036_device",
       "0037_statement",
+      "0038_thread_no_permission",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(await query("select name from migration order by name")).toEqual([
@@ -177,6 +178,7 @@ describe("migrate", () => {
       { name: "0035_person_importing" },
       { name: "0036_device" },
       { name: "0037_statement" },
+      { name: "0038_thread_no_permission" },
     ]);
   });
 
@@ -214,6 +216,7 @@ describe("migrate", () => {
       "0035_person_importing",
       "0036_device",
       "0037_statement",
+      "0038_thread_no_permission",
     ]);
     expect(await query("select indexdef from pg_indexes where indexname = 'thread_kind'")).toEqual([
       { indexdef: "CREATE INDEX thread_kind ON public.thread USING btree (person_id, kind, seq)" },
@@ -251,6 +254,7 @@ describe("migrate", () => {
       "0035_person_importing",
       "0036_device",
       "0037_statement",
+      "0038_thread_no_permission",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_action'"),
@@ -292,6 +296,7 @@ describe("migrate", () => {
       "0035_person_importing",
       "0036_device",
       "0037_statement",
+      "0038_thread_no_permission",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_memory_opened'"),
@@ -331,6 +336,7 @@ describe("migrate", () => {
       "0035_person_importing",
       "0036_device",
       "0037_statement",
+      "0038_thread_no_permission",
     ]);
     expect(
       await query<{ table_name: string }>(
@@ -373,7 +379,7 @@ describe("migrate", () => {
               "0035_person_importing",
               "0036_device",
               "0037_statement",
-              "0037_statement",
+              "0038_thread_no_permission",
             ].includes(name),
         ),
     );
@@ -394,6 +400,7 @@ describe("migrate", () => {
       "0035_person_importing",
       "0036_device",
       "0037_statement",
+      "0038_thread_no_permission",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(
@@ -450,6 +457,7 @@ describe("migrate", () => {
       "0035_person_importing",
       "0036_device",
       "0037_statement",
+      "0038_thread_no_permission",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(
@@ -863,16 +871,39 @@ describe("migrate", () => {
   it("0036 gives every scope that has a workspace a cloud environment row", async () => {
     const query = database();
 
-    await applyFirst(query, migrations.length - 2);
+    await applyFirst(query, migrations.length - 3);
     await query("insert into person (id, email) values ($1, 'ann@example.com')", [ann]);
     await query(
       "insert into workspace (person_id, scope, revision) values ($1, $2, gen_random_uuid())",
       [ann, goal],
     );
 
-    expect(await migrate(query)).toEqual(["0036_device", "0037_statement"]);
+    expect(await migrate(query)).toEqual([
+      "0036_device",
+      "0037_statement",
+      "0038_thread_no_permission",
+    ]);
     expect(await query("select person_id, scope, target, version from environment")).toEqual([
       { person_id: ann, scope: goal, target: "cloud", version: 1 },
+    ]);
+  });
+
+  it("0038 deletes the old permission rows and keeps the other rows", async () => {
+    const query = database();
+
+    await applyFirst(query, migrations.length - 1);
+    await query("insert into person (id, email) values ($1, 'ann@example.com')", [ann]);
+    await insertRow(query, ann, 1, row);
+    await query("insert into thread (person_id, seq, id, kind, body) values ($1, 2, $2, $3, $4)", [
+      ann,
+      other,
+      "permission",
+      { scope: goal, kind: "run", level: "never", by: "person" },
+    ]);
+
+    expect(await migrate(query)).toEqual(["0038_thread_no_permission"]);
+    expect(await query("select seq::int as seq, kind from thread")).toEqual([
+      { seq: 1, kind: "input" },
     ]);
   });
 });

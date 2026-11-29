@@ -736,4 +736,9 @@ insert into environment (person_id, scope, target)
 );
 `,
   },
+  {
+    name: "0038_thread_no_permission",
+    sql: `delete from thread where kind = 'permission';
+`,
+  },
 ];

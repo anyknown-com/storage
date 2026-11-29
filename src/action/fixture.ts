@@ -43,7 +43,7 @@ export function actionBody(actionId: string, state: ActionState): ActionBody {
 export function appended(
   store: Store,
   personId: string,
-  kind: "action" | "permission",
+  kind: "action",
   body: unknown,
 ): Promise<ThreadRow> {
   return appendRow(store, { personId, id: crypto.randomUUID(), kind, body });

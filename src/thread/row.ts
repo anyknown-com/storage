@@ -10,7 +10,6 @@ export type ThreadKind =
   | "question"
   | "answer"
   | "action"
-  | "permission"
   | "memory"
   | "app"
   | "comment"
