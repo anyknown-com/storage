@@ -80,6 +80,21 @@ describe("deliver", () => {
     expect(rows[0]?.body).toMatchObject({ seqs: [3, 4] });
   });
 
+  it("keeps the memory id of a trigger delivery in the body", async () => {
+    const store = await database();
+    const memoryId = "00000000-0000-0000-0000-0000000000f1";
+
+    const delivered = await deliver(store, key, 2, 4, { ...first, memoryId });
+
+    expect(delivered?.delivery?.body).toEqual({
+      subscriptionId: key.id,
+      deliveryId: first.id,
+      seqs: [3, 4],
+      more: false,
+      memoryId,
+    });
+  });
+
   it("moves only the cursor on a non-match", async () => {
     const store = await database();
 

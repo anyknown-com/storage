@@ -7,7 +7,7 @@ import { sealBody } from "../thread/seal-body";
 export type SubscriptionKey = { personId: string; id: string };
 
 // id is the deterministic delivery uuid, so a second write of one delivery stores nothing
-export type Delivery = { id: string; seqs: number[]; more: boolean };
+export type Delivery = { id: string; seqs: number[]; more: boolean; memoryId?: string };
 
 export type Delivered = { cursor: number; delivery: ThreadRow | null };
 
@@ -51,6 +51,7 @@ export async function deliver(
       deliveryId: delivery.id,
       seqs: delivery.seqs,
       more: delivery.more,
+      ...(delivery.memoryId && { memoryId: delivery.memoryId }),
     }));
 
   const params = [personId, key.id, expected, next, delivery?.id ?? null, json(body)];
