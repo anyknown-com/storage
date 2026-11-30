@@ -218,6 +218,7 @@ export {
 } from "./signal/fire/fire-signal";
 export { countHookFires } from "./signal/fire/count-hook-fires";
 export { labelFires, type FireLabel } from "./signal/fire/label-fires";
+export { missTopics } from "./signal/fire/miss-topics";
 export { readOpenFires } from "./signal/fire/read-open-fires";
 export { checkpointMail, type Checkpoint } from "./signal/mail/checkpoint-mail";
 export { markSignal, type SignalMarks } from "./signal/report/mark-signal";
