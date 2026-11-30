@@ -5,6 +5,8 @@ import { markLost } from "../../file/mark-lost";
 import { markLostReported } from "../../file/mark-lost-reported";
 import type { Query } from "../../query";
 import { testStore } from "../../seal/test-store";
+import { readSettings } from "../../setting/read-settings";
+import { writeSetting } from "../../setting/write-setting";
 import { abConnections, abDatabase, ann, bob, remaining } from "./fixture";
 import { purgePerson } from "./purge-person";
 import { gate } from "./gate";
@@ -68,6 +70,22 @@ describe("purgePerson", () => {
     await query("update app_slug_hold set held_until = now() - interval '1 second'");
 
     expect(await createApp(store, bobCopy, appRow())).not.toBeNull();
+  });
+
+  it("deletes Ann's view settings and keeps them out of Bob's readSettings", async () => {
+    const query = await abDatabase();
+    const store = await testStore(query);
+    const view = { turns: ["a"] };
+
+    for (const name of ["view:memory", "view:main", "view:ledger", "language"]) {
+      await writeSetting(store, { personId: ann, name, base: 0, value: view });
+      await writeSetting(store, { personId: bob, name, base: 0, value: view });
+    }
+
+    await purgePerson(query, ann);
+
+    expect(await query("select name from setting where person_id = $1", [ann])).toEqual([]);
+    expect(await readSettings(store, bob)).toEqual({ language: { version: 1, value: view } });
   });
 
   it("leaves every row while a loss report is not acknowledged, and removes them after", async () => {
