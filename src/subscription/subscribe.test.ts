@@ -5,6 +5,7 @@ import { pgWireQuery } from "../pg-wire-query";
 import type { Store } from "../store";
 import { checkedStore } from "../thread/fixture";
 import { deliver } from "./deliver";
+import { readLiveSubscriptions } from "./read-live-subscriptions";
 import { readSubscriptions } from "./read-subscriptions";
 import { subscribe } from "./subscribe";
 import type { NewSubscription } from "./subscription";
@@ -44,6 +45,18 @@ describe("subscribe", () => {
 
     expect(stored).toMatchObject({ id: mail.id, filter: mail.filter, cursor: 5, state: "on" });
     expect(await readSubscriptions(store, ann, "main")).toEqual([stored]);
+  });
+
+  it("reads the live subscriptions of every owner of one person", async () => {
+    const store = await database();
+    const main = await subscribe(store, mail);
+    const item = await subscribe(store, { ...mail, id: "mail-item", owner: "item-1" });
+
+    await subscribe(store, { ...mail, id: "gone", owner: "item-2" });
+    await unsubscribe(store, { personId: ann, id: "gone" });
+    await subscribe(store, { ...mail, personId: bob, id: "bob" });
+
+    expect(await readLiveSubscriptions(store, ann)).toEqual([main, item]);
   });
 
   it("seals the filter at rest", async () => {
