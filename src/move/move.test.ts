@@ -6,6 +6,7 @@ import { readDataKeys } from "../person-key/read-data-keys";
 import type { Query } from "../query";
 import { testStore } from "../seal/test-store";
 import type { Store } from "../store";
+import { subscribe } from "../subscription/subscribe";
 import { appendRow } from "../thread/append-row";
 import { readLatest } from "../thread/read-latest";
 import { adoptPerson } from "./adopt-person";
@@ -133,6 +134,19 @@ async function localStore(): Promise<Store> {
     });
 
   for (const [statement, params] of seed(local)) await store.query(statement, params);
+
+  await subscribe(store, {
+    personId: local,
+    id: "mail-main",
+    owner: "main",
+    filter: { sources: ["mail"], topic: "invoice" },
+    delivery: "inject",
+    limit: 20,
+  });
+  await store.query(
+    `update thread_subscription set cursor = 2, revision = 3 where person_id = $1`,
+    [local],
+  );
 
   return store;
 }
@@ -280,6 +294,25 @@ describe("move to cloud", () => {
       await importRows(to, local, "search_snapshot", [{ ...rows[0], key: `${local}/search/s2` }]),
     ).toBe(1);
     expect(await exportRows(to, local, "search_snapshot")).toEqual(rows);
+  });
+
+  it("moves a thread subscription with its cursor", async () => {
+    const from = await localStore();
+    const to = await cloudQuery();
+
+    await adoptPerson(to, {
+      signedIn: signedUp,
+      person: await exportPerson(from.query, local),
+      keys: [],
+    });
+
+    const rows = await exportRows(from.query, local, "thread_subscription");
+
+    expect(rows).toMatchObject([{ id: "mail-main", delivery: "inject", cursor: 2, revision: 3 }]);
+    expect((await movedCounts(from.query, local)).thread_subscription).toBe(1);
+    expect(await importRows(to, local, "thread_subscription", rows)).toBe(1);
+    expect(await importRows(to, local, "thread_subscription", rows)).toBe(1);
+    expect(await exportRows(to, local, "thread_subscription")).toEqual(rows);
   });
 
   it("lets the first call run again after a cut before any row", async () => {

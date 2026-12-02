@@ -18,6 +18,7 @@ export const movedTables = [
   "app_receipt",
   "app_viewer",
   "search_snapshot",
+  "thread_subscription",
 ] as const;
 
 export const movedPassTables = ["pass_item", "pass_value", "pass_grant", "pass_use"] as const;

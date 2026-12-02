@@ -51,6 +51,7 @@ export const tableSql: Record<Exclude<CountedTable, "thread_item">, TableSql> = 
     skip: (row) => `exists (select from search_snapshot s
       where s.person_id = $1 and s.staged_at = ${row}.staged_at and s.state = ${row}.state)`,
   },
+  thread_subscription: { table: "thread_subscription", owned: ofPerson(), order: "id" },
   pass_item: { table: "pass_item", owned: ofPerson(), order: "id" },
   pass_value: { table: "pass_value", owned: ofPerson(), order: "item_id, field" },
   pass_grant: { table: "pass_grant", owned: ofPerson(), order: "id" },
