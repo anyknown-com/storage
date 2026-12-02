@@ -294,4 +294,27 @@ describe("move to cloud", () => {
       { importing: true },
     ]);
   });
+
+  it("gives the first success again to a repeated finish with the same counts", async () => {
+    const from = await localStore();
+    const to = await cloudQuery();
+    const counts = await movedCounts(from.query, local);
+
+    const finished = await move(from.query, to, signedUp);
+
+    expect(finished).toMatchObject({ done: true, missing: [] });
+    expect(await finishImport(to, local, counts)).toEqual(finished);
+    await expect(
+      finishImport(to, local, { ...counts, setting: counts.setting + 1 }),
+    ).rejects.toThrow(NotImportingError);
+  });
+
+  it("refuses a finish on a person that never began an import", async () => {
+    const from = await localStore();
+    const to = await cloudQuery();
+
+    await expect(finishImport(to, signedUp, await movedCounts(from.query, local))).rejects.toThrow(
+      NotImportingError,
+    );
+  });
 });

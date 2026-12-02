@@ -49,12 +49,22 @@ export function finishImport(
   personId: string,
   expected: MovedCounts,
 ): Promise<Finish> {
-  return whileImporting(query, personId, async () => {
+  return inTransaction(query, async () => {
+    const [person] = await query<{ importing: boolean }>(lock, [personId]);
+
+    if (!person) throw new NotImportingError(personId);
+
     const counts = await movedCounts(query, personId);
 
     const missing = (Object.keys(counts) as CountedTable[]).filter(
       (table) => counts[table] !== expected[table],
     );
+
+    if (!person.importing) {
+      if (missing.length > 0) throw new NotImportingError(personId);
+
+      return { done: true, counts, missing };
+    }
 
     if (missing.length === 0)
       await query(`update person set importing = false where id = $1`, [personId]);
