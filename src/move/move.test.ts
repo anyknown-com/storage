@@ -260,6 +260,28 @@ describe("move to cloud", () => {
     ]);
   });
 
+  it("moves a live search snapshot once", async () => {
+    const from = await localStore();
+    const to = await cloudQuery();
+
+    await adoptPerson(to, {
+      signedIn: signedUp,
+      person: await exportPerson(from.query, local),
+      keys: [],
+    });
+
+    const rows = await exportRows(from.query, local, "search_snapshot");
+
+    expect(rows).toMatchObject([{ key: `${local}/search/s1`, state: "live" }]);
+    expect((await movedCounts(from.query, local)).search_snapshot).toBe(1);
+    expect(await importRows(to, local, "search_snapshot", rows)).toBe(1);
+    expect(await importRows(to, local, "search_snapshot", rows)).toBe(1);
+    expect(
+      await importRows(to, local, "search_snapshot", [{ ...rows[0], key: `${local}/search/s2` }]),
+    ).toBe(1);
+    expect(await exportRows(to, local, "search_snapshot")).toEqual(rows);
+  });
+
   it("lets the first call run again after a cut before any row", async () => {
     const from = await localStore();
     const to = await cloudQuery();

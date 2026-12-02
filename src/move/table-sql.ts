@@ -6,6 +6,7 @@ type TableSql = {
   order: string;
   rows?: string;
   conflict?: string;
+  skip?: (row: string) => string;
 };
 
 const ofPerson =
@@ -44,10 +45,11 @@ export const tableSql: Record<Exclude<CountedTable, "thread_item">, TableSql> = 
   app_viewer: { table: "app_viewer", owned: ofApp, order: "app_id, email" },
   search_snapshot: {
     table: "search_snapshot",
-    owned: (row) => `${row}.person_id = $1 and not exists (select from search_snapshot s
-      where s.person_id = $1 and s.staged_at = ${row}.staged_at and s.state = ${row}.state)`,
+    owned: ofPerson(),
     order: "staged_at, key",
     conflict: "(person_id, key)",
+    skip: (row) => `exists (select from search_snapshot s
+      where s.person_id = $1 and s.staged_at = ${row}.staged_at and s.state = ${row}.state)`,
   },
   pass_item: { table: "pass_item", owned: ofPerson(), order: "id" },
   pass_value: { table: "pass_value", owned: ofPerson(), order: "item_id, field" },

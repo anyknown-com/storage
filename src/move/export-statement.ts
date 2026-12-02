@@ -35,8 +35,8 @@ export function importStatement(table: CountedTable): string {
       from json_to_recordset($2::json) as r (seq bigint, item_id uuid)
       where t.person_id = $1 and t.seq = r.seq and t.item_id is null`;
 
-  const { owned, rows = "$2::json", conflict = "" } = tableSql[table];
+  const { owned, rows = "$2::json", conflict = "", skip } = tableSql[table];
 
   return `insert into "${table}" select r.* from json_populate_recordset(null::"${table}", ${rows}) r
-    where ${owned("r")} on conflict ${conflict} do nothing`;
+    where ${owned("r")}${skip ? ` and not ${skip("r")}` : ""} on conflict ${conflict} do nothing`;
 }
