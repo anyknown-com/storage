@@ -12,3 +12,4 @@ export {
   type MovedPassTable,
   type MovedTable,
 } from "./moved-tables";
+export { recordImportObject } from "./record-import-object";

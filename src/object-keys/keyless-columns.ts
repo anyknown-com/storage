@@ -1,6 +1,7 @@
 export const keylessColumns = {
   "app_comment.target": "Where a comment points inside an app page.",
   "connection.models": "The model list of a connection.",
+  "import_object.key": "A size tally of an open move; finish removes it.",
   "item.origin": "The outside thing an item came from.",
   "item.said": "Names of the item fields the person stated.",
   "memory.links": "Outside URLs a memory links to.",

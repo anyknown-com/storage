@@ -760,4 +760,16 @@ insert into environment (person_id, scope, target)
 );
 `,
   },
+  {
+    name: "0040_import_budget",
+    sql: `alter table person add column import_budget bigint;
+
+create table import_object (
+  person_id uuid not null references person(id),
+  key text not null,
+  bytes bigint not null,
+  primary key (person_id, key)
+);
+`,
+  },
 ];

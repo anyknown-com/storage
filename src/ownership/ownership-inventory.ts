@@ -21,6 +21,7 @@ export const ownershipInventory = {
   device: [{ kind: "person-id", column: "person_id" }],
   environment: [{ kind: "person-id", column: "person_id" }],
   file: [{ kind: "person-id", column: "person_id" }],
+  import_object: [{ kind: "person-id", column: "person_id" }],
   item: [{ kind: "person-id", column: "person_id" }],
   memory: [{ kind: "person-id", column: "person_id" }],
   memory_file: [{ kind: "person-id", column: "person_id" }],

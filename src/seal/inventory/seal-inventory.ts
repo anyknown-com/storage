@@ -57,6 +57,7 @@ export const sealInventory = {
     lost_at: "clear",
     lost_reported_at: "clear",
   },
+  import_object: { person_id: "clear", key: "clear", bytes: "clear" },
   item: {
     person_id: "clear",
     id: "clear",
@@ -137,6 +138,7 @@ export const sealInventory = {
     purge_epoch: "clear",
     search_epoch: "clear",
     importing: "clear",
+    import_budget: "clear",
   },
   person_key: {
     person_id: "clear",

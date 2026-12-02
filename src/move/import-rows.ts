@@ -66,8 +66,12 @@ export function finishImport(
       return { done: true, counts, missing };
     }
 
-    if (missing.length === 0)
-      await query(`update person set importing = false where id = $1`, [personId]);
+    if (missing.length === 0) {
+      await query(`update person set importing = false, import_budget = null where id = $1`, [
+        personId,
+      ]);
+      await query(`delete from import_object where person_id = $1`, [personId]);
+    }
 
     return { done: missing.length === 0, counts, missing };
   });
