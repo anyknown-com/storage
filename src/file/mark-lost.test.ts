@@ -47,4 +47,20 @@ describe("markLost", () => {
     expect(await markLost(query, ann, id, newFile(id).key)).toBe(false);
     expect(await readUnreportedLost(query)).toEqual([]);
   });
+
+  it("changes nothing for a row of a person who is importing, and marks it once the import ends", async () => {
+    const { query, store } = await database();
+
+    await storeFile(store, newFile(id));
+    await query("update person set importing = true where id = $1", [ann]);
+
+    expect(await markLost(query, ann, id, newFile(id).key)).toBe(false);
+    expect(await query("select lost_at from file where id = $1", [id])).toEqual([
+      { lost_at: null },
+    ]);
+
+    await query("update person set importing = false where id = $1", [ann]);
+
+    expect(await markLost(query, ann, id, newFile(id).key)).toBe(true);
+  });
 });
