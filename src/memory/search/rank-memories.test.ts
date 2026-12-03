@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bus, busBoth, goal, restart } from "../apply-memory/fixture";
-import type { Memory } from "../read-memories/read-memories";
 import { rankMemories } from "./rank-memories";
+import type { SearchMemory } from "./types";
 
 const other = "00000000-0000-0000-0000-0000000000d3";
 
@@ -9,7 +9,7 @@ const free = "00000000-0000-0000-0000-0000000000d4";
 
 let created = 0;
 
-function memory(id: string, fields: Partial<Memory> = {}): Memory {
+function memory(id: string, fields: Partial<SearchMemory> = {}): SearchMemory {
   created += 1;
 
   return {
@@ -28,8 +28,6 @@ function memory(id: string, fields: Partial<Memory> = {}): Memory {
     replaces: null,
     replacedBy: null,
     attachments: [],
-    uses: 0,
-    usedAt: null,
     fromSeq: 1,
     rev: created,
     createdAt: new Date(created * 1000),
@@ -38,7 +36,7 @@ function memory(id: string, fields: Partial<Memory> = {}): Memory {
   };
 }
 
-const ids = (memories: Memory[]) => memories.map(({ id }) => id);
+const ids = (memories: SearchMemory[]) => memories.map(({ id }) => id);
 
 describe("rankMemories", () => {
   it("finds 公車 in the body inside the scopes and not in another scope", () => {

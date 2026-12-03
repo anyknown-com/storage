@@ -1,9 +1,9 @@
 import type { Store } from "../../store";
 import { type JsonMemory, memoryOf } from "../read-memories/memory-of";
-import { personMemorySelect } from "../read-memories/memory-select";
+import { searchMemorySelect } from "../read-memories/memory-select";
 import type { SearchMemories } from "./types";
 
-const live = `${personMemorySelect}
+const live = `${searchMemorySelect}
   where m.person_id = $1 and m.seq > $2 and m.state = 'live' and not m.purge_pending
   order by m.created_at desc, m.id`;
 
@@ -16,7 +16,7 @@ export async function readSearchMemories(
   afterSeq: number,
 ): Promise<SearchMemories> {
   const [rows, goneRows] = await Promise.all([
-    store.query<JsonMemory>(live, [personId, afterSeq]),
+    store.query<Omit<JsonMemory, "uses" | "usedAt">>(live, [personId, afterSeq]),
     store.query<{ id: string }>(gone, [personId, afterSeq]),
   ]);
 

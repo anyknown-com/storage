@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Query } from "../../query";
 import type { Store } from "../../store";
-import { readRows } from "../../thread/read-rows";
-import { sealBody } from "../../thread/seal-body";
 import { applyMemory } from "../apply-memory/apply-memory";
 import { ann, bob, bus, busBoth, database, note, prompt } from "../apply-memory/fixture";
 import type { MemoryEdit } from "../apply-memory/memory-edit";
 import type { MemoryChange } from "../memory";
+import { readMemories } from "../read-memories/read-memories";
 import { readSearchMemories } from "./read-search-memories";
 
 const other = "00000000-0000-0000-0000-0000000000d3";
@@ -15,17 +14,6 @@ const free = "00000000-0000-0000-0000-0000000000d4";
 
 async function applied(store: Store, change: MemoryChange | MemoryEdit) {
   await applyMemory(store, change, { id: crypto.randomUUID() });
-}
-
-async function used(store: Store, personId: string, kind: "response" | "input", opened: string[]) {
-  const body = await sealBody(store, personId, kind, { text: "", read: { opened } });
-
-  await store.query(
-    `insert into thread (person_id, seq, id, kind, body)
-     values ($1, (select coalesce(max(seq), 0) + 1 from thread where person_id = $1),
-       gen_random_uuid(), $2, $3::jsonb)`,
-    [personId, kind, JSON.stringify(body)],
-  );
 }
 
 const seedMemories = `with rows as (
@@ -103,26 +91,7 @@ describe("readSearchMemories", () => {
     expect((await readSearchMemories(store, ann, found.memories[0].rev)).gone).toEqual([other]);
   });
 
-  it("counts the response and result rows that opened each memory once and dates the newest", async () => {
-    const store = await database();
-
-    for (const id of [bus, busBoth])
-      await applied(store, { action: "add", personId: ann, by: "ai", memory: note(id), files: [] });
-    await used(store, ann, "response", [bus, bus]);
-    await used(store, ann, "response", [busBoth, bus]);
-    await used(store, ann, "input", [bus]);
-    await used(store, bob, "response", [bus]);
-
-    const rows = await readRows(store, ann, 0);
-    const { memories } = await readSearchMemories(store, ann, 0);
-
-    expect(memories).toMatchObject([
-      { id: busBoth, uses: 1, usedAt: rows.at(-2)?.createdAt },
-      { id: bus, uses: 2, usedAt: rows.at(-2)?.createdAt },
-    ]);
-  });
-
-  it("reads 200 memories over 20,000 thread rows with two statements", async () => {
+  it("reads 200 memories over 20,000 thread rows with two statements, in the readMemories order, without uses", async () => {
     const store = await database();
     const sealed = await store.vault.seal(ann, "通勤路線");
     const statements: string[] = [];
@@ -137,8 +106,10 @@ describe("readSearchMemories", () => {
     await store.query(seedUses, [ann]);
 
     const { memories } = await readSearchMemories({ ...store, query }, ann, 0);
+    const listed = await readMemories(store, ann);
 
     expect(statements).toHaveLength(2);
-    expect(memories.map(({ uses }) => uses)).toEqual(Array(200).fill(100));
+    expect(memories.map(({ id }) => id)).toEqual(listed.map(({ id }) => id));
+    expect(memories.filter((memory) => "uses" in memory || "usedAt" in memory)).toEqual([]);
   });
 });

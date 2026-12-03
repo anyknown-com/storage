@@ -1,4 +1,4 @@
-import type { Memory } from "../read-memories/read-memories";
+import type { SearchMemory } from "./types";
 import { type Ranked, rankOf } from "./rank-of";
 
 const bodyCut = 300;
@@ -9,19 +9,19 @@ const byRank = (a: Ranked, b: Ranked) =>
   b.memory.createdAt.getTime() - a.memory.createdAt.getTime() ||
   (a.memory.id < b.memory.id ? -1 : 1);
 
-function cut(memory: Memory): Memory {
+function cut(memory: SearchMemory): SearchMemory {
   const body = Array.from(memory.body);
 
   return { ...memory, body: body.slice(0, bodyCut).join(""), bodyCut: body.length > bodyCut };
 }
 
 export function rankMemories(
-  memories: Memory[],
+  memories: SearchMemory[],
   terms: string[],
   scopeIds: (string | null)[] | null,
   limit: number,
-): Memory[] {
-  const inScopes = (memory: Memory) =>
+): SearchMemory[] {
+  const inScopes = (memory: SearchMemory) =>
     scopeIds === null || scopeIds.includes(memory.scope?.id ?? null);
 
   return memories
