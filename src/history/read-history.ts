@@ -6,7 +6,7 @@ const live = `exists (select from person where id = $1 and purge_epoch = $2 and 
 const headerColumns = `id, at_ms::float8 as "atMs", kind, line`;
 
 const browse = `select ${headerColumns} from history_archive
-  where person_id = $1 and epoch = $2 and ${live}
+  where person_id = $1 and epoch = $2 and line is not null and ${live}
     and ($3::bigint is null or at_ms >= $3) and ($4::bigint is null or at_ms < $4)
     and ($5::bigint is null or (at_ms, id) < ($5, $6::text))
   order by at_ms desc, id desc limit $7`;

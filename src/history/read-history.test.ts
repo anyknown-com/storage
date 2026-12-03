@@ -37,9 +37,11 @@ async function database(statements: string[] = []): Promise<Store> {
 }
 
 async function archive(store: Store, id: string, atMs: number, line: Json = { text: id }) {
+  const sealed = line === null ? null : JSON.stringify(await store.vault.seal(ann, line));
+
   await store.query(
     "insert into history_archive (person_id, epoch, id, at_ms, kind, line) values ($1, 0, $2, $3, 'keep', $4)",
-    [ann, id, atMs, JSON.stringify(await store.vault.seal(ann, line))],
+    [ann, id, atMs, sealed],
   );
 }
 
@@ -93,6 +95,28 @@ describe("history reads", () => {
     await expect(
       browseHeaders(store, ann, 0, { date: { fromMs: 2000, toMs: 1000 }, limit: 3 }),
     ).rejects.toThrow(RangeError);
+  });
+
+  it("browse skips a header without a line, and resolve still finds it", async () => {
+    const store = await database();
+
+    await archive(store, "c-a", 1000);
+    await archive(store, "noise-1", 2000, null);
+    await archive(store, "c-b", 3000);
+
+    expect(await browseHeaders(store, ann, 0, { limit: 2 })).toEqual({
+      items: [
+        { id: "c-b", atMs: 3000, kind: "keep", line: { text: "c-b" } },
+        { id: "c-a", atMs: 1000, kind: "keep", line: { text: "c-a" } },
+      ],
+      more: false,
+    });
+    expect(await resolveHeader(store, ann, 0, "noise-1")).toEqual({
+      id: "noise-1",
+      atMs: 2000,
+      kind: "keep",
+      line: null,
+    });
   });
 
   it("late member does not move header", async () => {
