@@ -19,7 +19,7 @@ const eraseOlder = `delete from history_archive where person_id = $1 and epoch <
 
 const upsertHeader = `insert into history_archive (person_id, epoch, id, at_ms, kind, line)
   values ($1, $2, $3, $4, $5, $6::jsonb)
-  on conflict (person_id, epoch, id) do update set kind = excluded.kind, line = excluded.line`;
+  on conflict (person_id, epoch, id) do update set kind = excluded.kind, line = coalesce(excluded.line, history_archive.line)`;
 
 const appendMembers = `insert into history_member (person_id, epoch, id, ordinal, entry_id)
   select $1, $2, $3, last.ordinal + row_number() over (order by m.position), m.entry_id

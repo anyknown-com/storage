@@ -137,6 +137,42 @@ describe("commitHistory", () => {
     });
   });
 
+  it("a delta without a line keeps the stored line", async () => {
+    const store = await database();
+
+    await startView(store);
+
+    expect(
+      await commitHistory(store, ann, 0, 1, { through: 1 }, [delta("c-1", 1000, ["e-a"])]),
+    ).toBe(true);
+    expect(
+      await commitHistory(store, ann, 0, 2, { through: 2 }, [
+        { ...delta("c-1", 2000, ["e-b"]), line: null },
+      ]),
+    ).toBe(true);
+
+    expect(await entriesOf(store, "c-1")).toEqual(["e-a", "e-b"]);
+    expect(await resolveHeader(store, ann, 0, "c-1")).toEqual({
+      id: "c-1",
+      atMs: 1000,
+      kind: "keep",
+      line: { text: "c-1" },
+    });
+
+    expect(
+      await commitHistory(store, ann, 0, 3, { through: 3 }, [
+        { ...delta("c-1", 3000, []), line: { text: "renamed" } },
+      ]),
+    ).toBe(true);
+
+    expect(await resolveHeader(store, ann, 0, "c-1")).toEqual({
+      id: "c-1",
+      atMs: 1000,
+      kind: "keep",
+      line: { text: "renamed" },
+    });
+  });
+
   it("a commit erases archives of an older epoch", async () => {
     const store = await database();
     const bob = "00000000-0000-0000-0000-000000000002";
