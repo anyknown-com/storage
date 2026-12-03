@@ -7,7 +7,7 @@ const mark = (table: string) => `update ${table} set purge_pending = true
 
 // A known id changes nothing and returns the first job. The target is marked in the same
 // statement: purge_pending on its row (on every version of a memory), or deleting_at on the
-// person for an account job. An app job freezes its feedback rows and their files here, once,
+// person for an account job. The epoch bump erases every archive header of the older epochs. An app job freezes its feedback rows and their files here, once,
 // and a memory job the ids of every version.
 const statement = `with recursive feedback as (
     select id, seq from thread
@@ -54,6 +54,9 @@ const statement = `with recursive feedback as (
     update person set purge_epoch = purge_epoch + 1,
       deleting_at = case when $3 = 'account' then coalesce(deleting_at, now()) else deleting_at end
     where id = $1 and exists (select 1 from inserted)
+  ),
+  archive_erased as (
+    delete from history_archive where person_id = $1 and exists (select 1 from inserted)
   )
   select ${columns} from inserted
   union all

@@ -1,5 +1,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { describe, expect, it } from "vitest";
+import { commitHistory } from "../history/commit-history";
+import { memberPage, resolveHeader } from "../history/read-history";
 import { migrate } from "../migrate";
 import { pgWireQuery } from "../pg-wire-query";
 import { readDataKeys } from "../person-key/read-data-keys";
@@ -147,6 +149,9 @@ async function localStore(): Promise<Store> {
     `update thread_subscription set cursor = 2, revision = 3 where person_id = $1`,
     [local],
   );
+  await commitHistory(store, local, 0, 0, { through: 3 }, [
+    { id: "c-7f3a", atMs: 1000, kind: "keep", line: { text: "kept" }, members: ["e-10", "e-2"] },
+  ]);
 
   return store;
 }
@@ -313,6 +318,27 @@ describe("move to cloud", () => {
     expect(await importRows(to, local, "thread_subscription", rows)).toBe(1);
     expect(await importRows(to, local, "thread_subscription", rows)).toBe(1);
     expect(await exportRows(to, local, "thread_subscription")).toEqual(rows);
+  });
+
+  it("move preserves header, member order and recall id", async () => {
+    const from = await localStore();
+    const to = await cloudQuery();
+
+    expect(await move(from.query, to, signedUp)).toMatchObject({ done: true, missing: [] });
+    expect((await movedCounts(from.query, local)).history_member).toBe(2);
+
+    const moved = { query: to, vault: from.vault };
+
+    expect(await resolveHeader(moved, local, 0, "c-7f")).toEqual({
+      id: "c-7f3a",
+      atMs: 1000,
+      kind: "keep",
+      line: { text: "kept" },
+    });
+    expect((await memberPage(moved, local, 0, "c-7f3a", null, 10)).items).toEqual([
+      { ordinal: 0, entryId: "e-10" },
+      { ordinal: 1, entryId: "e-2" },
+    ]);
   });
 
   it("lets the first call run again after a cut before any row", async () => {
