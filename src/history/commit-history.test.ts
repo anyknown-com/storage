@@ -1,0 +1,156 @@
+import { PGlite } from "@electric-sql/pglite";
+import { describe, expect, it, onTestFinished } from "vitest";
+import { migrate } from "../migrate";
+import type { Query } from "../query";
+import type { Json } from "../seal";
+import { expectSealed } from "../seal/expect-sealed";
+import { testStore } from "../seal/test-store";
+import { readSetting } from "../setting/read-setting";
+import { writeSetting } from "../setting/write-setting";
+import type { Store } from "../store";
+import { commitHistory, viewCapBytes, ViewTooLargeError } from "./commit-history";
+import { memberPage, resolveHeader } from "./read-history";
+import type { ArchiveDelta } from "./types";
+
+const ann = "00000000-0000-0000-0000-000000000001";
+
+async function database(): Promise<Store> {
+  const db = new PGlite();
+
+  const query: Query = async <Row>(sql: string, params?: unknown[]) =>
+    (await db.query<Row>(sql, params)).rows;
+
+  const store = await testStore(query);
+
+  onTestFinished(() => expectSealed(query, "history_archive"));
+
+  await migrate(query);
+  await store.query("insert into person (id, email) values ($1, $2)", [ann, "ann@example.com"]);
+
+  return store;
+}
+
+async function startView(store: Store, value: Json = { through: 0 }) {
+  await writeSetting(store, { personId: ann, name: "view:main", base: 0, value });
+}
+
+const delta = (id: string, atMs: number, members: string[]): ArchiveDelta => ({
+  id,
+  atMs,
+  kind: "keep",
+  line: { text: id },
+  members,
+});
+
+async function counts(store: Store) {
+  const [row] = await store.query<{ headers: number; members: number }>(
+    `select (select count(*)::int from history_archive) as headers,
+      (select count(*)::int from history_member) as members`,
+  );
+
+  return row;
+}
+
+const entriesOf = async (store: Store, id: string) =>
+  (await memberPage(store, ann, 0, id, null, 10)).items.map(({ entryId }) => entryId);
+
+describe("commitHistory", () => {
+  it("lost CAS leaves no header", async () => {
+    const store = await database();
+
+    await startView(store);
+    await writeSetting(store, { personId: ann, name: "view:main", base: 1, value: { through: 5 } });
+
+    expect(
+      await commitHistory(store, ann, 0, 1, { through: 9 }, [delta("c-1", 1000, ["e-1"])]),
+    ).toBe(false);
+    expect(await counts(store)).toEqual({ headers: 0, members: 0 });
+    expect(await readSetting(store, ann, "view:main")).toEqual({
+      version: 2,
+      value: { through: 5 },
+    });
+  });
+
+  it("injected member failure restores old view", async () => {
+    const store = await database();
+
+    await startView(store);
+
+    await expect(
+      commitHistory(store, ann, 0, 1, { through: 9 }, [
+        delta("c-good", 1000, ["e-1", "e-2"]),
+        delta("c-bad", 2000, ["e-3", "e-3"]),
+      ]),
+    ).rejects.toThrow(/history_member/);
+    expect(await counts(store)).toEqual({ headers: 0, members: 0 });
+    expect(await readSetting(store, ann, "view:main")).toEqual({
+      version: 1,
+      value: { through: 0 },
+    });
+  });
+
+  it("stale epoch", async () => {
+    const store = await database();
+
+    await startView(store);
+
+    expect(await commitHistory(store, ann, 1, 1, { through: 9 }, [delta("c-1", 1000, [])])).toBe(
+      false,
+    );
+
+    await store.query("update person set deleting_at = now() where id = $1", [ann]);
+
+    expect(await commitHistory(store, ann, 0, 1, { through: 9 }, [delta("c-1", 1000, [])])).toBe(
+      false,
+    );
+    expect(await counts(store)).toEqual({ headers: 0, members: 0 });
+    expect(await readSetting(store, ann, "view:main")).toEqual({
+      version: 1,
+      value: { through: 0 },
+    });
+  });
+
+  it("late duplicate preserves order", async () => {
+    const store = await database();
+
+    await startView(store);
+
+    expect(
+      await commitHistory(store, ann, 0, 1, { through: 1 }, [delta("c-1", 1000, ["e-a", "e-b"])]),
+    ).toBe(true);
+    expect(
+      await commitHistory(store, ann, 0, 2, { through: 2 }, [
+        delta("c-1", 5000, ["e-b", "e-c", "e-a", "e-d"]),
+      ]),
+    ).toBe(true);
+
+    expect(await entriesOf(store, "c-1")).toEqual(["e-a", "e-b", "e-c", "e-d"]);
+    expect(await resolveHeader(store, ann, 0, "c-1")).toEqual({
+      id: "c-1",
+      atMs: 1000,
+      kind: "keep",
+      line: { text: "c-1" },
+    });
+    expect(await readSetting(store, ann, "view:main")).toEqual({
+      version: 3,
+      value: { through: 2 },
+    });
+  });
+
+  it("reject oversized envelope", async () => {
+    const store = await database();
+
+    await startView(store);
+
+    const wide = { text: "é".repeat(viewCapBytes / 2) };
+
+    await expect(
+      commitHistory(store, ann, 0, 1, wide, [delta("c-1", 1000, ["e-1"])]),
+    ).rejects.toThrow(ViewTooLargeError);
+    expect(await counts(store)).toEqual({ headers: 0, members: 0 });
+    expect(await readSetting(store, ann, "view:main")).toEqual({
+      version: 1,
+      value: { through: 0 },
+    });
+  });
+});

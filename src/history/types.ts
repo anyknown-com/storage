@@ -11,3 +11,5 @@ export type HeaderCursor = { atMs: number; id: string };
 export type DateBounds = { fromMs: number; toMs: number };
 
 export type Browse = { date?: DateBounds; before?: HeaderCursor; limit: number };
+
+export type ArchiveDelta = Header & { members: string[] };
