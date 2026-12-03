@@ -51,6 +51,9 @@ async function counts(store: Store) {
   return row;
 }
 
+const membersOf = (index: number) =>
+  Array.from({ length: (index % 3) + 1 }, (_, member) => `e-${index}-${member}`);
+
 const entriesOf = async (store: Store, id: string) =>
   (await memberPage(store, ann, 0, id, null, 10)).items.map(({ entryId }) => entryId);
 
@@ -212,6 +215,111 @@ describe("commitHistory", () => {
       { personId: ann, epoch: 2, id: "c-new" },
       { personId: bob, epoch: 1, id: "c-old" },
     ]);
+  });
+
+  it("a commit of 200 deltas keeps each line and member order", async () => {
+    const store = await database();
+    const ids = Array.from({ length: 200 }, (_, index) => `c-${index}`);
+
+    await startView(store);
+
+    expect(
+      await commitHistory(
+        store,
+        ann,
+        0,
+        1,
+        { through: 1 },
+        ids.map((id, index) => delta(id, 1000 + index, membersOf(index))),
+      ),
+    ).toBe(true);
+
+    for (const index of [0, 100, 199]) {
+      expect(await resolveHeader(store, ann, 0, ids[index])).toEqual({
+        id: ids[index],
+        atMs: 1000 + index,
+        kind: "keep",
+        line: { text: ids[index] },
+      });
+      expect(await entriesOf(store, ids[index])).toEqual(membersOf(index));
+    }
+  });
+
+  it("the same id two times in one call applies in order", async () => {
+    const store = await database();
+
+    await startView(store);
+
+    expect(
+      await commitHistory(store, ann, 0, 1, { through: 1 }, [
+        delta("c-1", 1000, ["e-a", "e-b"]),
+        { ...delta("c-1", 2000, ["e-c"]), kind: "drop", line: null },
+      ]),
+    ).toBe(true);
+
+    expect(await counts(store)).toEqual({ headers: 1, members: 3 });
+    expect(await resolveHeader(store, ann, 0, "c-1")).toEqual({
+      id: "c-1",
+      atMs: 1000,
+      kind: "drop",
+      line: { text: "c-1" },
+    });
+    expect(await entriesOf(store, "c-1")).toEqual(["e-a", "e-b", "e-c"]);
+  });
+
+  it("new members continue after the stored ordinals", async () => {
+    const store = await database();
+
+    const ordinalsOf = async (id: string) =>
+      (await memberPage(store, ann, 0, id, null, 10)).items.map(({ ordinal }) => ordinal);
+
+    await startView(store);
+
+    expect(
+      await commitHistory(store, ann, 0, 1, { through: 1 }, [delta("c-1", 1000, ["e-a", "e-b"])]),
+    ).toBe(true);
+    expect(
+      await commitHistory(store, ann, 0, 2, { through: 2 }, [
+        delta("c-1", 2000, ["e-c", "e-d"]),
+        delta("c-2", 2000, ["e-x", "e-y"]),
+      ]),
+    ).toBe(true);
+
+    expect(await entriesOf(store, "c-1")).toEqual(["e-a", "e-b", "e-c", "e-d"]);
+    expect(await ordinalsOf("c-1")).toEqual([0, 1, 2, 3]);
+    expect(await entriesOf(store, "c-2")).toEqual(["e-x", "e-y"]);
+    expect(await ordinalsOf("c-2")).toEqual([0, 1]);
+  });
+
+  it("the statement count does not depend on the number of deltas", async () => {
+    const store = await database();
+    let statements = 0;
+
+    const counted: Store = {
+      ...store,
+      query: (sql, params) => {
+        statements += 1;
+
+        return store.query(sql, params);
+      },
+    };
+
+    const commit = async (base: number, size: number) => {
+      statements = 0;
+
+      const deltas = Array.from({ length: size }, (_, index) =>
+        delta(`c-${base}-${index}`, 1000, [`e-${base}-${index}`]),
+      );
+
+      expect(await commitHistory(counted, ann, 0, base, { through: base }, deltas)).toBe(true);
+
+      return statements;
+    };
+
+    await startView(store);
+
+    expect(await commit(1, 1)).toBe(7);
+    expect(await commit(2, 200)).toBe(7);
   });
 
   it("reject oversized envelope", async () => {
