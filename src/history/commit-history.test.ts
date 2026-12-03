@@ -137,6 +137,47 @@ describe("commitHistory", () => {
     });
   });
 
+  it("a commit erases archives of an older epoch", async () => {
+    const store = await database();
+    const bob = "00000000-0000-0000-0000-000000000002";
+
+    await startView(store);
+    await store.query("insert into person (id, email, purge_epoch) values ($1, $2, 2)", [
+      bob,
+      "bob@example.com",
+    ]);
+    await store.query("update person set purge_epoch = 2 where id = $1", [ann]);
+
+    for (const person of [ann, bob]) {
+      await store.query(
+        "insert into history_archive (person_id, epoch, id, at_ms, kind) values ($1, 1, 'c-old', 500, 'keep')",
+        [person],
+      );
+      await store.query(
+        "insert into history_member (person_id, epoch, id, ordinal, entry_id) values ($1, 1, 'c-old', 0, 'e-old')",
+        [person],
+      );
+    }
+
+    expect(
+      await commitHistory(store, ann, 2, 1, { through: 1 }, [delta("c-new", 1000, ["e-new"])]),
+    ).toBe(true);
+
+    const rows = (table: string) =>
+      store.query(
+        `select person_id as "personId", epoch::int, id from ${table} order by person_id`,
+      );
+
+    expect(await rows("history_archive")).toEqual([
+      { personId: ann, epoch: 2, id: "c-new" },
+      { personId: bob, epoch: 1, id: "c-old" },
+    ]);
+    expect(await rows("history_member")).toEqual([
+      { personId: ann, epoch: 2, id: "c-new" },
+      { personId: bob, epoch: 1, id: "c-old" },
+    ]);
+  });
+
   it("reject oversized envelope", async () => {
     const store = await database();
 

@@ -15,6 +15,8 @@ export class ViewTooLargeError extends Error {
 
 const lockLive = `select 1 from person where id = $1 and purge_epoch = $2 and deleting_at is null for update`;
 
+const eraseOlder = `delete from history_archive where person_id = $1 and epoch < $2`;
+
 const upsertHeader = `insert into history_archive (person_id, epoch, id, at_ms, kind, line)
   values ($1, $2, $3, $4, $5, $6::jsonb)
   on conflict (person_id, epoch, id) do update set kind = excluded.kind, line = excluded.line`;
@@ -53,6 +55,9 @@ export async function commitHistory(
     const [live] = await store.query(lockLive, [personId, expectedEpoch]);
 
     if (live === undefined) return false;
+
+    // a purge statement that waited on our lock cannot see rows we committed under the old epoch
+    await store.query(eraseOlder, [personId, expectedEpoch]);
 
     const view = await writeSetting(store, {
       personId,
