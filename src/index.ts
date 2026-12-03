@@ -114,6 +114,7 @@ export * from "./memory/search";
 export { migrate } from "./migrate";
 export * from "./move";
 export { liveKeysOf } from "./object-keys/live-keys-of";
+export * from "./orphan";
 export { nonPersonTables } from "./ownership/non-person-tables";
 export { objectNamespaces } from "./ownership/object-namespaces";
 export { ownershipInventory } from "./ownership/ownership-inventory";

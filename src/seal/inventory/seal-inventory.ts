@@ -132,6 +132,7 @@ export const sealInventory = {
     added_at: "clear",
   },
   migration: { name: "clear", applied_at: "clear" },
+  orphan_seen: { key: "clear", etag: "clear", seen_at: "clear" },
   pending_bytes: {
     person_id: "clear",
     key: "clear",
