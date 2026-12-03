@@ -57,6 +57,21 @@ export const sealInventory = {
     lost_at: "clear",
     lost_reported_at: "clear",
   },
+  history_archive: {
+    person_id: "clear",
+    epoch: "clear",
+    id: "clear",
+    at_ms: "clear",
+    kind: "clear",
+    line: "sealed",
+  },
+  history_member: {
+    person_id: "clear",
+    epoch: "clear",
+    id: "clear",
+    ordinal: "clear",
+    entry_id: "clear",
+  },
   import_object: { person_id: "clear", key: "clear", bytes: "clear" },
   item: {
     person_id: "clear",
