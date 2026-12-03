@@ -275,6 +275,7 @@ export { readOpenQuestions } from "./thread/read-open-questions";
 export { readQuestions } from "./thread/read-questions";
 export { readRow } from "./thread/read-row";
 export { readRows } from "./thread/read-rows";
+export { readRun } from "./thread/read-run";
 export { rowsAfterExceed } from "./thread/rows-after-exceed";
 export { readSeqs } from "./thread/read-seqs";
 export { readTextChunk, type RowText } from "./thread/read-text-chunk";
