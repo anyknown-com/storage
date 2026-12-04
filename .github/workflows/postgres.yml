@@ -1,0 +1,20 @@
+name: Postgres concurrency
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  person-lock:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y postgresql
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:postgres

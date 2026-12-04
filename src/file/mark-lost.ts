@@ -11,8 +11,13 @@ export async function markLost(
   personId: string,
   id: string,
   key: string,
+  stillMissing?: () => Promise<boolean>,
 ): Promise<boolean> {
-  const marked = await withPersonLock(query, personId, () => query(statement, [personId, id, key]));
+  return withPersonLock(query, personId, async () => {
+    if (stillMissing && !(await stillMissing())) return false;
 
-  return marked.length > 0;
+    const marked = await query(statement, [personId, id, key]);
+
+    return marked.length > 0;
+  });
 }
