@@ -1,10 +1,12 @@
 export const keylessColumns = {
   "app_comment.target": "Where a comment points inside an app page.",
   "connection.models": "The model list of a connection.",
+  "history_archive.line": "Sealed conversation text used to display a compaction archive.",
   "import_object.key": "A size tally of an open move; finish removes it.",
   "item.origin": "The outside thing an item came from.",
   "item.said": "Names of the item fields the person stated.",
   "memory.links": "Outside URLs a memory links to.",
+  "orphan_seen.key": "The sweep tracks an unreferenced object here until it can be removed.",
   "pass_grant.recipient": "Who a Pass grant is for.",
   "pass_use.arguments": "The arguments of a Pass use.",
   "pass_use.outcome": "The outcome of a Pass use.",
