@@ -6,7 +6,8 @@ export function storedPassItem({
   keyId,
   iv,
   sealed,
+  aiLoginPolicy,
   usedAt,
 }: PassItemRow): StoredPassItem {
-  return { itemId, revision, card: { keyId, iv, sealed }, usedAt };
+  return { itemId, revision, card: { keyId, iv, sealed }, aiLoginPolicy, usedAt };
 }

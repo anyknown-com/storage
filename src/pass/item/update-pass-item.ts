@@ -6,7 +6,7 @@ import { valueParams } from "./value-params";
 const update = `with opened as (select pass_person_open($1)),
   moved as (
     update pass_item set revision = revision + 1, key_id = $4, iv = $5, card = $6,
-      name_key = $11
+      name_key = $11, ai_login_policy = coalesce($12, ai_login_policy)
     from opened
     where person_id = $1 and id = $2 and revision = $3
     returning id, revision
@@ -38,6 +38,7 @@ export async function updatePassItem(
     change.card.sealed,
     ...valueParams(change.values),
     change.nameKey,
+    change.aiLoginPolicy ?? null,
   ];
 
   try {

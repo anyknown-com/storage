@@ -4,8 +4,8 @@ import { valueParams } from "./value-params";
 
 const insert = `with opened as (select pass_person_open($1)),
   item as (
-    insert into pass_item (person_id, id, revision, key_id, iv, card, name_key)
-    select $1, $2, 1, $3, $4, $5, $10 from opened
+    insert into pass_item (person_id, id, revision, key_id, iv, card, name_key, ai_login_policy)
+    select $1, $2, 1, $3, $4, $5, $10, $11 from opened
     on conflict (person_id, name_key) do nothing
     returning person_id, id
   ),
@@ -29,6 +29,7 @@ export async function insertPassItem(
     item.card.sealed,
     ...valueParams(item.values),
     item.nameKey,
+    item.aiLoginPolicy ?? "self_only",
   ]);
 
   return inserted.length > 0 ? { revision: 1 } : "name-taken";

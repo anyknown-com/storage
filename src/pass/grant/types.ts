@@ -1,10 +1,12 @@
+import type { PassUseKind } from "../use/types";
+
 export type PassGrantKey = {
   personId: string;
   goalId: string;
   itemId: string;
   revision: number;
   field: string;
-  kind: "auth" | "provision";
+  kind: PassUseKind;
   recipient: unknown;
 };
 

@@ -43,6 +43,19 @@ describe("updatePassItem", () => {
     ]);
   });
 
+  it("changes the AI login policy, and keeps it when the change gives none", async () => {
+    const query = await database();
+
+    await insertPassItem(query, githubItem);
+    await updatePassItem(query, { ...change, aiLoginPolicy: "ask" });
+
+    expect((await readPassItem(query, ann, githubItem.itemId))?.aiLoginPolicy).toBe("ask");
+
+    await updatePassItem(query, { ...change, fromRevision: 2 });
+
+    expect((await readPassItem(query, ann, githubItem.itemId))?.aiLoginPolicy).toBe("ask");
+  });
+
   it("is stale and changes nothing when the revision moved", async () => {
     const query = await database();
 

@@ -13,16 +13,29 @@ import { insertPassItem } from "./insert-pass-item";
 import { readPassItem } from "./read-pass-item";
 
 describe("insertPassItem", () => {
-  it("stores the card at revision 1 with its values", async () => {
+  it("stores the card at revision 1 with its values and the self_only policy", async () => {
     const query = await database();
 
     expect(await insertPassItem(query, githubItem)).toEqual({ revision: 1 });
 
     const stored = await readPassItem(query, ann, githubItem.itemId);
 
-    expect(stored).toMatchObject({ itemId: githubItem.itemId, revision: 1, usedAt: null });
+    expect(stored).toMatchObject({
+      itemId: githubItem.itemId,
+      revision: 1,
+      aiLoginPolicy: "self_only",
+      usedAt: null,
+    });
     expect(bytesOf(stored!.card)).toEqual(githubItem.card);
     expect(await storedValues(query, ann, githubItem.itemId)).toEqual(githubItem.values);
+  });
+
+  it("stores the AI login policy it is given", async () => {
+    const query = await database();
+
+    await insertPassItem(query, { ...githubItem, aiLoginPolicy: "auto_fill" });
+
+    expect((await readPassItem(query, ann, githubItem.itemId))?.aiLoginPolicy).toBe("auto_fill");
   });
 
   it("is name-taken and stores nothing when the person already has the name", async () => {

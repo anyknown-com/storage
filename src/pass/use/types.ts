@@ -1,6 +1,6 @@
 import type { SealedBytes } from "../item/types";
 
-export type PassUseKind = "auth" | "provision";
+export type PassUseKind = "auth" | "provision" | "fill";
 
 export type PassUseState =
   | "proposed"
