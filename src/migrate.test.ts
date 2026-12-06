@@ -151,6 +151,7 @@ describe("migrate", () => {
       "0044_thread_run",
       "0045_sub_thread",
       "0046_memory_cite_category",
+      "0047_note",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(await query("select name from migration order by name")).toEqual([
@@ -195,6 +196,7 @@ describe("migrate", () => {
       { name: "0044_thread_run" },
       { name: "0045_sub_thread" },
       { name: "0046_memory_cite_category" },
+      { name: "0047_note" },
     ]);
   });
 
@@ -241,6 +243,7 @@ describe("migrate", () => {
       "0044_thread_run",
       "0045_sub_thread",
       "0046_memory_cite_category",
+      "0047_note",
     ]);
     expect(await query("select indexdef from pg_indexes where indexname = 'thread_kind'")).toEqual([
       { indexdef: "CREATE INDEX thread_kind ON public.thread USING btree (person_id, kind, seq)" },
@@ -287,6 +290,7 @@ describe("migrate", () => {
       "0044_thread_run",
       "0045_sub_thread",
       "0046_memory_cite_category",
+      "0047_note",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_action'"),
@@ -337,6 +341,7 @@ describe("migrate", () => {
       "0044_thread_run",
       "0045_sub_thread",
       "0046_memory_cite_category",
+      "0047_note",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_memory_opened'"),
@@ -385,6 +390,7 @@ describe("migrate", () => {
       "0044_thread_run",
       "0045_sub_thread",
       "0046_memory_cite_category",
+      "0047_note",
     ]);
     expect(
       await query<{ table_name: string }>(
@@ -437,6 +443,7 @@ describe("migrate", () => {
               "0044_thread_run",
               "0045_sub_thread",
               "0046_memory_cite_category",
+              "0047_note",
             ].includes(name),
         ),
     );
@@ -466,6 +473,7 @@ describe("migrate", () => {
       "0044_thread_run",
       "0045_sub_thread",
       "0046_memory_cite_category",
+      "0047_note",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(
@@ -531,6 +539,7 @@ describe("migrate", () => {
       "0044_thread_run",
       "0045_sub_thread",
       "0046_memory_cite_category",
+      "0047_note",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(
@@ -944,7 +953,7 @@ describe("migrate", () => {
   it("0036 gives every scope that has a workspace a cloud environment row", async () => {
     const query = database();
 
-    await applyFirst(query, migrations.length - 11);
+    await applyFirst(query, migrations.length - 12);
     await query("insert into person (id, email) values ($1, 'ann@example.com')", [ann]);
     await query(
       "insert into workspace (person_id, scope, revision) values ($1, $2, gen_random_uuid())",
@@ -963,6 +972,7 @@ describe("migrate", () => {
       "0044_thread_run",
       "0045_sub_thread",
       "0046_memory_cite_category",
+      "0047_note",
     ]);
     expect(await query("select person_id, scope, target, version from environment")).toEqual([
       { person_id: ann, scope: goal, target: "cloud", version: 1 },
@@ -972,7 +982,7 @@ describe("migrate", () => {
   it("0038 deletes the old permission rows and keeps the other rows", async () => {
     const query = database();
 
-    await applyFirst(query, migrations.length - 9);
+    await applyFirst(query, migrations.length - 10);
     await query("insert into person (id, email) values ($1, 'ann@example.com')", [ann]);
     await insertRow(query, ann, 1, row);
     await query("insert into thread (person_id, seq, id, kind, body) values ($1, 2, $2, $3, $4)", [
@@ -992,6 +1002,7 @@ describe("migrate", () => {
       "0044_thread_run",
       "0045_sub_thread",
       "0046_memory_cite_category",
+      "0047_note",
     ]);
     expect(await query("select seq::int as seq, kind from thread")).toEqual([
       { seq: 1, kind: "input" },
@@ -1116,5 +1127,57 @@ describe("migrate", () => {
       { id: child, cite: true, category: "work-rule" },
     ]);
     await expect(insertMemory(other, "other")).rejects.toThrow(/memory_category_known/);
+  });
+
+  it("0047 creates note and note_change with the access check, a cascading FK and can run again", async () => {
+    const query = await withPeople();
+
+    const insertNote = (person: string, id: string, access?: string) =>
+      query(
+        access === undefined
+          ? "insert into note (person_id, id, title, preview, body, revision) values ($1, $2, 'T', 'P', 'B', gen_random_uuid())"
+          : "insert into note (person_id, id, title, preview, body, access, revision) values ($1, $2, 'T', 'P', 'B', $3, gen_random_uuid())",
+        access === undefined ? [person, id] : [person, id, access],
+      );
+
+    const insertChange = (person: string, id: string, noteId: string) =>
+      query(
+        "insert into note_change (person_id, id, note_id, title_before, body_before) values ($1, $2, $3, 'T', 'B')",
+        [person, id, noteId],
+      );
+
+    await insertNote(ann, goal);
+    await insertNote(ann, child, "write");
+    await expect(insertNote(ann, other, "public")).rejects.toThrow(/note_access_known/);
+    expect(await query("select pinned, access from note where id = $1", [goal])).toEqual([
+      { pinned: false, access: "private" },
+    ]);
+
+    await insertChange(ann, row, goal);
+    await insertChange(ann, other, child);
+    await expect(insertChange(bob, row, goal)).rejects.toThrow(
+      /note_change_person_id_note_id_fkey/,
+    );
+    await query("delete from note where person_id = $1 and id = $2", [ann, goal]);
+    expect(await query("select id from note_change")).toEqual([{ id: other }]);
+
+    await query("delete from migration where name = '0047_note'");
+    expect(await migrate(query)).toEqual(["0047_note"]);
+
+    expect(
+      await query<{ indexdef: string }>(
+        "select indexdef from pg_indexes where indexname in ('note_list', 'note_change_note') order by indexname",
+      ),
+    ).toEqual([
+      {
+        indexdef:
+          "CREATE INDEX note_change_note ON public.note_change USING btree (person_id, note_id, made_at DESC)",
+      },
+      {
+        indexdef:
+          "CREATE INDEX note_list ON public.note USING btree (person_id, pinned DESC, updated_at DESC, id)",
+      },
+    ]);
+    await expect(insertNote(ann, other, "public")).rejects.toThrow(/note_access_known/);
   });
 });

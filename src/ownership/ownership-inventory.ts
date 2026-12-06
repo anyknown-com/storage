@@ -27,6 +27,8 @@ export const ownershipInventory = {
   item: [{ kind: "person-id", column: "person_id" }],
   memory: [{ kind: "person-id", column: "person_id" }],
   memory_file: [{ kind: "person-id", column: "person_id" }],
+  note: [{ kind: "person-id", column: "person_id" }],
+  note_change: [{ kind: "person-id", column: "person_id" }],
   pass_grant: [{ kind: "person-cascade", column: "person_id" }],
   pass_item: [{ kind: "person-cascade", column: "person_id" }],
   pass_use: [{ kind: "person-cascade", column: "person_id" }],
