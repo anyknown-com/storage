@@ -113,6 +113,7 @@ export { readScopeTree, type ScopeNode } from "./memory/read-scope-tree/read-sco
 export * from "./memory/search";
 export { migrate } from "./migrate";
 export * from "./move";
+export * from "./note";
 export { liveKeysOf } from "./object-keys/live-keys-of";
 export * from "./orphan";
 export { nonPersonTables } from "./ownership/non-person-tables";
