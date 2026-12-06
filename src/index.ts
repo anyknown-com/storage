@@ -265,6 +265,7 @@ export type {
 export { writeSetting } from "./setting/write-setting";
 export * from "./statement";
 export type { Store, Vault } from "./store";
+export * from "./signal/runs";
 export * from "./sub-agent";
 export * from "./sub-thread";
 export * from "./subscription";

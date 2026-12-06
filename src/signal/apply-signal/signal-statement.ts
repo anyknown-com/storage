@@ -31,6 +31,8 @@ async function addParams(store: Store, change: Extract<SignalChange, { op: "add"
     hook?.secret ?? null,
     hook?.iv ?? null,
     hook?.keyId ?? null,
+    signal.executionMode ?? null,
+    signal.permissionMode ?? null,
   ];
 }
 
@@ -49,6 +51,8 @@ async function setParams(store: Store, change: Extract<SignalChange, { op: "set"
     fields.scope ?? null,
     json(fields.model),
     nextAt,
+    fields.executionMode ?? null,
+    fields.permissionMode ?? null,
   ];
 }
 

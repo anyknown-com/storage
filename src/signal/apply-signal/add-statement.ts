@@ -6,10 +6,12 @@ import { withReplay } from "./with-replay";
 export const addStatement = withReplay(
   `added as (
     insert into signal (person_id, id, kind, title, summary, instruction, spec, scope, model,
-      state, next_at, cursor, hook_hash, hook_secret, hook_iv, hook_key_id, revision)
+      execution_mode, permission_mode, state, next_at, cursor, hook_hash, hook_secret, hook_iv,
+      hook_key_id, revision)
     select $1, $6::uuid, $8::text, $9::text, $10::text, $11::text, $12::jsonb, $13::text,
-      $14::jsonb, 'on', $15::timestamptz, $16::jsonb, $17::text, $18::bytea, $19::bytea,
-      $20::text, gen_random_uuid()
+      $14::jsonb, coalesce($21::text, 'sub_agent'), coalesce($22::text, 'auto'), 'on',
+      $15::timestamptz, $16::jsonb, $17::text, $18::bytea, $19::bytea, $20::text,
+      gen_random_uuid()
     where not exists (select 1 from known)
     returning ${columns}
   ),

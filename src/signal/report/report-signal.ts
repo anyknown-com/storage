@@ -31,6 +31,8 @@ export type ReportBody = {
   retryAt?: string;
   actions?: number;
   fireIds?: string[];
+  signalRunId?: string;
+  subThreadId?: string;
 };
 
 // signalId and title come from the signal

@@ -77,6 +77,33 @@ describe("applySignal", () => {
     expect(await signals(store)).toEqual([written?.signal]);
   });
 
+  it("stores both modes, with defaults when the add leaves them out", async () => {
+    const store = await database();
+    const modes = { executionMode: "sub_thread", permissionMode: "ask" } as const;
+    const first = await applySignal(store, addBus, { id: added });
+
+    expect(first?.signal).toMatchObject({ executionMode: "sub_agent", permissionMode: "auto" });
+
+    const set: SignalChange = {
+      op: "set",
+      personId: ann,
+      by: "person",
+      signalId: bus,
+      revision: first?.signal.revision ?? "",
+      fields: modes,
+      nextAt: null,
+    };
+
+    const second = await applySignal(store, set, { id: changed });
+    const addModes = { ...addBus, signal: busSignal({ id: orders, ...modes }) };
+    const third = await applySignal(store, addModes, { id: resumed });
+
+    expect(second?.signal).toMatchObject({ ...modes, title: "上班日 7:40" });
+    expect(second?.row.body).toMatchObject({ fields: Object.keys(modes), after: modes });
+    expect(third?.signal).toMatchObject(modes);
+    expect(await signals(store)).toEqual([second?.signal, third?.signal]);
+  });
+
   it("stores no signal when the row insert fails", async () => {
     const store = await database();
 

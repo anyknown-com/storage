@@ -1,7 +1,7 @@
 import { updateStatement } from "./update-statement";
 
-function field(name: string, param: string): string {
-  return `${name} = case when $7::jsonb ? '${name}' then ${param} else ${name} end`;
+function field(name: string, param: string, key = name): string {
+  return `${name} = case when $7::jsonb ? '${key}' then ${param} else ${name} end`;
 }
 
 export const setStatement = updateStatement("set", {
@@ -12,5 +12,7 @@ export const setStatement = updateStatement("set", {
     ${field("spec", "$12::jsonb")},
     ${field("scope", "$13::text")},
     ${field("model", "$14::jsonb")},
+    ${field("execution_mode", "$16::text", "executionMode")},
+    ${field("permission_mode", "$17::text", "permissionMode")},
     next_at = case when state = 'on' then $15::timestamptz end`,
 });
