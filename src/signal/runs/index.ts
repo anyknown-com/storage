@@ -1,4 +1,5 @@
 export type { SignalExecutionMode, SignalPermissionMode } from "../signal";
+export { countSignalRuns, type SignalRunCounts } from "./count-signal-runs";
 export { finishSignalRun } from "./finish-signal-run";
 export { insertSignalRun } from "./insert-signal-run";
 export { readSignalRun } from "./read-signal-run";

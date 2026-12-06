@@ -3,6 +3,7 @@ import { expectSealed } from "../../seal/expect-sealed";
 import type { Store } from "../../store";
 import { applySignal } from "../apply-signal/apply-signal";
 import { addBus, addOrders, ann, bob, bus, database, orders } from "../apply-signal/fixture";
+import { countSignalRuns } from "./count-signal-runs";
 import { finishSignalRun } from "./finish-signal-run";
 import { insertSignalRun } from "./insert-signal-run";
 import { readSignalRun } from "./read-signal-run";
@@ -110,6 +111,30 @@ describe("signal runs", () => {
       first,
     ]);
     expect(await readSignalRuns(store, bob, bus, 10)).toEqual([]);
+  });
+
+  it("counts the runs of one signal by status inside the window", async () => {
+    const store = await signalStore();
+    const ended = ["ok", "quiet", "error", "timeout", "interrupted", "stopped"] as const;
+
+    await insertSignalRun(store, run(first));
+    await finishSignalRun(store, ann, first, { status: "ok" });
+    await store.query("update signal_runs set started_at = now() - interval '2 days'");
+
+    const since = new Date(Date.now() - 86_400_000);
+
+    for (const status of ended) {
+      const id = crypto.randomUUID();
+
+      await insertSignalRun(store, run(id));
+      await finishSignalRun(store, ann, id, { status });
+    }
+
+    await insertSignalRun(store, run(second));
+    await insertSignalRun(store, run(third, orders));
+
+    expect(await countSignalRuns(store, ann, bus, since)).toEqual({ total: 7, ok: 2, failed: 3 });
+    expect(await countSignalRuns(store, bob, bus, since)).toEqual({ total: 0, ok: 0, failed: 0 });
   });
 
   it("ends running runs that are not live as interrupted", async () => {
