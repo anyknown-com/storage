@@ -26,6 +26,7 @@ const file = "00000000-0000-0000-0000-0000000000f1";
 const memory = "00000000-0000-0000-0000-0000000000e1";
 const app = "00000000-0000-0000-0000-0000000000a1";
 const bobApp = "00000000-0000-0000-0000-0000000000a2";
+const subThread = "00000000-0000-0000-0000-0000000000b1";
 const texts = ["公車 at nine", "second line", "third line"];
 
 const key = (n: number, fill: number) => [
@@ -46,6 +47,20 @@ const seed = (id: string): [string, unknown[]][] => [
     [id, parent, child],
   ],
   [`update thread set item_id = $2 where person_id = $1 and seq = 1`, [id, parent]],
+  [
+    `insert into sub_thread (person_id, id, title, kind, revision) values ($1, $2, 'side', 'task', gen_random_uuid())`,
+    [id, subThread],
+  ],
+  [
+    `insert into sub_agent_run (person_id, id, parent_sub_thread_id, title, prompt, status)
+    values ($1, gen_random_uuid(), $2, 'r', 'p', 'done')`,
+    [id, subThread],
+  ],
+  [
+    `insert into thread (person_id, seq, id, kind, body, sub_thread_id)
+    values ($1, thread_next_seq($1), gen_random_uuid(), 'fire', '{}', $2)`,
+    [id, subThread],
+  ],
   [
     `insert into file (person_id, id, name, key, media_type, size, input_seq)
     values ($1, $2, 'n', $3, 'image/png', 10, 1)`,

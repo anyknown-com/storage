@@ -1,4 +1,6 @@
 export const movedTables = [
+  "sub_thread",
+  "sub_agent_run",
   "thread",
   "item",
   "thread_item",

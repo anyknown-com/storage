@@ -26,6 +26,8 @@ const freeSlugs = `(select coalesce(json_agg(case
   from jsonb_array_elements($2::jsonb) e)`;
 
 export const tableSql: Record<Exclude<CountedTable, "thread_item">, TableSql> = {
+  sub_thread: { table: "sub_thread", owned: ofPerson(), order: "created_at, id" },
+  sub_agent_run: { table: "sub_agent_run", owned: ofPerson(), order: "started_at, id" },
   thread: { table: "thread", owned: ofPerson(), order: "seq", rows: withoutItem },
   item: { table: "item", owned: ofPerson(), order: "id" },
   file: { table: "file", owned: ofPerson(), order: "id" },
