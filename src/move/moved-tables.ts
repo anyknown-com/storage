@@ -10,6 +10,7 @@ export const movedTables = [
   "setting",
   "statement",
   "signal",
+  "signal_runs",
   "workspace",
   "usage",
   "voice_use",

@@ -35,5 +35,8 @@ export const signalRows = `with asked as (
     update person set seq_floor = greatest(seq_floor,
       (select max(seq) from (select seq from named union all select seq from emptied) as gone))
     where id = $1
+  ),
+  runs as (
+    delete from signal_runs where person_id = $1 and signal_id = $2::uuid
   )
   delete from signal where person_id = $1 and id = $2::uuid`;

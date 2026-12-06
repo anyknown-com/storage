@@ -64,6 +64,11 @@ describe("purgeOne leaves no row that names the thing", () => {
     };
 
     await addSignal(query);
+    await query(
+      `insert into signal_runs (person_id, id, signal_id, execution_mode, status, trigger_cause)
+       values ($1, gen_random_uuid(), $2, 'sub_agent', 'ok', 'hook')`,
+      [ann, orders],
+    );
     await append(store, ann, "signal", { op: "add", signalId: orders, after });
     await ask(store, "新訂單要寄給誰？", { signal: orders, origin: { signal: orders } });
     await append(store, ann, "notice", { of: "connection", provider: "google", signals: [orders] });
@@ -71,6 +76,7 @@ describe("purgeOne leaves no row that names the thing", () => {
 
     expect(await removedBy(query, () => purgeOne(query, ann, "signal", orders))).toEqual([
       "signal",
+      "signal_runs",
       ...Array(4).fill("thread"),
     ]);
     expect(await holding(store, "新訂單")).toEqual([]);

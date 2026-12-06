@@ -91,6 +91,11 @@ const seed = (id: string): [string, unknown[]][] => [
     [id],
   ],
   [
+    `insert into signal_runs (person_id, id, signal_id, execution_mode, status, trigger_cause)
+    select $1, gen_random_uuid(), id, 'sub_agent', 'ok', 'time' from signal where person_id = $1`,
+    [id],
+  ],
+  [
     `insert into workspace (person_id, scope, revision) values ($1, 'main', gen_random_uuid())`,
     [id],
   ],
