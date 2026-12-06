@@ -91,6 +91,8 @@ export const threadBody = {
     "after.scope": "signalBody copies signal.scope",
     "after.model": "signalBody copies signal.model",
     "after.state": "signalBody copies signal.state",
+    "after.executionMode": "signalBody copies signal.execution_mode",
+    "after.permissionMode": "signalBody copies signal.permission_mode",
   },
   fire: {
     signalId: "readOpenFires, countHookFires, resumeStatement, updateStatement, purge signalRows",
@@ -107,6 +109,8 @@ export const threadBody = {
     fires: "resumeStatement writes the late count",
     outcome: "readSignals; resumeStatement writes 'late'",
     fireIds: "resumeStatement, readOpenFires, reportSignal",
+    signalRunId: "signal_runs.report_seq points back to the row",
+    subThreadId: "the sub-thread a sub_thread signal run ran in",
   },
   remind: { question: "purge signalRows and memoryRows" },
   notice: { signals: "purge signalRows" },

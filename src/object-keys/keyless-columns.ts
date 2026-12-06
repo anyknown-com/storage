@@ -19,6 +19,7 @@ export const keylessColumns = {
   "signal.running": "The run a signal started.",
   "signal.spec": "What a signal watches.",
   "signal.watch": "The state of a watch signal.",
+  "signal_runs.error": "Why a signal run failed.",
   "statement.patterns": "The command patterns a permission statement matches.",
   "statement.reading": "What a permission statement covers: kinds, groups and conditions.",
   "sub_thread.model": "The model a sub-thread runs with.",

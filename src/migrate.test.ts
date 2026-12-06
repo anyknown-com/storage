@@ -152,6 +152,7 @@ describe("migrate", () => {
       "0045_sub_thread",
       "0046_memory_cite_category",
       "0047_note",
+      "0048_signal_runs",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(await query("select name from migration order by name")).toEqual([
@@ -197,6 +198,7 @@ describe("migrate", () => {
       { name: "0045_sub_thread" },
       { name: "0046_memory_cite_category" },
       { name: "0047_note" },
+      { name: "0048_signal_runs" },
     ]);
   });
 
@@ -244,6 +246,7 @@ describe("migrate", () => {
       "0045_sub_thread",
       "0046_memory_cite_category",
       "0047_note",
+      "0048_signal_runs",
     ]);
     expect(await query("select indexdef from pg_indexes where indexname = 'thread_kind'")).toEqual([
       { indexdef: "CREATE INDEX thread_kind ON public.thread USING btree (person_id, kind, seq)" },
@@ -291,6 +294,7 @@ describe("migrate", () => {
       "0045_sub_thread",
       "0046_memory_cite_category",
       "0047_note",
+      "0048_signal_runs",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_action'"),
@@ -342,6 +346,7 @@ describe("migrate", () => {
       "0045_sub_thread",
       "0046_memory_cite_category",
       "0047_note",
+      "0048_signal_runs",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_memory_opened'"),
@@ -391,6 +396,7 @@ describe("migrate", () => {
       "0045_sub_thread",
       "0046_memory_cite_category",
       "0047_note",
+      "0048_signal_runs",
     ]);
     expect(
       await query<{ table_name: string }>(
@@ -444,6 +450,7 @@ describe("migrate", () => {
               "0045_sub_thread",
               "0046_memory_cite_category",
               "0047_note",
+              "0048_signal_runs",
             ].includes(name),
         ),
     );
@@ -474,6 +481,7 @@ describe("migrate", () => {
       "0045_sub_thread",
       "0046_memory_cite_category",
       "0047_note",
+      "0048_signal_runs",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(
@@ -540,6 +548,7 @@ describe("migrate", () => {
       "0045_sub_thread",
       "0046_memory_cite_category",
       "0047_note",
+      "0048_signal_runs",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(
@@ -953,7 +962,7 @@ describe("migrate", () => {
   it("0036 gives every scope that has a workspace a cloud environment row", async () => {
     const query = database();
 
-    await applyFirst(query, migrations.length - 12);
+    await applyFirst(query, migrations.length - 13);
     await query("insert into person (id, email) values ($1, 'ann@example.com')", [ann]);
     await query(
       "insert into workspace (person_id, scope, revision) values ($1, $2, gen_random_uuid())",
@@ -973,6 +982,7 @@ describe("migrate", () => {
       "0045_sub_thread",
       "0046_memory_cite_category",
       "0047_note",
+      "0048_signal_runs",
     ]);
     expect(await query("select person_id, scope, target, version from environment")).toEqual([
       { person_id: ann, scope: goal, target: "cloud", version: 1 },
@@ -982,7 +992,7 @@ describe("migrate", () => {
   it("0038 deletes the old permission rows and keeps the other rows", async () => {
     const query = database();
 
-    await applyFirst(query, migrations.length - 10);
+    await applyFirst(query, migrations.length - 11);
     await query("insert into person (id, email) values ($1, 'ann@example.com')", [ann]);
     await insertRow(query, ann, 1, row);
     await query("insert into thread (person_id, seq, id, kind, body) values ($1, 2, $2, $3, $4)", [
@@ -1003,6 +1013,7 @@ describe("migrate", () => {
       "0045_sub_thread",
       "0046_memory_cite_category",
       "0047_note",
+      "0048_signal_runs",
     ]);
     expect(await query("select seq::int as seq, kind from thread")).toEqual([
       { seq: 1, kind: "input" },
@@ -1179,5 +1190,84 @@ describe("migrate", () => {
       },
     ]);
     await expect(insertNote(ann, other, "public")).rejects.toThrow(/note_access_known/);
+  });
+
+  it("0048 adds signal modes with defaults, creates signal_runs with its checks and can run again", async () => {
+    const query = database();
+
+    await applyFirst(query, migrations.length - 1);
+    await query("insert into person (id, email) values ($1, 'ann@example.com')", [ann]);
+    await query(
+      `insert into signal (person_id, id, kind, title, summary, instruction, spec, scope, state, revision)
+       values ($1, $2, 'time', 'T', 'S', 'I', '{"kind":"time"}', 'none', 'on', gen_random_uuid())`,
+      [ann, goal],
+    );
+    expect(await migrate(query)).toEqual(["0048_signal_runs"]);
+    expect(await query("select execution_mode, permission_mode from signal")).toEqual([
+      { execution_mode: "sub_agent", permission_mode: "auto" },
+    ]);
+    await expect(
+      query("update signal set execution_mode = 'thread' where id = $1", [goal]),
+    ).rejects.toThrow(/signal_execution_mode_known/);
+    await expect(
+      query("update signal set permission_mode = 'never' where id = $1", [goal]),
+    ).rejects.toThrow(/signal_permission_mode_known/);
+
+    const insertRun = (id: string, signalId: string, fields = "", values = "") =>
+      query(
+        `insert into signal_runs (person_id, id, signal_id, execution_mode, status, trigger_cause${fields})
+         values ($1, $2, $3, 'sub_thread', 'running', 'time'${values})`,
+        [ann, id, signalId],
+      );
+
+    await insertRun(row, goal);
+    expect(
+      await query("select fire_count, actions, summary, error from signal_runs where id = $1", [
+        row,
+      ]),
+    ).toEqual([{ fire_count: 1, actions: 0, summary: null, error: null }]);
+    await expect(insertRun(other, child)).rejects.toThrow(/signal_runs_person_id_signal_id_fkey/);
+    await expect(insertRun(other, goal, ", fire_count", ", 0")).rejects.toThrow(
+      /signal_runs_fire_count_positive/,
+    );
+    await expect(insertRun(other, goal, ", actions", ", -1")).rejects.toThrow(
+      /signal_runs_actions_non_negative/,
+    );
+    await expect(
+      query(
+        `insert into signal_runs (person_id, id, signal_id, execution_mode, status, trigger_cause)
+         values ($1, $2, $3, 'sub_agent', 'done', 'time')`,
+        [ann, other, goal],
+      ),
+    ).rejects.toThrow(/signal_runs_status_known/);
+    await expect(
+      query(
+        `insert into signal_runs (person_id, id, signal_id, execution_mode, status, trigger_cause)
+         values ($1, $2, $3, 'sub_agent', 'ok', 'cron')`,
+        [ann, other, goal],
+      ),
+    ).rejects.toThrow(/signal_runs_trigger_cause_known/);
+
+    await query("delete from migration where name = '0048_signal_runs'");
+    expect(await migrate(query)).toEqual(["0048_signal_runs"]);
+
+    expect(
+      await query<{ indexdef: string }>(
+        "select indexdef from pg_indexes where indexname in ('signal_runs_by_signal', 'signal_runs_running') order by indexname",
+      ),
+    ).toEqual([
+      {
+        indexdef:
+          "CREATE INDEX signal_runs_by_signal ON public.signal_runs USING btree (person_id, signal_id, started_at DESC, id DESC)",
+      },
+      {
+        indexdef:
+          "CREATE INDEX signal_runs_running ON public.signal_runs USING btree (person_id, started_at DESC) WHERE (status = 'running'::text)",
+      },
+    ]);
+    expect(await query("select id from signal_runs")).toEqual([{ id: row }]);
+    await expect(
+      query("update signal set execution_mode = 'thread' where id = $1", [goal]),
+    ).rejects.toThrow(/signal_execution_mode_known/);
   });
 });

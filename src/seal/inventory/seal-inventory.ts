@@ -3,6 +3,7 @@ import { appTables } from "./app-tables";
 import { authTables } from "./auth-tables";
 import { noteTables } from "./note-tables";
 import { passTables } from "./pass-tables";
+import { signalRunTables } from "./signal-run-tables";
 import { subThreadTables } from "./sub-thread-tables";
 import { threadBody, threadBodyApart } from "./thread-body";
 
@@ -11,6 +12,7 @@ export const sealInventory = {
   ...authTables,
   ...noteTables,
   ...passTables,
+  ...signalRunTables,
   ...subThreadTables,
   connection: {
     person_id: "clear",
@@ -236,6 +238,8 @@ export const sealInventory = {
     created_at: "clear",
     updated_at: "clear",
     purge_pending: "clear",
+    execution_mode: "clear",
+    permission_mode: "clear",
   },
   statement: {
     person_id: "clear",

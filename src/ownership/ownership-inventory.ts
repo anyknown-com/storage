@@ -42,6 +42,7 @@ export const ownershipInventory = {
   session: [{ kind: "parent", column: "userId", table: "user", referencedColumn: "id" }],
   setting: [{ kind: "person-id", column: "person_id" }],
   signal: [{ kind: "person-id", column: "person_id" }],
+  signal_runs: [{ kind: "person-id", column: "person_id" }],
   statement: [{ kind: "person-id", column: "person_id" }],
   sub_agent_run: [{ kind: "person-id", column: "person_id" }],
   sub_thread: [{ kind: "person-id", column: "person_id" }],
