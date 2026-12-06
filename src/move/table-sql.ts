@@ -56,6 +56,8 @@ export const tableSql: Record<Exclude<CountedTable, "thread_item">, TableSql> = 
   thread_subscription: { table: "thread_subscription", owned: ofPerson(), order: "id" },
   history_archive: { table: "history_archive", owned: ofPerson(), order: "epoch, id" },
   history_member: { table: "history_member", owned: ofPerson(), order: "epoch, id, ordinal" },
+  note: { table: "note", owned: ofPerson(), order: "id" },
+  note_change: { table: "note_change", owned: ofPerson(), order: "note_id, id" },
   pass_item: { table: "pass_item", owned: ofPerson(), order: "id" },
   pass_value: { table: "pass_value", owned: ofPerson(), order: "item_id, field" },
   pass_grant: { table: "pass_grant", owned: ofPerson(), order: "id" },

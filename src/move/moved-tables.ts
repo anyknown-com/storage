@@ -23,6 +23,8 @@ export const movedTables = [
   "thread_subscription",
   "history_archive",
   "history_member",
+  "note",
+  "note_change",
 ] as const;
 
 export const movedPassTables = ["pass_item", "pass_value", "pass_grant", "pass_use"] as const;

@@ -27,6 +27,7 @@ const memory = "00000000-0000-0000-0000-0000000000e1";
 const app = "00000000-0000-0000-0000-0000000000a1";
 const bobApp = "00000000-0000-0000-0000-0000000000a2";
 const subThread = "00000000-0000-0000-0000-0000000000b1";
+const note = "00000000-0000-0000-0000-0000000000c2";
 const texts = ["公車 at nine", "second line", "third line"];
 
 const key = (n: number, fill: number) => [
@@ -124,6 +125,16 @@ const seed = (id: string): [string, unknown[]][] => [
     `insert into search_snapshot (person_id, key, to_seq, fingerprint, search_epoch, units, rows, size, state)
     values ($1, $2, 3, 'f', gen_random_uuid(), 3, 3, 9, 'live')`,
     [id, `${id}/search/s1`],
+  ],
+  [
+    `insert into note (person_id, id, title, preview, body, access, revision)
+    values ($1, $2, 't', 'p', 'b', 'write', gen_random_uuid())`,
+    [id, note],
+  ],
+  [
+    `insert into note_change (person_id, id, note_id, seq, title_before, body_before)
+    values ($1, gen_random_uuid(), $2, 1, 't0', 'b0')`,
+    [id, note],
   ],
 ];
 
