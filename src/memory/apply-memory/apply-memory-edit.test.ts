@@ -118,6 +118,34 @@ describe("applyMemory edits", () => {
     });
   });
 
+  it("sets cite and category and names only the fields it changed", async () => {
+    const store = await stored();
+
+    const off = await applyMemory(store, edit({ action: "set", rev: 3, cite: false }), {
+      id: crypto.randomUUID(),
+    });
+
+    expect(off?.memory).toMatchObject({ cite: false, category: null, read: "match", seq: 4 });
+    expect(off?.row.body).toMatchObject({ action: "set", fields: ["cite"] });
+
+    const filed = await applyMemory(
+      store,
+      edit({ action: "set", rev: 4, cite: true, category: "work-rule" }),
+      { id: crypto.randomUUID() },
+    );
+
+    expect(filed?.memory).toMatchObject({ cite: true, category: "work-rule", seq: 5 });
+    expect(filed?.row.body).toMatchObject({ fields: ["cite", "category"] });
+
+    const cleared = await applyMemory(store, edit({ action: "set", rev: 5, category: null }), {
+      id: crypto.randomUUID(),
+    });
+
+    expect(cleared?.memory).toMatchObject({ cite: true, category: null });
+    expect(cleared?.row.body).toMatchObject({ fields: ["category"] });
+    expect(await memory(store)).toEqual(cleared?.memory);
+  });
+
   it("grants always to a person set with its own row and the revision it saw", async () => {
     const store = await stored();
 

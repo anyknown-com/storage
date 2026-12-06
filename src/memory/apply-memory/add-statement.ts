@@ -7,9 +7,9 @@ import { withReplay } from "./with-replay";
 export const addStatement = withReplay(
   `added as (
     insert into memory (person_id, id, scope_id, read, title, "when", body, source, agreed,
-      always_seq, always_rev, scope_by, read_by, state, from_seq, seq)
+      always_seq, always_rev, scope_by, read_by, state, from_seq, seq, cite, category)
     select $1, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, 'live', $18,
-      thread_next_seq($1)
+      thread_next_seq($1), coalesce($20::boolean, true), $21
     where not exists (select 1 from known)
       and not exists (select from (${frozenSeqs}) as frozen where frozen.seq = $18)
     returning ${columns}
@@ -21,7 +21,7 @@ export const addStatement = withReplay(
   ),
   inserted as (
     insert into thread (person_id, seq, id, kind, item_id, run_id, model, body)
-    select $1, a.seq, $2, 'memory', a."scopeId", $3, $4, ${memoryBody("add", "a", "$20")}
+    select $1, a.seq, $2, 'memory', a."scopeId", $3, $4, ${memoryBody("add", "a", "$22")}
     from added as a
     returning ${rowColumns}
   )`,

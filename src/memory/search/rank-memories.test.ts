@@ -24,6 +24,8 @@ function memory(id: string, fields: Partial<SearchMemory> = {}): SearchMemory {
     agreed: false,
     scopeBy: "ai",
     readBy: "ai",
+    cite: true,
+    category: null,
     state: "live",
     replaces: null,
     replacedBy: null,

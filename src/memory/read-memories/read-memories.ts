@@ -1,6 +1,13 @@
 import type { StoredFile } from "../../file/file";
 import type { Store } from "../../store";
-import type { MemoryFileKind, MemoryLink, MemoryRead, MemoryState, MemoryWho } from "../memory";
+import type {
+  MemoryCategory,
+  MemoryFileKind,
+  MemoryLink,
+  MemoryRead,
+  MemoryState,
+  MemoryWho,
+} from "../memory";
 import { type JsonMemory, memoryOf } from "./memory-of";
 import { memorySelect } from "./memory-select";
 
@@ -27,6 +34,8 @@ export type Memory = {
   agreed: boolean;
   scopeBy: MemoryWho;
   readBy: MemoryWho;
+  cite: boolean;
+  category: MemoryCategory | null;
   state: MemoryState;
   replaces: string | null;
   replacedBy: string | null;
@@ -39,12 +48,25 @@ export type Memory = {
   stateAt: Date;
 };
 
-const select = `${memorySelect}
-  where m.person_id = $1 and m.state = 'live' and not m.purge_pending
+const live = `${memorySelect}
+  where m.person_id = $1 and m.state = 'live' and not m.purge_pending`;
+
+const select = `${live}
   order by m.created_at desc, m.id`;
 
-export async function readMemories(store: Store, personId: string): Promise<Memory[]> {
-  const rows = await store.query<JsonMemory>(select, [personId]);
+const cited = `${live} and m.cite
+  order by m.created_at desc, m.id`;
+
+async function memoriesOf(store: Store, personId: string, sql: string): Promise<Memory[]> {
+  const rows = await store.query<JsonMemory>(sql, [personId]);
 
   return Promise.all(rows.map((row) => memoryOf(store, personId, row, 300)));
+}
+
+export function readMemories(store: Store, personId: string): Promise<Memory[]> {
+  return memoriesOf(store, personId, select);
+}
+
+export function readCitedMemories(store: Store, personId: string): Promise<Memory[]> {
+  return memoriesOf(store, personId, cited);
 }

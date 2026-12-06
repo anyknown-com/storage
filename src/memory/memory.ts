@@ -6,6 +6,8 @@ export type MemoryWho = "person" | "ai";
 
 export type MemoryState = "live" | "replaced" | "deleted";
 
+export type MemoryCategory = "preference" | "work-rule" | "habit";
+
 export type MemoryFileKind = "reference" | "program";
 
 export type MemoryAction =
@@ -40,7 +42,7 @@ export type MemoryBody = {
   source: MemoryWho;
   agreed?: true;
   replaces?: { id: string; title: string };
-  fields?: ("scope" | "read")[];
+  fields?: ("scope" | "read" | "cite" | "category")[];
   attachment?: { kind: MemoryFileKind | "link"; name: string };
 };
 
@@ -58,6 +60,8 @@ export type StoredMemory = {
   alwaysRev: number | null;
   scopeBy: MemoryWho;
   readBy: MemoryWho;
+  cite: boolean;
+  category: MemoryCategory | null;
   state: MemoryState;
   replaces: string | null;
   replacedBy: string | null;
@@ -69,8 +73,17 @@ export type StoredMemory = {
 
 export type MemoryContent = Omit<
   StoredMemory,
-  "links" | "state" | "replaces" | "replacedBy" | "seq" | "createdAt" | "stateAt"
->;
+  | "links"
+  | "cite"
+  | "category"
+  | "state"
+  | "replaces"
+  | "replacedBy"
+  | "seq"
+  | "createdAt"
+  | "stateAt"
+> &
+  Partial<Pick<StoredMemory, "cite" | "category">>;
 
 export type MemoryFile = { fileId: string; kind: MemoryFileKind };
 
@@ -86,5 +99,5 @@ export type MemoryWrite = { memory: StoredMemory; row: ThreadRow };
 
 export const columns = `id, scope_id as "scopeId", read, title, "when", body, links, source, agreed,
   always_seq::int as "alwaysSeq", always_rev::int as "alwaysRev", scope_by as "scopeBy",
-  read_by as "readBy", state, replaces, replaced_by as "replacedBy", from_seq::int as "fromSeq",
-  seq::int as seq, created_at as "createdAt", state_at as "stateAt"`;
+  read_by as "readBy", cite, category, state, replaces, replaced_by as "replacedBy",
+  from_seq::int as "fromSeq", seq::int as seq, created_at as "createdAt", state_at as "stateAt"`;

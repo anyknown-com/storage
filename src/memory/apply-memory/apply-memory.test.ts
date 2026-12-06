@@ -169,6 +169,55 @@ describe("applyMemory", () => {
     expect((await memories(store)).map(({ id, state }) => [id, state])).toEqual([[bus, "live"]]);
   });
 
+  it("adds a memory cited and without a category unless the change names them", async () => {
+    const store = await database();
+
+    expect((await applyMemory(store, add, { id: added }))?.memory).toMatchObject({
+      cite: true,
+      category: null,
+    });
+
+    const own: MemoryChange = {
+      action: "add",
+      personId: ann,
+      by: "person",
+      memory: note(busBoth, {
+        source: "person",
+        scopeBy: "person",
+        readBy: "person",
+        cite: false,
+        category: "preference",
+      }),
+      files: [],
+    };
+
+    expect((await applyMemory(store, own, { id: again }))?.memory).toMatchObject({
+      id: busBoth,
+      source: "person",
+      cite: false,
+      category: "preference",
+    });
+  });
+
+  it("carries cite and category over to the new memory", async () => {
+    const store = await database();
+
+    await applyMemory(
+      store,
+      { ...add, memory: note(bus, { cite: false, category: "habit" }) },
+      {
+        id: added,
+      },
+    );
+
+    expect((await applyMemory(store, replace, { id: replaced }))?.memory).toMatchObject({
+      id: busBoth,
+      title: "306 和 307 都看",
+      cite: false,
+      category: "habit",
+    });
+  });
+
   it("refuses to replace a memory that is not live", async () => {
     const store = await database();
 

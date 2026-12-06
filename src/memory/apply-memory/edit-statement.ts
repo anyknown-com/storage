@@ -17,10 +17,14 @@ export async function editStatement(
           change.memoryId,
           change.rev ?? null,
           JSON.stringify(
-            (["scope", "read"] as const).filter((field) => change[field] !== undefined),
+            (["scope", "read", "cite", "category"] as const).filter(
+              (field) => change[field] !== undefined,
+            ),
           ),
           change.scope ?? null,
           change.read ?? null,
+          change.cite ?? null,
+          change.category ?? null,
         ],
       };
     case "delete":

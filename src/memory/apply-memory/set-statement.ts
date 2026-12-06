@@ -24,13 +24,15 @@ export const setStatement = withReplay(
         when $10::text = 'always' and $5::text = 'person' then (select seq from reserved) end,
       always_rev = case when $10::text is null then always_rev
         when $10::text = 'always' and $5::text = 'person' then seq end,
+      cite = case when $8::jsonb ? 'cite' then $11::boolean else cite end,
+      category = case when $8::jsonb ? 'category' then $12::text else category end,
       seq = (select seq from reserved)
     where person_id = $1 and id in (select id from target)
     returning ${columns}
   ),
   inserted as (
     insert into thread (person_id, seq, id, kind, item_id, run_id, model, body)
-    select $1, u.seq, $2, 'memory', u."scopeId", $3, $4, ${memoryBody("set", "u", "$11")}
+    select $1, u.seq, $2, 'memory', u."scopeId", $3, $4, ${memoryBody("set", "u", "$13")}
       || jsonb_build_object('fields', $8::jsonb)
     from updated as u
     returning ${rowColumns}

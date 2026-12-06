@@ -1,7 +1,7 @@
 const columns = `select m.id,
     case when i.id is null then null else jsonb_build_object('id', i.id, 'title', i.title) end as scope,
     m.read, m.title, m."when", m.body, m.source, m.agreed, m.scope_by as "scopeBy",
-    m.read_by as "readBy", m.state, m.replaces, m.replaced_by as "replacedBy",
+    m.read_by as "readBy", m.cite, m.category, m.state, m.replaces, m.replaced_by as "replacedBy",
     (select coalesce(jsonb_agg(a.attachment order by a.at), '[]') from (
         select mf.added_at as at, jsonb_build_object('kind', mf.kind, 'addedAt', mf.added_at,
           'file', jsonb_build_object('id', f.id, 'name', f.name, 'mediaType', f.media_type,

@@ -12,9 +12,9 @@ export const replaceStatement = withReplay(
   ),
   added as (
     insert into memory (person_id, id, scope_id, read, title, "when", body, links, source, agreed,
-      always_seq, always_rev, scope_by, read_by, state, replaces, from_seq, seq)
+      always_seq, always_rev, scope_by, read_by, state, replaces, from_seq, seq, cite, category)
     select $1, $6, $7, $8, $9, $10, $11, o.links, $12, $13, $14, $15, $16, $17, 'live', o.id, $18,
-      thread_next_seq($1)
+      thread_next_seq($1), o.cite, o.category
     from old as o
     where not exists (select from (${frozenSeqs}) as frozen where frozen.seq = $18)
     returning ${columns}

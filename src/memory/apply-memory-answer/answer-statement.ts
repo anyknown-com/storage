@@ -30,10 +30,10 @@ export function answerStatement(action: MemoryAnswerChange["action"]): string {
   ),
   added as (
     insert into memory (person_id, id, scope_id, read, title, "when", body, links, source, agreed,
-      always_seq, always_rev, scope_by, read_by, state, replaces, from_seq, seq)
+      always_seq, always_rev, scope_by, read_by, state, replaces, from_seq, seq, cite, category)
     select $1, c.id, c."scopeId", c.read, c.title, c."when", c.body, coalesce(t.links, '[]'::jsonb),
       c.source, c.read = 'always' and c.source = 'ai', p.answer_seq, p.rev, 'person', 'person',
-      'live', t.id, p.answer_seq, p.answer_seq + 1
+      'live', t.id, p.answer_seq, p.answer_seq + 1, coalesce(t.cite, true), t.category
     from proposal as p left join target as t on true
     cross join jsonb_to_record(p.memory) as c(
       id uuid, "scopeId" uuid, read text, title text, "when" text, body text, source text

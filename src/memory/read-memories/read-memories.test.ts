@@ -5,7 +5,7 @@ import { sealBody } from "../../thread/seal-body";
 import { readRows } from "../../thread/read-rows";
 import { applyMemory } from "../apply-memory/apply-memory";
 import { ann, bob, bus, busBoth, database, goal, note, prompt } from "../apply-memory/fixture";
-import { readMemories } from "./read-memories";
+import { readCitedMemories, readMemories } from "./read-memories";
 
 const link = {
   url: "https://github.com/a/b/blob/main/src/loop/dispatch.ts",
@@ -120,6 +120,39 @@ describe("readMemories", () => {
 
     expect(await readMemories(store, ann)).toEqual([]);
     expect(await readMemories(store, bob)).toEqual([]);
+  });
+
+  it("lists a memory not to cite with its category, and leaves it out of the cited memories", async () => {
+    const store = await stored();
+
+    await applyMemory(
+      store,
+      {
+        action: "add",
+        personId: ann,
+        by: "person",
+        memory: note(busBoth, { source: "person", category: "habit" }),
+        files: [],
+      },
+      { id: crypto.randomUUID() },
+    );
+
+    expect(await readCitedMemories(store, ann)).toMatchObject([
+      { id: busBoth, cite: true, category: "habit" },
+      { id: bus, cite: true, category: null },
+    ]);
+
+    await applyMemory(
+      store,
+      { action: "set", personId: ann, by: "person", memoryId: bus, cite: false },
+      { id: crypto.randomUUID() },
+    );
+
+    expect(await readMemories(store, ann)).toMatchObject([
+      { id: busBoth, cite: true },
+      { id: bus, cite: false, category: null },
+    ]);
+    expect((await readCitedMemories(store, ann)).map(({ id }) => id)).toEqual([busBoth]);
   });
 
   it("reads a SQL null when of a search memory as null", async () => {

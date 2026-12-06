@@ -150,6 +150,7 @@ describe("migrate", () => {
       "0043_orphan_seen",
       "0044_thread_run",
       "0045_sub_thread",
+      "0046_memory_cite_category",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(await query("select name from migration order by name")).toEqual([
@@ -193,6 +194,7 @@ describe("migrate", () => {
       { name: "0043_orphan_seen" },
       { name: "0044_thread_run" },
       { name: "0045_sub_thread" },
+      { name: "0046_memory_cite_category" },
     ]);
   });
 
@@ -238,6 +240,7 @@ describe("migrate", () => {
       "0043_orphan_seen",
       "0044_thread_run",
       "0045_sub_thread",
+      "0046_memory_cite_category",
     ]);
     expect(await query("select indexdef from pg_indexes where indexname = 'thread_kind'")).toEqual([
       { indexdef: "CREATE INDEX thread_kind ON public.thread USING btree (person_id, kind, seq)" },
@@ -283,6 +286,7 @@ describe("migrate", () => {
       "0043_orphan_seen",
       "0044_thread_run",
       "0045_sub_thread",
+      "0046_memory_cite_category",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_action'"),
@@ -332,6 +336,7 @@ describe("migrate", () => {
       "0043_orphan_seen",
       "0044_thread_run",
       "0045_sub_thread",
+      "0046_memory_cite_category",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_memory_opened'"),
@@ -379,6 +384,7 @@ describe("migrate", () => {
       "0043_orphan_seen",
       "0044_thread_run",
       "0045_sub_thread",
+      "0046_memory_cite_category",
     ]);
     expect(
       await query<{ table_name: string }>(
@@ -430,6 +436,7 @@ describe("migrate", () => {
               "0043_orphan_seen",
               "0044_thread_run",
               "0045_sub_thread",
+              "0046_memory_cite_category",
             ].includes(name),
         ),
     );
@@ -458,6 +465,7 @@ describe("migrate", () => {
       "0043_orphan_seen",
       "0044_thread_run",
       "0045_sub_thread",
+      "0046_memory_cite_category",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(
@@ -522,6 +530,7 @@ describe("migrate", () => {
       "0043_orphan_seen",
       "0044_thread_run",
       "0045_sub_thread",
+      "0046_memory_cite_category",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(
@@ -935,7 +944,7 @@ describe("migrate", () => {
   it("0036 gives every scope that has a workspace a cloud environment row", async () => {
     const query = database();
 
-    await applyFirst(query, migrations.length - 10);
+    await applyFirst(query, migrations.length - 11);
     await query("insert into person (id, email) values ($1, 'ann@example.com')", [ann]);
     await query(
       "insert into workspace (person_id, scope, revision) values ($1, $2, gen_random_uuid())",
@@ -953,6 +962,7 @@ describe("migrate", () => {
       "0043_orphan_seen",
       "0044_thread_run",
       "0045_sub_thread",
+      "0046_memory_cite_category",
     ]);
     expect(await query("select person_id, scope, target, version from environment")).toEqual([
       { person_id: ann, scope: goal, target: "cloud", version: 1 },
@@ -962,7 +972,7 @@ describe("migrate", () => {
   it("0038 deletes the old permission rows and keeps the other rows", async () => {
     const query = database();
 
-    await applyFirst(query, migrations.length - 8);
+    await applyFirst(query, migrations.length - 9);
     await query("insert into person (id, email) values ($1, 'ann@example.com')", [ann]);
     await insertRow(query, ann, 1, row);
     await query("insert into thread (person_id, seq, id, kind, body) values ($1, 2, $2, $3, $4)", [
@@ -981,6 +991,7 @@ describe("migrate", () => {
       "0043_orphan_seen",
       "0044_thread_run",
       "0045_sub_thread",
+      "0046_memory_cite_category",
     ]);
     expect(await query("select seq::int as seq, kind from thread")).toEqual([
       { seq: 1, kind: "input" },
@@ -1080,5 +1091,30 @@ describe("migrate", () => {
       { indexname: "thread_main_seq" },
       { indexname: "thread_sub_thread" },
     ]);
+  });
+
+  it("0046 adds memory.cite and memory.category and can run again", async () => {
+    const query = await withPeople();
+
+    const insertMemory = (id: string, category: string | null) =>
+      query(
+        `insert into memory (person_id, id, read, title, source, scope_by, read_by, state, seq, category)
+         values ($1, $2, 'search', 'Title', 'person', 'person', 'person', 'live', 1, $3)`,
+        [ann, id, category],
+      );
+
+    await insertRow(query, ann, 1, row);
+    await insertMemory(goal, null);
+    await insertMemory(child, "work-rule");
+    await expect(insertMemory(other, "other")).rejects.toThrow(/memory_category_known/);
+
+    await query("delete from migration where name = '0046_memory_cite_category'");
+    expect(await migrate(query)).toEqual(["0046_memory_cite_category"]);
+
+    expect(await query("select id, cite, category from memory order by id")).toEqual([
+      { id: goal, cite: true, category: null },
+      { id: child, cite: true, category: "work-rule" },
+    ]);
+    await expect(insertMemory(other, "other")).rejects.toThrow(/memory_category_known/);
   });
 });

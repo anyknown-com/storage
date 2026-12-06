@@ -4,11 +4,11 @@ import { searchMemorySelect } from "../read-memories/memory-select";
 import type { SearchMemories } from "./types";
 
 const live = `${searchMemorySelect}
-  where m.person_id = $1 and m.seq > $2 and m.state = 'live' and not m.purge_pending
+  where m.person_id = $1 and m.seq > $2 and m.state = 'live' and m.cite and not m.purge_pending
   order by m.created_at desc, m.id`;
 
 const gone = `select id from memory
-  where person_id = $1 and ((seq > $2 and state <> 'live') or purge_pending)`;
+  where person_id = $1 and ((seq > $2 and (state <> 'live' or not cite)) or purge_pending)`;
 
 export async function readSearchMemories(
   store: Store,

@@ -91,6 +91,7 @@ export type { MemoryEdit } from "./memory/apply-memory/memory-edit";
 export type {
   MemoryAction,
   MemoryBody,
+  MemoryCategory,
   MemoryChange,
   MemoryContent,
   MemoryFile,
@@ -104,6 +105,7 @@ export type {
   StoredMemory,
 } from "./memory/memory";
 export {
+  readCitedMemories,
   readMemories,
   type Memory,
   type MemoryAttachment,

@@ -18,6 +18,8 @@ async function statementOf(
         params: [
           ...(await contentParams(store, change.personId, change.memory)),
           JSON.stringify(change.files),
+          change.memory.cite ?? null,
+          change.memory.category ?? null,
         ],
       };
     case "replace":

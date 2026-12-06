@@ -91,6 +91,42 @@ describe("readSearchMemories", () => {
     expect((await readSearchMemories(store, ann, found.memories[0].rev)).gone).toEqual([other]);
   });
 
+  it("names a memory not to cite gone and returns it again once cited", async () => {
+    const store = await database();
+
+    for (const id of [bus, busBoth])
+      await applied(store, { action: "add", personId: ann, by: "ai", memory: note(id), files: [] });
+
+    const before = await readSearchMemories(store, ann, 0);
+
+    await applied(store, {
+      action: "set",
+      personId: ann,
+      by: "person",
+      memoryId: bus,
+      cite: false,
+    });
+
+    const off = await readSearchMemories(store, ann, 0);
+
+    expect(off.memories.map(({ id }) => id)).toEqual([busBoth]);
+    expect(off.gone).toEqual([bus]);
+
+    const since = Math.max(...before.memories.map(({ rev }) => rev));
+
+    expect(await readSearchMemories(store, ann, since)).toMatchObject({
+      memories: [],
+      gone: [bus],
+    });
+
+    await applied(store, { action: "set", personId: ann, by: "person", memoryId: bus, cite: true });
+
+    expect(await readSearchMemories(store, ann, since)).toMatchObject({
+      memories: [{ id: bus, cite: true }],
+      gone: [],
+    });
+  });
+
   it("reads 200 memories over 20,000 thread rows with two statements, in the readMemories order, without uses", async () => {
     const store = await database();
     const sealed = await store.vault.seal(ann, "通勤路線");

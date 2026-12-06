@@ -125,6 +125,8 @@ export const sealInventory = {
     created_at: "clear",
     state_at: "clear",
     purge_pending: "clear",
+    cite: "clear",
+    category: "clear",
   },
   memory_file: {
     person_id: "clear",
