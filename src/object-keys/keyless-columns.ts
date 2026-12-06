@@ -21,5 +21,6 @@ export const keylessColumns = {
   "signal.watch": "The state of a watch signal.",
   "statement.patterns": "The command patterns a permission statement matches.",
   "statement.reading": "What a permission statement covers: kinds, groups and conditions.",
+  "sub_thread.model": "The model a sub-thread runs with.",
   "thread_subscription.filter": "The events a thread subscription matches.",
 } as const;

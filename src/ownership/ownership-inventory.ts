@@ -41,6 +41,8 @@ export const ownershipInventory = {
   setting: [{ kind: "person-id", column: "person_id" }],
   signal: [{ kind: "person-id", column: "person_id" }],
   statement: [{ kind: "person-id", column: "person_id" }],
+  sub_agent_run: [{ kind: "person-id", column: "person_id" }],
+  sub_thread: [{ kind: "person-id", column: "person_id" }],
   thread: [{ kind: "person-id", column: "person_id" }],
   thread_subscription: [{ kind: "person-id", column: "person_id" }],
   // Match the person ID as text so the shared 'platform' row is left intact.

@@ -2,12 +2,14 @@ import type { TableSeal } from "../types";
 import { appTables } from "./app-tables";
 import { authTables } from "./auth-tables";
 import { passTables } from "./pass-tables";
+import { subThreadTables } from "./sub-thread-tables";
 import { threadBody, threadBodyApart } from "./thread-body";
 
 export const sealInventory = {
   ...appTables,
   ...authTables,
   ...passTables,
+  ...subThreadTables,
   connection: {
     person_id: "clear",
     provider: "clear",
@@ -250,6 +252,7 @@ export const sealInventory = {
     model: "clear",
     body: { walkBy: "kind", walks: threadBody, apart: threadBodyApart },
     created_at: "clear",
+    sub_thread_id: "clear",
   },
   thread_subscription: {
     person_id: "clear",
