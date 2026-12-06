@@ -23,6 +23,7 @@ export const passTables = {
     name_key: "sealed-elsewhere",
     created_at: "clear",
     used_at: "clear",
+    ai_login_policy: "clear",
   },
   pass_use: {
     person_id: "clear",
