@@ -9,6 +9,7 @@ const browse = `select ${headerColumns} from history_archive
   where person_id = $1 and epoch = $2 and line is not null and ${live}
     and ($3::bigint is null or at_ms >= $3) and ($4::bigint is null or at_ms < $4)
     and ($5::bigint is null or (at_ms, id) < ($5, $6::text))
+    and starts_with(id, $8::text) and ($8::text <> '' or not starts_with(id, 'sub:'))
   order by at_ms desc, id desc limit $7`;
 
 const exact = `select ${headerColumns} from history_archive
@@ -43,20 +44,28 @@ function boundsOf(date?: DateBounds): [number | null, number | null] {
   return [date.fromMs, date.toMs];
 }
 
-async function openHeader(store: Store, personId: string, header: Header): Promise<Header> {
-  if (header.line === null) return header;
+async function openHeader(
+  store: Store,
+  personId: string,
+  header: Header,
+  archivePrefix: string,
+): Promise<Header> {
+  const id = header.id.slice(archivePrefix.length);
 
-  return { ...header, line: await store.vault.open(personId, header.line as string) };
+  if (header.line === null) return { ...header, id };
+
+  return { ...header, id, line: await store.vault.open(personId, header.line as string) };
 }
 
-const openHeaders = (store: Store, personId: string, headers: Header[]) =>
-  Promise.all(headers.map((header) => openHeader(store, personId, header)));
+const openHeaders = (store: Store, personId: string, headers: Header[], archivePrefix: string) =>
+  Promise.all(headers.map((header) => openHeader(store, personId, header, archivePrefix)));
 
 export async function browseHeaders(
   store: Store,
   personId: string,
   epoch: number,
   { date, before, limit }: Browse,
+  archivePrefix = "",
 ): Promise<Page<Header>> {
   const [fromMs, toMs] = boundsOf(date);
 
@@ -66,13 +75,14 @@ export async function browseHeaders(
     fromMs,
     toMs,
     before?.atMs ?? null,
-    before?.id ?? null,
+    before ? archivePrefix + before.id : null,
     limit + 1,
+    archivePrefix,
   ]);
 
   const page = pageOf(rows, limit);
 
-  return { ...page, items: await openHeaders(store, personId, page.items) };
+  return { ...page, items: await openHeaders(store, personId, page.items, archivePrefix) };
 }
 
 export async function resolveHeader(
@@ -80,15 +90,19 @@ export async function resolveHeader(
   personId: string,
   epoch: number,
   id: string,
+  archivePrefix = "",
 ): Promise<Header | null> {
-  const [match] = await store.query<Header>(exact, [personId, epoch, id]);
+  const scoped = archivePrefix + id;
+  const [match] = await store.query<Header>(exact, [personId, epoch, scoped]);
 
-  if (match !== undefined) return openHeader(store, personId, match);
+  if (match !== undefined) return openHeader(store, personId, match, archivePrefix);
   if (!prefixed.test(id)) return null;
 
-  const candidates = await store.query<Header>(prefix, [personId, epoch, `${literal(id)}%`]);
+  const candidates = await store.query<Header>(prefix, [personId, epoch, `${literal(scoped)}%`]);
 
-  return candidates.length === 1 ? openHeader(store, personId, candidates[0]!) : null;
+  return candidates.length === 1
+    ? openHeader(store, personId, candidates[0]!, archivePrefix)
+    : null;
 }
 
 export async function memberPage(
@@ -98,8 +112,15 @@ export async function memberPage(
   id: string,
   beforeOrdinal: number | null,
   limit: number,
+  archivePrefix = "",
 ): Promise<Page<Member>> {
-  const rows = await store.query<Member>(members, [personId, epoch, id, beforeOrdinal, limit + 1]);
+  const rows = await store.query<Member>(members, [
+    personId,
+    epoch,
+    archivePrefix + id,
+    beforeOrdinal,
+    limit + 1,
+  ]);
 
   const page = pageOf(rows, limit);
 

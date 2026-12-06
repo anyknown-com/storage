@@ -2,13 +2,15 @@ import { inTransaction } from "../move/in-transaction";
 import type { Json } from "../seal";
 import { writeSetting } from "../setting/write-setting";
 import type { Store } from "../store";
-import type { ArchiveDelta } from "./types";
+import type { ArchiveDelta, HistoryScope } from "./types";
 
 export const viewCapBytes = 96 * 1024;
 
+export const mainHistoryScope: HistoryScope = { settingName: "view:main", archivePrefix: "" };
+
 export class ViewTooLargeError extends Error {
-  constructor(bytes: number) {
-    super(`view:main is ${bytes} bytes of JSON, over the ${viewCapBytes} byte cap`);
+  constructor(bytes: number, name: string) {
+    super(`${name} is ${bytes} bytes of JSON, over the ${viewCapBytes} byte cap`);
     this.name = "ViewTooLargeError";
   }
 }
@@ -52,10 +54,11 @@ export async function commitHistory(
   baseVersion: number,
   nextView: Json,
   deltas: ArchiveDelta[],
+  { settingName, archivePrefix }: HistoryScope = mainHistoryScope,
 ): Promise<boolean> {
   const bytes = bytesOf(nextView);
 
-  if (bytes > viewCapBytes) throw new ViewTooLargeError(bytes);
+  if (bytes > viewCapBytes) throw new ViewTooLargeError(bytes, settingName);
 
   const lines = await Promise.all(deltas.map(({ line }) => sealLine(store, personId, line)));
 
@@ -69,7 +72,7 @@ export async function commitHistory(
 
     const view = await writeSetting(store, {
       personId,
-      name: "view:main",
+      name: settingName,
       base: baseVersion,
       value: nextView,
     });
@@ -78,7 +81,13 @@ export async function commitHistory(
 
     if (deltas.length === 0) return true;
 
-    const rows = JSON.stringify(deltas.map((delta, index) => ({ ...delta, line: lines[index] })));
+    const rows = JSON.stringify(
+      deltas.map((delta, index) => ({
+        ...delta,
+        id: archivePrefix + delta.id,
+        line: lines[index],
+      })),
+    );
 
     await store.query(upsertHeaders, [personId, expectedEpoch, rows]);
     await store.query(appendMembers, [personId, expectedEpoch, rows]);

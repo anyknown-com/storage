@@ -13,3 +13,5 @@ export type DateBounds = { fromMs: number; toMs: number };
 export type Browse = { date?: DateBounds; before?: HeaderCursor; limit: number };
 
 export type ArchiveDelta = Header & { members: string[] };
+
+export type HistoryScope = { settingName: string; archivePrefix: string };

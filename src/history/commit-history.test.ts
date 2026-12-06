@@ -8,8 +8,9 @@ import { testStore } from "../seal/test-store";
 import { readSetting } from "../setting/read-setting";
 import { writeSetting } from "../setting/write-setting";
 import type { Store } from "../store";
+import { clearViews } from "./clear-views";
 import { commitHistory, viewCapBytes, ViewTooLargeError } from "./commit-history";
-import { memberPage, resolveHeader } from "./read-history";
+import { browseHeaders, memberPage, resolveHeader } from "./read-history";
 import type { ArchiveDelta } from "./types";
 
 const ann = "00000000-0000-0000-0000-000000000001";
@@ -333,6 +334,50 @@ describe("commitHistory", () => {
       commitHistory(store, ann, 0, 1, wide, [delta("c-1", 1000, ["e-1"])]),
     ).rejects.toThrow(ViewTooLargeError);
     expect(await counts(store)).toEqual({ headers: 0, members: 0 });
+    expect(await readSetting(store, ann, "view:main")).toEqual({
+      version: 1,
+      value: { through: 0 },
+    });
+  });
+
+  it("a sub-thread commit keeps its own view and prefixed archives out of the main browse", async () => {
+    const store = await database();
+    const scope = { settingName: "view:sub:s1", archivePrefix: "sub:s1:" };
+
+    await startView(store);
+
+    expect(
+      await commitHistory(store, ann, 0, 0, { through: 3 }, [delta("c-1", 1000, ["e-1"])], scope),
+    ).toBe(true);
+    expect(await store.query("select id from history_archive")).toEqual([{ id: "sub:s1:c-1" }]);
+    expect(await readSetting(store, ann, "view:sub:s1")).toEqual({
+      version: 1,
+      value: { through: 3 },
+    });
+    expect(await readSetting(store, ann, "view:main")).toEqual({
+      version: 1,
+      value: { through: 0 },
+    });
+    expect(await browseHeaders(store, ann, 0, { limit: 5 })).toEqual({ items: [], more: false });
+    expect((await browseHeaders(store, ann, 0, { limit: 5 }, "sub:s1:")).items).toEqual([
+      { id: "c-1", atMs: 1000, kind: "keep", line: { text: "c-1" } },
+    ]);
+    expect((await resolveHeader(store, ann, 0, "c-1", "sub:s1:"))?.id).toBe("c-1");
+    expect((await resolveHeader(store, ann, 0, "sub:s1:c-1"))?.id).toBe("sub:s1:c-1");
+    expect((await memberPage(store, ann, 0, "c-1", null, 5, "sub:s1:")).items).toEqual([
+      { ordinal: 0, entryId: "e-1" },
+    ]);
+  });
+
+  it("clearViews deletes only the named settings", async () => {
+    const store = await database();
+
+    await startView(store);
+    await writeSetting(store, { personId: ann, name: "view:sub:s1", base: 0, value: {} });
+
+    await clearViews(store, ann, ["view:sub:s1", "view:ledger:sub:s1"]);
+
+    expect(await readSetting(store, ann, "view:sub:s1")).toBeUndefined();
     expect(await readSetting(store, ann, "view:main")).toEqual({
       version: 1,
       value: { through: 0 },
