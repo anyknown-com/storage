@@ -144,7 +144,7 @@ export type {
 export { updatePassItem } from "./pass/item/update-pass-item";
 export { approvePassUse } from "./pass/use/approve-pass-use";
 export { claimPassUse } from "./pass/use/claim-pass-use";
-export { endPassUse } from "./pass/use/end-pass-use";
+export { endPassUse, failPassUse } from "./pass/use/end-pass-use";
 export { proposePassUse } from "./pass/use/propose-pass-use";
 export { readPassUse } from "./pass/use/read-pass-use";
 export { recipientOf } from "./pass/use/recipient-of";
