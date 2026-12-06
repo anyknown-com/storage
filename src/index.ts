@@ -266,6 +266,8 @@ export type {
 export { writeSetting } from "./setting/write-setting";
 export * from "./statement";
 export type { Store, Vault } from "./store";
+export * from "./sub-agent";
+export * from "./sub-thread";
 export * from "./subscription";
 export { readSweepCursor, readSweepStartedAt, saveSweepCursor } from "./sweep-state";
 export { appendAnswer } from "./thread/append-answer";

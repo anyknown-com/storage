@@ -27,7 +27,7 @@ const chunkedBodyOf = (swapped: string) => `coalesce((
 const columnsOf = (
   body: string,
 ) => `person_id as "personId", seq::int as seq, id, kind, item_id as "itemId",
-  run_id as "runId", model, ${body} as body, created_at as "createdAt"`;
+  sub_thread_id as "subThreadId", run_id as "runId", model, ${body} as body, created_at as "createdAt"`;
 
 export const chunkedColumns = columnsOf(chunkedBodyOf("long.parts > 1"));
 
@@ -41,7 +41,7 @@ export const pagedColumns = (bytes: string) =>
 
 // keeps rows in order while the running sum of their selected bodies is at most the page bytes, and always the first
 export const pageOf = (rows: string, order: string, bytes: string) => `select "personId", seq, id,
-    kind, "itemId", "runId", model, body, "createdAt"
+    kind, "itemId", "subThreadId", "runId", model, body, "createdAt"
   from (
     select *, sum(octet_length(body::text)) over (order by ${order}) as reach,
       row_number() over (order by ${order}) as n

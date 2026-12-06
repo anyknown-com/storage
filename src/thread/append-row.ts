@@ -28,8 +28,8 @@ const insert = `with open as (
     from listed
   ),
   inserted as (
-    insert into thread (person_id, seq, id, kind, item_id, run_id, model, body)
-    select $1, thread_next_seq($1), $2, $3, $4, $5,
+    insert into thread (person_id, seq, id, kind, item_id, sub_thread_id, run_id, model, body)
+    select $1, thread_next_seq($1), $2, $3, $4, $10::uuid, $5,
       $6, case when cardinality($8::uuid[]) = 0 then $7::jsonb
         else $7::jsonb || jsonb_build_object('files', (select files from refs)) end
     where (select ok from allowed) and (select ok from open)
@@ -40,6 +40,10 @@ const insert = `with open as (
   attached as (
     update file set input_seq = inserted.seq from inserted
     where file.person_id = $1 and file.id = any($8::uuid[])
+  ),
+  touched as (
+    update sub_thread set last_seq = inserted.seq, updated_at = now() from inserted
+    where sub_thread.person_id = $1 and sub_thread.id = $10
   )
   select r.*, o.ok as open, $9::text is null or exists (select from intent) as consumed
   from open as o left join (
@@ -76,6 +80,9 @@ export async function appendRow(
   row: NewThreadRow & { consumes?: string },
   fileIds: string[] = [],
 ): Promise<ThreadRow | "unknown-file" | "intent-gone" | "deleting"> {
+  if (row.itemId && row.subThreadId)
+    throw new Error(`thread row ${row.id} has both an item and a sub-thread`);
+
   const params = [
     row.personId,
     row.id,
@@ -86,6 +93,7 @@ export async function appendRow(
     JSON.stringify(await sealBody(store, row.personId, row.kind, row.body)),
     fileIds,
     row.consumes ?? null,
+    row.subThreadId ?? null,
   ];
 
   const [{ open, consumed, ...stored }] = await store.query<Stored>(insert, params);

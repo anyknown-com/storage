@@ -9,6 +9,7 @@ const row = (seq: number, text: string): ThreadRow => ({
   id: crypto.randomUUID(),
   kind: "response",
   itemId: null,
+  subThreadId: null,
   runId: null,
   model: null,
   body: { text },

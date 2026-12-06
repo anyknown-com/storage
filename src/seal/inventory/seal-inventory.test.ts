@@ -50,7 +50,13 @@ describe("seal inventory coverage", () => {
     );
 
     expect(misplaced).toEqual([]);
-    expect(Object.keys(sealInventory.thread.body.apart)).toEqual(["input", "response", "result"]);
+    expect(Object.keys(sealInventory.thread.body.apart)).toEqual([
+      "input",
+      "response",
+      "result",
+      "sub-thread-summary",
+      "sub-agent-result",
+    ]);
   });
 
   it("reports a new column without a declaration", async () => {

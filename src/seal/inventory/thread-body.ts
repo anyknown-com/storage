@@ -126,6 +126,14 @@ export const threadBody = {
     shared: "shareVersion writes it",
     by: "createApp, publishVersion, shareVersion, restoreVersion write it",
   },
+  "sub-thread-summary": {
+    subThreadId: "the sub-thread whose summary the row holds",
+    closed: "whether the sub-thread was archived with the summary",
+  },
+  "sub-agent-result": {
+    subAgentRunId: "sub_agent_run.result_seq points back to the row",
+    status: "the sub_agent_run.status the run ended with",
+  },
 } as const satisfies Record<string, StructuralPaths>;
 
 const chunked = { text: "readSearchTexts reads it one chunk at a time" };
@@ -137,4 +145,6 @@ export const threadBodyApart = {
   input: chunked,
   response: thought,
   result: thought,
+  "sub-thread-summary": chunked,
+  "sub-agent-result": chunked,
 } as const satisfies Record<string, StructuralPaths>;

@@ -22,7 +22,9 @@ export type ThreadKind =
   | "notice"
   | "resume"
   | "takedown"
-  | "purge";
+  | "purge"
+  | "sub-thread-summary"
+  | "sub-agent-result";
 
 export type ThreadRow = {
   personId: string;
@@ -30,6 +32,7 @@ export type ThreadRow = {
   id: string;
   kind: ThreadKind;
   itemId: string | null;
+  subThreadId: string | null;
   runId: string | null;
   model: string | null;
   body: unknown;
@@ -37,7 +40,7 @@ export type ThreadRow = {
 };
 
 export type NewThreadRow = Pick<ThreadRow, "personId" | "id" | "kind" | "body"> &
-  Partial<Pick<ThreadRow, "itemId" | "runId" | "model">>;
+  Partial<Pick<ThreadRow, "itemId" | "subThreadId" | "runId" | "model">>;
 
 export const columns = `person_id as "personId", seq::int as seq, id, kind, item_id as "itemId",
-  run_id as "runId", model, body, created_at as "createdAt"`;
+  sub_thread_id as "subThreadId", run_id as "runId", model, body, created_at as "createdAt"`;
