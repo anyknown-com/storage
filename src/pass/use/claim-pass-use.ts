@@ -12,11 +12,12 @@ export async function claimPassUse(
   personId: string,
   goalId: string,
   actionId: string,
+  path: "dispatch" | "fill" = "dispatch",
 ): Promise<PassUseClaim | PassUseRefusal> {
   const covering = await coveringGrantsOf(store, personId, goalId, actionId);
 
   const rows = await store
-    .query<ClaimRow>(claimStatement, [personId, goalId, actionId, covering])
+    .query<ClaimRow>(claimStatement, [personId, goalId, actionId, covering, path])
     .catch((error: unknown) => {
       if (personClosed(error)) return null;
 

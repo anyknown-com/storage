@@ -1,4 +1,4 @@
-import type { SealedBytes } from "../item/types";
+import type { PassLoginPolicy, SealedBytes } from "../item/types";
 
 export type PassUseKind = "auth" | "provision" | "fill";
 
@@ -48,6 +48,7 @@ export type ClaimRow = PassUse & {
   priorState: PassUseState;
   role: "item" | "with" | null;
   claimedRevision: number;
+  aiLoginPolicy: PassLoginPolicy;
   cardKeyId: string;
   cardIv: Uint8Array;
   card: Uint8Array;

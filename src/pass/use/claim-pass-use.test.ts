@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Store } from "../../store";
 import { insertPassGrant } from "../grant/insert-pass-grant";
 import { markGrantUnresolved } from "../grant/mark-grant-unresolved";
 import { approvePassUse } from "./approve-pass-use";
@@ -27,6 +28,20 @@ const siteClaimed = {
   card: { keyId: "k1", iv: bytes(1), sealed: bytes(2) },
   value: { keyId: "k2", iv: bytes(5), sealed: bytes(6) },
 };
+
+const fillUse: PassUseProposal = {
+  ...authUse,
+  actionId: "00000000-0000-0000-0000-0000000000e3",
+  kind: "fill",
+  arguments: { origin: "https://example.com", tabId: "tab-1" },
+};
+
+const setPolicy = ({ query }: Store, policy: string) =>
+  query("update pass_item set ai_login_policy = $3 where person_id = $1 and id = $2", [
+    ann,
+    site,
+    policy,
+  ]);
 
 const keyOf = (use: PassUseProposal) => ({
   personId: use.personId,
@@ -150,5 +165,44 @@ describe("claimPassUse", () => {
 
     expect(await claimPassUse(store, ann, goal, authUse.actionId)).toEqual({ refused: "closed" });
     expect((await readPassUse(store, ann, authUse.actionId))?.state).toBe("approved");
+  });
+
+  it("claims a fill only on the fill path and never for a self_only item", async () => {
+    const store = await database();
+
+    await proposePassUse(store, fillUse);
+    await approvePassUse(store.query, ann, fillUse.actionId);
+
+    expect(await claimPassUse(store, ann, goal, fillUse.actionId, "fill")).toEqual({
+      refused: "not-approved",
+    });
+
+    await setPolicy(store, "ask");
+
+    expect(await claimPassUse(store, ann, goal, fillUse.actionId)).toEqual({
+      refused: "not-approved",
+    });
+    expect(await claimPassUse(store, ann, goal, fillUse.actionId, "fill")).toMatchObject({
+      use: { state: "sending", arguments: fillUse.arguments },
+      item: siteClaimed,
+    });
+  });
+
+  it("claims a proposed fill by a grant only for an auto_fill item", async () => {
+    const store = await database();
+
+    await setPolicy(store, "ask");
+    await proposePassUse(store, fillUse);
+    await insertPassGrant(store, keyOf(fillUse));
+
+    expect(await claimPassUse(store, ann, goal, fillUse.actionId, "fill")).toEqual({
+      refused: "not-approved",
+    });
+
+    await setPolicy(store, "auto_fill");
+
+    expect(await claimPassUse(store, ann, goal, fillUse.actionId, "fill")).toMatchObject({
+      item: siteClaimed,
+    });
   });
 });

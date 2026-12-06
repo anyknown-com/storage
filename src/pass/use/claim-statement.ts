@@ -1,7 +1,8 @@
 import { useColumns } from "./use-columns";
 
 const lockedItem = (role: string, itemId: string, field: string) => `select '${role}' as role,
-    i.revision as "claimedRevision", i.key_id as "cardKeyId", i.iv as "cardIv", i.card,
+    i.revision as "claimedRevision", i.ai_login_policy as "aiLoginPolicy",
+    i.key_id as "cardKeyId", i.iv as "cardIv", i.card,
     v.key_id as "valueKeyId", v.iv as "valueIv", v.sealed
   from used as u
   join pass_item as i on i.person_id = u.person_id and i.id = u.${itemId}
@@ -23,12 +24,16 @@ export const claimStatement = `with open as (select pass_person_open($1)),
   ),
   verdict as (
     select u.state, case
+      when (u.kind = 'fill') <> ($5 = 'fill') then 'not-approved'
       when u.state not in ('proposed', 'approved') then 'not-open'
       when (select "claimedRevision" from item) is distinct from u.revision
         or (u.kind = 'provision'
           and (select "claimedRevision" from with_item) is distinct from u.with_revision)
         then 'stale'
-      when u.state = 'approved' or exists (select 1 from covering where not unresolved) then null
+      when u.kind = 'fill' and (select "aiLoginPolicy" from item) = 'self_only' then 'not-approved'
+      when u.state = 'approved' then null
+      when exists (select 1 from covering where not unresolved)
+        and (u.kind <> 'fill' or (select "aiLoginPolicy" from item) = 'auto_fill') then null
       else 'not-approved' end as refused
     from used as u
   ),

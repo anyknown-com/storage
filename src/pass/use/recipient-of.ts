@@ -12,6 +12,8 @@ export function recipientOf(use: {
       ? { method: args.method, url: args.url, headers: args.headers ?? {} }
       : null;
 
+  if (use.kind === "fill") return { origin: args.origin };
+
   if (!use.with) return null;
 
   return {
