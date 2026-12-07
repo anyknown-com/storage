@@ -19,5 +19,6 @@ export { readLostIds } from "./read-lost-ids";
 export { readSentFiles } from "./read-sent-files";
 export { readUnreportedLost } from "./read-unreported-lost";
 export { readUnsentBefore } from "./read-unsent-before";
+export { renameFile } from "./rename-file";
 export { scrubFile } from "./scrub-file";
 export { upsertPurged } from "./upsert-purged";
