@@ -1,4 +1,5 @@
 export type { DevicePlatform, DeviceRow, StoredDevice } from "./device";
+export { deviceSecretMatches } from "./device-secret-matches";
 export { insertDevice } from "./insert-device";
 export { matchDevice } from "./match-device";
 export { readDevice } from "./read-device";
