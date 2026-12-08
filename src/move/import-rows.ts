@@ -10,9 +10,12 @@ const lock = `select importing from person where id = $1 for update`;
 
 async function whileImporting<Result>(query: Query, personId: string, run: () => Promise<Result>) {
   return inTransaction(query, async () => {
-    const [person] = await query<{ importing: boolean }>(lock, [personId]);
+    const [{ importing }] = await query<{ importing: boolean | null }>(
+      `select move_person_importing($1) as importing`,
+      [personId],
+    );
 
-    if (!person?.importing) throw new NotImportingError(personId);
+    if (!importing) throw new NotImportingError(personId);
 
     return run();
   });
