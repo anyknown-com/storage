@@ -46,4 +46,19 @@ describe("readUnsentBefore", () => {
     ]);
     expect(await readUnsentBefore(query, cutoff, 1)).toEqual([{ personId: ann, id: oldest }]);
   });
+
+  it("skips the files of a person taking an import until the import ends", async () => {
+    const { query, store } = await database();
+    const [id] = ids;
+
+    await storeFile(store, newFile(id));
+    await aged(query, id, "2026-11-17T00:00:00Z");
+    await query("update person set importing = true where id = $1", [ann]);
+
+    expect(await readUnsentBefore(query, cutoff, 10)).toEqual([]);
+
+    await query("update person set importing = false where id = $1", [ann]);
+
+    expect(await readUnsentBefore(query, cutoff, 10)).toEqual([{ personId: ann, id }]);
+  });
 });

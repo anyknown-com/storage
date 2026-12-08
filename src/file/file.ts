@@ -35,4 +35,5 @@ export const scrubbed = `name = null, key = null, media_type = null, size = null
 export const unsentBefore = `f.input_seq is null and not f.purge_pending and f.lost_at is null
     and f.created_at < $1
     and not exists (select from memory_file as m where m.person_id = f.person_id and m.file_id = f.id)
-    and not exists (select from person as p where p.id = f.person_id and p.deleting_at is not null)`;
+    and not exists (select from person as p
+      where p.id = f.person_id and (p.deleting_at is not null or p.importing))`;
