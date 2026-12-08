@@ -3,7 +3,6 @@ import { insertDataKey } from "../person-key/insert-data-key";
 import type { Query } from "../query";
 import { HasDataError } from "./errors";
 import type { StoredRow } from "./export-rows";
-import { hasPersonData } from "./has-person-data";
 import { inTransaction } from "./in-transaction";
 
 export type Adoption = {
@@ -15,7 +14,7 @@ export type Adoption = {
 
 const cloudColumns = ["email", "auth_user_id", "plan", "plan_until", "terms_version", "terms_at"];
 
-const lock = `select to_jsonb(p) as row from person p where id = $1 for update`;
+const adopt = `select move_adopt_person($1, $2, $3) as row`;
 
 const insert = `insert into person select (json_populate_record(null::person, $1::json)).*`;
 
@@ -26,25 +25,18 @@ export async function adoptPerson(
   const personId = String(person.id);
 
   await inTransaction(query, async () => {
-    const [stored] = await query<{ row: StoredRow }>(lock, [signedIn]);
+    const [{ row }] = await query<{ row: StoredRow | null }>(adopt, [
+      signedIn,
+      personId,
+      objectBudget ?? null,
+    ]);
 
-    if (!stored) throw new HasDataError(signedIn);
+    if (!row) throw new HasDataError(signedIn);
 
-    if (signedIn === personId && stored.row.importing) {
-      await query(`update person set import_budget = $2 where id = $1`, [
-        personId,
-        objectBudget ?? null,
-      ]);
+    if (signedIn === personId && row.importing) return;
 
-      return;
-    }
+    const kept = Object.fromEntries(cloudColumns.map((column) => [column, row[column]]));
 
-    if (await hasPersonData(query, signedIn)) throw new HasDataError(signedIn);
-
-    const kept = Object.fromEntries(cloudColumns.map((column) => [column, stored.row[column]]));
-
-    await query(`delete from person_key where person_id = $1`, [signedIn]);
-    await query(`delete from person where id = $1`, [signedIn]);
     await query(insert, [
       JSON.stringify({
         ...person,
