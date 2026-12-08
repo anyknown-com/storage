@@ -15,7 +15,8 @@ import { adoptPerson } from "./adopt-person";
 import { HasDataError, NotImportingError } from "./errors";
 import { exportPerson, exportRows, movedCounts } from "./export-rows";
 import { finishImport, importRows } from "./import-rows";
-import { movedTables } from "./moved-tables";
+import { actAs, appRole, passRole, withLoopRoles } from "./loop-roles";
+import { movedPassTables, movedTables } from "./moved-tables";
 
 const local = "0c9a3f6e-2d41-4b8a-9e57-6a1b3c2d4e5f";
 const signedUp = "00000000-0000-0000-0000-0000000000c1";
@@ -142,6 +143,9 @@ const seed = (id: string): [string, unknown[]][] => [
     [id, note],
   ],
 ];
+
+const passItem = `insert into pass_item (person_id, id, revision, key_id, iv, card, name_key)
+  values ($1, gen_random_uuid(), 1, 'k1', '\\x00', '\\x01', '\\x01')`;
 
 async function database(): Promise<Store> {
   const query = pgWireQuery(new PGlite());
@@ -406,5 +410,71 @@ describe("move to cloud", () => {
     await expect(finishImport(to, signedUp, await movedCounts(from.query, local))).rejects.toThrow(
       NotImportingError,
     );
+  });
+});
+
+describe("move under the loop roles", () => {
+  it("runs begin, rows and finish with only the grants of the app and pass roles", async () => {
+    const from = await localStore();
+
+    await from.query(passItem, [local]);
+
+    const to = await cloudQuery();
+    const counts = await movedCounts(from.query, local);
+
+    const keys = (await readDataKeys(from.query, local)).map((stored) => ({
+      ...stored,
+      ringKeyId: "cloud",
+    }));
+
+    expect(counts).toMatchObject({ thread_item: 1, pass_item: 1 });
+
+    await withLoopRoles(to);
+    await actAs(to, appRole);
+    await adoptPerson(to, {
+      signedIn: signedUp,
+      person: await exportPerson(from.query, local),
+      keys,
+    });
+
+    for (const table of movedTables)
+      for (const row of await exportRows(from.query, local, table))
+        await importRows(to, local, table, [row]);
+
+    await actAs(to, passRole);
+
+    for (const table of movedPassTables)
+      for (const row of await exportRows(from.query, local, table))
+        await importRows(to, local, table, [row]);
+
+    await actAs(to, appRole);
+
+    expect(await finishImport(to, local, counts)).toMatchObject({ done: true, missing: [] });
+  });
+
+  it("refuses to adopt a person who holds only a Pass item and keeps the item", async () => {
+    const from = await localStore();
+    const to = await cloudQuery();
+
+    await to(passItem, [signedUp]);
+    await withLoopRoles(to);
+    await actAs(to, appRole);
+
+    await expect(
+      adoptPerson(to, {
+        signedIn: signedUp,
+        person: await exportPerson(from.query, local),
+        keys: [],
+      }),
+    ).rejects.toThrow(HasDataError);
+    await expect(to(`delete from person_key where person_id = $1`, [signedUp])).rejects.toThrow(
+      /permission denied/,
+    );
+
+    await to("reset role");
+
+    expect(
+      await to(`select count(*)::int as n from pass_item where person_id = $1`, [signedUp]),
+    ).toEqual([{ n: 1 }]);
   });
 });
