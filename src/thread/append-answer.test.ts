@@ -125,6 +125,31 @@ describe("appendAnswer", () => {
     expect(row).toEqual(said);
   });
 
+  it("stores an input with answers of more questions that point at the input", async () => {
+    const store = await database();
+    const id = crypto.randomUUID();
+    const body = { text: "not yet", question };
+    const more = { id: lapse, kind: "answer" as const, body: answer(lapse, null, "talk").body };
+
+    const { row, extra } = await appended(
+      appendAnswer(store, { personId: ann, id, kind: "input", body }, [more], false),
+    );
+
+    expect(row).toMatchObject({ id, seq: 2, body: { text: "not yet" } });
+    expect(extra).toMatchObject([{ id: lapse, seq: 3, body: { by: "talk", input: 2 } }]);
+  });
+
+  it("stores no input with answers while the person is marked deleting", async () => {
+    const store = await database();
+    const input = { personId: ann, id: crypto.randomUUID(), kind: "input" as const };
+
+    await markDeleting(store, ann);
+
+    expect(await appendAnswer(store, { ...input, body: { text: "no" } }, [], false)).toBe(
+      "deleting",
+    );
+  });
+
   it("stores one of two once answers in a row", async () => {
     const store = await database();
 

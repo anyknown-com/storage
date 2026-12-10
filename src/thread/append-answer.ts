@@ -3,9 +3,9 @@ import { openRows } from "./open-rows";
 import { columns, type NewThreadRow, type ThreadRow } from "./row";
 import { sealBody } from "./seal-body";
 
-// a person marked deleting gives no new answer; lapse and talk answers of runs in flight still land
+// a person marked deleting gives no new input or answer; lapse and talk answers of runs in flight still land
 const insert = `with open as (
-    select not ($3 = 'answer' and $7::jsonb->>'by' = 'person') or not exists (
+    select not ($3 = 'input' or $3 = 'answer' and $7::jsonb->>'by' = 'person') or not exists (
       select 1 from person where id = $1 and deleting_at is not null) as ok
   ),
   known as (
@@ -33,7 +33,10 @@ const insert = `with open as (
     select $1, i.seq + e.n, (e.row->>'id')::uuid, e.row->>'kind', (e.row->>'itemId')::uuid,
       coalesce((e.row->>'subThreadId')::uuid, (select sub_thread_id from thread
         where person_id = $1 and id = (e.row->'body'->>'target')::uuid)),
-      (e.row->>'runId')::uuid, e.row->>'model', e.row->'body'
+      (e.row->>'runId')::uuid, e.row->>'model',
+      -- an answer stored with an input is answered by that input, whose seq is known only here
+      case when $3 = 'input' and e.row->>'kind' = 'answer'
+        then jsonb_set(e.row->'body', '{input}', to_jsonb(i.seq)) else e.row->'body' end
     from inserted as i cross join jsonb_array_elements($8::jsonb) with ordinality as e (row, n)
     returning ${columns}
   ),
