@@ -1,9 +1,17 @@
 name: Postgres concurrency
 
-on: [push, pull_request]
+on:
+  schedule:
+    - cron: "37 5 * * *"
+  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: postgres-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   person-lock:
