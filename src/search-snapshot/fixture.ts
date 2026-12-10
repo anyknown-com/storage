@@ -11,7 +11,7 @@ export const ann = "00000000-0000-0000-0000-000000000001";
 const loopAppGrants = [
   "create role loop_app",
   "grant select on person to loop_app",
-  "grant update (purge_epoch, search_epoch) on person to loop_app",
+  "grant update (purge_epoch, search_epoch, importing) on person to loop_app",
   "grant select, insert, update on purge_job to loop_app",
   "grant select, insert, update, delete on pending_bytes, search_snapshot to loop_app",
 ];
