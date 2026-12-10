@@ -55,7 +55,7 @@ export const threadBody = {
   },
   action: {
     actionId:
-      "index thread_action, readOpenActions, object-keys action-output and push-manifest, loop sweepWorkspacesOf",
+      "index thread_action, readOpenActions, readNewestAction, object-keys action-output and push-manifest, loop sweepWorkspacesOf",
     state: "readOpenActions, object-keys push-manifest",
     outputKey: "object-keys action-output, appendOutputRow, commitWorkspaceAction",
     "args.manifestKey": "object-keys push-manifest",
