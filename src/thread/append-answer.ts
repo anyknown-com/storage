@@ -19,20 +19,30 @@ const insert = `with open as (
     order by seq desc limit 1
   ),
   inserted as (
-    insert into thread (person_id, seq, id, kind, item_id, run_id, model, body)
-    select $1, thread_next_seq($1, 1 + jsonb_array_length($8::jsonb)), $2, $3, $4, $5, $6,
-      $7::jsonb
+    insert into thread (person_id, seq, id, kind, item_id, sub_thread_id, run_id, model, body)
+    select $1, thread_next_seq($1, 1 + jsonb_array_length($8::jsonb)), $2, $3, $4,
+      coalesce($10::uuid, (select sub_thread_id from thread
+        where person_id = $1 and id = ($7::jsonb->>'target')::uuid)), $5, $6, $7::jsonb
     where not exists (select 1 from known) and not exists (select 1 from existing)
       and (select ok from open)
     on conflict (person_id, id) do nothing
     returning ${columns}
   ),
   extras as (
-    insert into thread (person_id, seq, id, kind, item_id, run_id, model, body)
+    insert into thread (person_id, seq, id, kind, item_id, sub_thread_id, run_id, model, body)
     select $1, i.seq + e.n, (e.row->>'id')::uuid, e.row->>'kind', (e.row->>'itemId')::uuid,
+      coalesce((e.row->>'subThreadId')::uuid, (select sub_thread_id from thread
+        where person_id = $1 and id = (e.row->'body'->>'target')::uuid)),
       (e.row->>'runId')::uuid, e.row->>'model', e.row->'body'
     from inserted as i cross join jsonb_array_elements($8::jsonb) with ordinality as e (row, n)
     returning ${columns}
+  ),
+  touched as (
+    update sub_thread set last_seq = r.seq, updated_at = now()
+    from (select "subThreadId", max(seq) as seq
+      from (select "subThreadId", seq from inserted union all select "subThreadId", seq from extras) as s
+      group by "subThreadId") as r
+    where sub_thread.person_id = $1 and sub_thread.id = r."subThreadId"
   )
   select r.*, o.ok as open from open as o left join (
     select * from inserted
@@ -70,6 +80,7 @@ export async function appendAnswer(
       ),
     ),
     once,
+    row.subThreadId ?? null,
   ];
 
   const run = () => store.query<Stored>(insert, params);

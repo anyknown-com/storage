@@ -12,11 +12,15 @@ const insert = `with intent as (
     delete from pending_bytes where person_id = $1 and key = $5 returning key
   ),
   inserted as (
-    insert into thread (person_id, seq, id, kind, item_id, run_id, body)
-    select $1, thread_next_seq($1), $2, 'action', $3, $4, $6::jsonb
+    insert into thread (person_id, seq, id, kind, item_id, sub_thread_id, run_id, body)
+    select $1, thread_next_seq($1), $2, 'action', $3, $7::uuid, $4, $6::jsonb
     from intent
     on conflict (person_id, id) do nothing
     returning ${columns}
+  ),
+  touched as (
+    update sub_thread set last_seq = inserted.seq, updated_at = now() from inserted
+    where sub_thread.person_id = $1 and sub_thread.id = $7::uuid
   )
   select * from inserted
   union all
@@ -30,6 +34,7 @@ export async function appendOutputRow(store: Store, row: NewOutputRow): Promise<
     row.runId ?? null,
     row.body.outputKey,
     JSON.stringify(await sealBody(store, row.personId, "action", row.body)),
+    row.subThreadId ?? null,
   ];
 
   const [stored] = await store.query<ThreadRow>(insert, params);

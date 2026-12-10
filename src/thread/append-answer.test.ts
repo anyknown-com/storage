@@ -8,11 +8,14 @@ import { checkedStore } from "./fixture";
 import { markDeleting } from "../person-plan/mark-deleting";
 import { appendRow } from "./append-row";
 import { readRows } from "./read-rows";
+import { createSubThread } from "../sub-thread/create-sub-thread";
+import { readSubThread } from "../sub-thread/read-sub-thread";
 
 const ann = "00000000-0000-0000-0000-000000000001";
 const question = "00000000-0000-0000-0000-0000000000a1";
 const lapse = "00000000-0000-0000-0000-0000000000a2";
 const permission = "00000000-0000-0000-0000-0000000000a3";
+const task = "00000000-0000-0000-0000-0000000000c1";
 
 async function database(): Promise<Store> {
   const query = pgWireQuery(new PGlite());
@@ -75,6 +78,23 @@ describe("appendAnswer", () => {
     expect(row).toMatchObject({ id, seq: 2, kind: "answer" });
     expect(extra).toMatchObject([{ id: permission, seq: 3, body: { grant: "always" } }]);
     expect((await readRows(store, ann, 0)).map(({ seq }) => seq)).toEqual([1, 2, 3]);
+  });
+
+  it("stores the answer and its extra rows in the sub-thread of the question", async () => {
+    const store = await database();
+    const asked = crypto.randomUUID();
+    const body = { to: "question", target: asked, by: "person", choice: "once", input: null };
+    const extras = [{ ...grant, subThreadId: task }];
+
+    await createSubThread(store, { personId: ann, id: task, title: "Trip", kind: "task" });
+    await appendRow(store, { personId: ann, id: asked, kind: "question", subThreadId: task, body });
+
+    const { row, extra } = await appended(
+      appendAnswer(store, { ...answer(crypto.randomUUID(), "once"), body }, extras, true),
+    );
+
+    expect([row, ...extra]).toMatchObject([{ subThreadId: task }, { subThreadId: task }]);
+    expect(await readSubThread(store, ann, task)).toMatchObject({ lastSeq: extra[0]?.seq });
   });
 
   it("stores no lapse after a person answer and returns that answer", async () => {

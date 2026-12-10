@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { admitBytes } from "../pending-bytes/admit-bytes";
+import { createSubThread } from "../sub-thread/create-sub-thread";
 import { readRow } from "../thread/read-row";
 import { appendOutputRow } from "./append-output-row";
 import { actionBody, ann, database } from "./fixture";
@@ -35,4 +36,17 @@ it("writes no row when the intent of the key is gone", async () => {
 
   expect(await appendOutputRow(store, row)).toBeNull();
   expect(await readRow(store, ann, row.id)).toBeNull();
+});
+
+it("writes the row into the sub-thread it names", async () => {
+  const store = await database();
+  const subThreadId = crypto.randomUUID();
+  const key = `actions/${ann}/act-1/${crypto.randomUUID()}`;
+
+  await createSubThread(store, { personId: ann, id: subThreadId, title: "Trip", kind: "task" });
+  await admitBytes(store.query, ann, key, 3000, 1_000_000);
+
+  expect(await appendOutputRow(store, { ...outputRow(key), subThreadId })).toMatchObject({
+    subThreadId,
+  });
 });
