@@ -3,6 +3,7 @@ export { claimMacRelease } from "./claim-mac-release";
 export type {
   DeployingFeedback,
   FeedbackChange,
+  FeedbackPull,
   FeedbackScreen,
   FeedbackState,
   NewFeedback,

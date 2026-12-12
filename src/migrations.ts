@@ -1110,4 +1110,9 @@ create table if not exists mac_release (
 insert into mac_release default values on conflict do nothing;
 `,
   },
+  {
+    name: "0052_feedback_pulls",
+    sql: `alter table feedback add column if not exists pulls jsonb not null default '[]';
+`,
+  },
 ];

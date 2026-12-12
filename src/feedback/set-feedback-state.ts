@@ -7,7 +7,8 @@ const update = `update feedback set state = $4, session_url = coalesce($5, sessi
     branch = coalesce($6, branch), commit = coalesce($7, commit),
     suites = coalesce($8, suites), summary = coalesce($9, summary),
     cause = coalesce($10, cause), unsure = coalesce($11, unsure),
-    report_hash = coalesce($12, report_hash), updated_at = now()
+    report_hash = coalesce($12, report_hash), pulls = coalesce($13, pulls),
+    updated_at = now()
   where person_id = $1 and id = $2::uuid and state = $3
   returning ${columns}`;
 
@@ -33,6 +34,7 @@ export async function setFeedbackState(
     await seal(change.cause),
     await seal(change.unsure),
     change.reportHash ?? null,
+    change.pulls ? JSON.stringify(change.pulls) : null,
   ];
 
   const [stored] = await store.query<StoredFeedback>(update, params);

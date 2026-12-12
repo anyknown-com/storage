@@ -7,6 +7,7 @@ import { testStore } from "../seal/test-store";
 import type { Store } from "../store";
 import { claimFeedback } from "./claim-feedback";
 import { claimMacRelease } from "./claim-mac-release";
+import type { FeedbackChange } from "./feedback";
 import { finishMacRelease } from "./finish-mac-release";
 import { insertFeedback } from "./insert-feedback";
 import { readFeedback } from "./read-feedback";
@@ -44,12 +45,13 @@ describe("feedback", () => {
   it("changes the state only from the expected state and seals the text", async () => {
     const store = await database();
 
-    const report = {
+    const report: FeedbackChange = {
       state: "pushed",
       commit: "abc123",
+      pulls: [{ repo: "loop", number: 12, commit: "abc123" }],
       summary: "修好了",
       cause: "A nil view.",
-    } as const;
+    };
 
     await add(store, first);
 

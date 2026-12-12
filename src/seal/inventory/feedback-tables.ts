@@ -18,6 +18,7 @@ export const feedbackTables = {
     cause: "sealed",
     unsure: "sealed",
     report_hash: "clear",
+    pulls: "clear",
     made_at: "clear",
     updated_at: "clear",
   },

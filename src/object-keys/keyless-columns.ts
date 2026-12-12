@@ -2,6 +2,7 @@ export const keylessColumns = {
   "app_comment.target": "Where a comment points inside an app page.",
   "connection.models": "The model list of a connection.",
   "feedback.screen": "Where the app was when a person gave feedback.",
+  "feedback.pulls": "The code pull requests of a feedback fix.",
   "feedback.suites": "The Swift test suites a feedback fix names.",
   "history_archive.line": "Sealed conversation text used to display a compaction archive.",
   "import_object.key": "A size tally of an open move; finish removes it.",
