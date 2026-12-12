@@ -3,10 +3,19 @@ import type { Query } from "../../query";
 import { ann, bob, goal, item, passDatabase } from "../grant/fixture";
 import { grantKey } from "../grant/grant-key";
 import { insertPassGrant } from "../grant/insert-pass-grant";
+import { insertDeviceKey } from "../key/insert-device-key";
+import { setRecoveryHash } from "../key/set-recovery-hash";
 import { proposePassUse } from "../use/propose-pass-use";
 import { purgePass } from "./purge-pass";
 
-const tables = ["pass_item", "pass_value", "pass_use", "pass_grant"];
+const tables = [
+  "pass_item",
+  "pass_value",
+  "pass_use",
+  "pass_grant",
+  "pass_device_key",
+  "pass_recovery",
+];
 
 async function filled(): Promise<Query> {
   const store = await passDatabase();
@@ -31,6 +40,15 @@ async function filled(): Promise<Query> {
     });
 
     await insertPassGrant(store, grantKey({ personId: person }));
+
+    await insertDeviceKey(query, {
+      personId: person,
+      keyId: "k1",
+      publicKey: new Uint8Array(65).fill(4, 0, 1),
+      name: "Mac",
+    });
+
+    await setRecoveryHash(query, person, new Uint8Array(32));
   }
 
   return query;

@@ -1,6 +1,13 @@
 import type { TableSeal } from "../types";
 
 export const passTables = {
+  pass_device_key: {
+    person_id: "clear",
+    key_id: "clear",
+    public_key: "clear",
+    name: "sealed",
+    made_at: "clear",
+  },
   pass_grant: {
     person_id: "clear",
     id: "clear",
@@ -24,6 +31,11 @@ export const passTables = {
     created_at: "clear",
     used_at: "clear",
     ai_login_policy: "clear",
+  },
+  pass_recovery: {
+    person_id: "clear",
+    code_hash: "clear",
+    made_at: "clear",
   },
   pass_use: {
     person_id: "clear",

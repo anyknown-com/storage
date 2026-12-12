@@ -39,7 +39,7 @@ const loopGrants = [
   `grant insert on app_report to ${appRole}`,
   `grant select, insert, update, delete on "user", "session", "account", "verification" to ${appRole}`,
   `grant usage on schema public to ${passRole}`,
-  `grant select, insert, update, delete on pass_item, pass_value, pass_use, pass_grant to ${passRole}`,
+  `grant select, insert, update, delete on pass_item, pass_value, pass_use, pass_grant, pass_device_key, pass_recovery to ${passRole}`,
   `grant select on person, "user", "session", "account" to ${passRole}`,
   `grant select (person_id, id, secret_hash) on device to ${passRole}`,
   `grant execute on function pass_person_open(uuid) to ${passRole}`,

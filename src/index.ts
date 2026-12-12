@@ -120,6 +120,7 @@ export { readPassGrants } from "./pass/grant/read-pass-grants";
 export { removePassGrant } from "./pass/grant/remove-pass-grant";
 export type { PassGrant, PassGrantKey } from "./pass/grant/types";
 export { purgePass } from "./pass/purge/purge-pass";
+export { countPassItems } from "./pass/item/count-pass-items";
 export { deletePassItem } from "./pass/item/delete-pass-item";
 export { insertPassItem } from "./pass/item/insert-pass-item";
 export { readPassItem } from "./pass/item/read-pass-item";
@@ -134,6 +135,13 @@ export type {
   StoredPassItem,
 } from "./pass/item/types";
 export { updatePassItem } from "./pass/item/update-pass-item";
+export { deleteDeviceKey } from "./pass/key/delete-device-key";
+export { insertDeviceKey } from "./pass/key/insert-device-key";
+export { readDeviceKey } from "./pass/key/read-device-key";
+export { readDeviceKeys } from "./pass/key/read-device-keys";
+export { readRecoveryHash } from "./pass/key/read-recovery-hash";
+export { setRecoveryHash } from "./pass/key/set-recovery-hash";
+export type { NewDeviceKey, StoredDeviceKey } from "./pass/key/types";
 export { approvePassUse } from "./pass/use/approve-pass-use";
 export { claimPassUse } from "./pass/use/claim-pass-use";
 export { endPassUse, failPassUse } from "./pass/use/end-pass-use";
