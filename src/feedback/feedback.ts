@@ -3,10 +3,7 @@ export type FeedbackState =
   | "fire_failed"
   | "working"
   | "ready"
-  | "merge_requested"
   | "merging"
-  | "pushed"
-  | "deploying"
   | "needs_mac_build"
   | "building"
   | "merged"
@@ -43,8 +40,6 @@ export type StoredFeedback = {
   madeAt: Date;
   updatedAt: Date;
 };
-
-export type DeployingFeedback = Pick<StoredFeedback, "id" | "commit"> & { claimedAt: Date };
 
 export type NewFeedback = Pick<
   StoredFeedback,

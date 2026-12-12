@@ -32,4 +32,14 @@ export const feedbackTables = {
     failure: "clear",
     updated_at: "clear",
   },
+  server_deploy: {
+    id: "clear",
+    state: "clear",
+    requested_at: "clear",
+    deployed: "clear",
+    run_url: "clear",
+    commits: "clear",
+    failure: "clear",
+    updated_at: "clear",
+  },
 } as const satisfies Record<string, TableSeal>;

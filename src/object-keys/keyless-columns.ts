@@ -16,6 +16,7 @@ export const keylessColumns = {
   "pass_use.outcome": "The outcome of a Pass use.",
   "pending_bytes.key": "An intent, not a reference; the sweep reads intents on their own.",
   "purge_job.inventory": "Keys a purge job deletes; a job never keeps a key alive.",
+  "server_deploy.commits": "The commits on main since the deployed server commit.",
   "setting.value": "A setting value.",
   "signal.cursor": "The mail cursor of a signal.",
   "signal.failing": "Why a signal fails.",

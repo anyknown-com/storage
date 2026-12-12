@@ -46,7 +46,7 @@ describe("feedback", () => {
     const store = await database();
 
     const report: FeedbackChange = {
-      state: "pushed",
+      state: "ready",
       commit: "abc123",
       pulls: [{ repo: "loop", number: 12, commit: "abc123" }],
       summary: "修好了",
@@ -62,18 +62,18 @@ describe("feedback", () => {
     expect(await readFeedback(store, first)).toMatchObject({ ...report, text: "按鈕沒反應" });
   });
 
-  it("claims rows that need the Mac and leaves the others", async () => {
+  it("claims rows that need the Mac and ready rows for a merge, and leaves the others", async () => {
     const store = await database();
 
     for (const id of [first, second, third]) await add(store, id);
     await store.query(`update feedback set state = 'needs_mac_build' where id = $1`, [first]);
-    await store.query(`update feedback set state = 'pushed' where id = $1`, [second]);
+    await store.query(`update feedback set state = 'ready' where id = $1`, [second]);
 
     const claimed = await claimFeedback(store);
 
     expect(claimed.map(({ id, state }) => [id, state]).toSorted()).toEqual([
       [first, "building"],
-      [second, "deploying"],
+      [second, "merging"],
     ]);
     expect(await claimFeedback(store)).toEqual([]);
     expect((await readFeedback(store, third))?.state).toBe("received");

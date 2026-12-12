@@ -1,12 +1,17 @@
 export type MacReleaseState = "idle" | "requested" | "releasing" | "released" | "failed";
 
-export type MacCommit = { sha: string; subject: string; feedbackId: string | null };
+export type MainCommit = {
+  sha: string;
+  subject: string;
+  feedbackId: string | null;
+  sensitive: boolean;
+};
 
 export type MacRelease = {
   state: MacReleaseState;
   requestedAt: Date | null;
   lastVersion: string | null;
-  commits: MacCommit[];
+  commits: MainCommit[];
   polledAt: Date | null;
   failure: string | null;
   updatedAt: Date;
