@@ -77,6 +77,26 @@ describe("feedback", () => {
     expect((await readFeedback(store, third))?.state).toBe("received");
   });
 
+  it("claims a building row again 60 minutes after its claim, with a new claim time", async () => {
+    const store = await database();
+
+    for (const id of [first, second]) await add(store, id);
+    await store.query(
+      `update feedback set state = 'building', updated_at = now() - $2::interval where id = $1`,
+      [first, "61 minutes"],
+    );
+    await store.query(
+      `update feedback set state = 'building', updated_at = now() - $2::interval where id = $1`,
+      [second, "59 minutes"],
+    );
+
+    const [claimed, ...others] = await claimFeedback(store);
+
+    expect(others).toEqual([]);
+    expect(claimed).toMatchObject({ id: first, state: "building" });
+    expect(Date.now() - claimed.updatedAt.getTime()).toBeLessThan(60_000);
+  });
+
   it("claims a release only once after a request", async () => {
     const store = await database();
 

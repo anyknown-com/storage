@@ -38,6 +38,8 @@ export type StoredFeedback = {
   updatedAt: Date;
 };
 
+export type DeployingFeedback = Pick<StoredFeedback, "id" | "commit"> & { claimedAt: Date };
+
 export type NewFeedback = Pick<
   StoredFeedback,
   "personId" | "id" | "text" | "screen" | "version" | "build"
