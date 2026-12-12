@@ -3,7 +3,7 @@ import { releaseColumns, type MacRelease, type MacReleaseEnd } from "./mac-relea
 
 const update = `update mac_release set state = $1, last_version = coalesce($2, last_version),
     failure = $3, updated_at = now()
-  where state = 'releasing'
+  where state = 'releasing' or ($1 = 'released' and state = 'failed')
   returning ${releaseColumns}`;
 
 export async function finishMacRelease(
