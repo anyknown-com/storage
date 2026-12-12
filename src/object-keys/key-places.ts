@@ -43,6 +43,11 @@ export const keyPlaces = {
     names: `k.part[2] = 'search' and cardinality(k.part) = 3
       and exists (select from search_snapshot as s where s.person_id = k.first_id and s.key = k.key)`,
   },
+  "feedback-shot": {
+    column: "feedback.shot_key",
+    names: `k.part[2] = 'feedback' and cardinality(k.part) = 4
+      and exists (select from feedback as f where f.person_id = k.first_id and f.shot_key = k.key)`,
+  },
   "workspace-backup": {
     column: "workspace.backup",
     names: `k.part[1] = 'workspaces'

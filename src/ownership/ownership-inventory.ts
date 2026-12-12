@@ -20,6 +20,7 @@ export const ownershipInventory = {
   connection: [{ kind: "person-id", column: "person_id" }],
   device: [{ kind: "person-id", column: "person_id" }],
   environment: [{ kind: "person-id", column: "person_id" }],
+  feedback: [{ kind: "person-id", column: "person_id" }],
   file: [{ kind: "person-id", column: "person_id" }],
   history_archive: [{ kind: "person-cascade", column: "person_id" }],
   history_member: [{ kind: "person-cascade", column: "person_id" }],

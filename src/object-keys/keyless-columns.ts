@@ -1,10 +1,13 @@
 export const keylessColumns = {
   "app_comment.target": "Where a comment points inside an app page.",
   "connection.models": "The model list of a connection.",
+  "feedback.screen": "Where the app was when a person gave feedback.",
+  "feedback.suites": "The Swift test suites a feedback fix names.",
   "history_archive.line": "Sealed conversation text used to display a compaction archive.",
   "import_object.key": "A size tally of an open move; finish removes it.",
   "item.origin": "The outside thing an item came from.",
   "item.said": "Names of the item fields the person stated.",
+  "mac_release.commits": "The commits on main since the last Mac release.",
   "memory.links": "Outside URLs a memory links to.",
   "orphan_seen.key": "The sweep tracks an unreferenced object here until it can be removed.",
   "pass_grant.recipient": "Who a Pass grant is for.",

@@ -88,6 +88,23 @@ describe("liveKeysOf", () => {
     expect(await liveKeysOf(query, [named, unnamed])).toEqual([named]);
   });
 
+  it("answers the shot key a feedback row of the person names", async () => {
+    const query = await database();
+
+    const [named, unnamed] = [
+      `${ann}/feedback/${attempt}/${sha}.png`,
+      `${ann}/feedback/${other}/${sha}.png`,
+    ];
+
+    await query(
+      `insert into feedback (person_id, id, text, screen, version, build, shot_key)
+      values ($1, $2, 'sealed', '{}', '0.8.1', '61', $3)`,
+      [ann, attempt, named],
+    );
+
+    expect(await liveKeysOf(query, [named, unnamed])).toEqual([named]);
+  });
+
   it("answers an action's output key and a push manifest key an action or question names", async () => {
     const query = await database();
     const output = `actions/${ann}/${action}/${other}`;

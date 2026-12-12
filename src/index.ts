@@ -65,6 +65,7 @@ export type { AppViewerChange, AppVisibilityChange } from "./app/viewer/types";
 export * from "./connection";
 export * from "./device";
 export * from "./environment";
+export * from "./feedback";
 export * from "./file";
 export * from "./history";
 export { applyChange } from "./item/apply-change";

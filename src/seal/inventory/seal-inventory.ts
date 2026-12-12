@@ -1,6 +1,7 @@
 import type { TableSeal } from "../types";
 import { appTables } from "./app-tables";
 import { authTables } from "./auth-tables";
+import { feedbackTables } from "./feedback-tables";
 import { noteTables } from "./note-tables";
 import { passTables } from "./pass-tables";
 import { signalRunTables } from "./signal-run-tables";
@@ -10,6 +11,7 @@ import { threadBody, threadBodyApart } from "./thread-body";
 export const sealInventory = {
   ...appTables,
   ...authTables,
+  ...feedbackTables,
   ...noteTables,
   ...passTables,
   ...signalRunTables,
