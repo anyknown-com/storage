@@ -1115,4 +1115,13 @@ insert into mac_release default values on conflict do nothing;
     sql: `alter table feedback add column if not exists pulls jsonb not null default '[]';
 `,
   },
+  {
+    name: "0053_feedback_ready",
+    sql: `alter table feedback drop constraint if exists feedback_state_known;
+
+alter table feedback add constraint feedback_state_known
+  check (state in ('received', 'fire_failed', 'working', 'ready', 'merge_requested', 'merging',
+    'pushed', 'deploying', 'needs_mac_build', 'building', 'merged', 'no_change', 'failed'));
+`,
+  },
 ];

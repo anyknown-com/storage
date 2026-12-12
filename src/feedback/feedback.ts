@@ -2,6 +2,9 @@ export type FeedbackState =
   | "received"
   | "fire_failed"
   | "working"
+  | "ready"
+  | "merge_requested"
+  | "merging"
   | "pushed"
   | "deploying"
   | "needs_mac_build"
@@ -17,7 +20,7 @@ export type FeedbackScreen = {
   profile: string | null;
 };
 
-export type FeedbackPull = { repo: string; number: number; commit: string };
+export type FeedbackPull = { repo: string; number: number; commit: string; paths?: string[] };
 
 export type StoredFeedback = {
   personId: string;
