@@ -29,6 +29,7 @@ export const appTables = {
     adopted_seq: "clear",
     resolved_at: "clear",
     fixed_in_version: "clear",
+    prior_fix_versions: "clear",
     created_at: "clear",
   },
   app_receipt: {

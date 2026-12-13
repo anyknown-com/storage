@@ -1,4 +1,5 @@
 export const keylessColumns = {
+  "app_comment.prior_fix_versions": "Earlier app version numbers that fixed the comment.",
   "app_comment.target": "Where a comment points inside an app page.",
   "connection.models": "The model list of a connection.",
   "feedback.screen": "Where the app was when a person gave feedback.",
