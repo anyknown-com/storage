@@ -113,17 +113,24 @@ describe("note", () => {
     expect(await readNote(store, bob, trip)).toBeNull();
     expect(await readNotes(store, bob)).toEqual([]);
     expect(await setNote(store, bob, trip, revision, { title: "Mine" })).toBeNull();
-    expect(await deleteNote(store, bob, trip)).toBe(false);
+    expect(await deleteNote(store, bob, trip, revision)).toBe(false);
     expect(await readNote(store, ann, trip)).toMatchObject({ title: "Kyoto trip" });
   });
 
-  it("deletes a note with its changes", async () => {
+  it("preserves a newer note and its history on stale delete, and deletes the current revision", async () => {
     const store = await database();
     const { revision } = await insertNote(store, tripRow);
 
-    await setNote(store, ann, trip, revision, { body: "Done" }, { seq: null });
+    const saved = await setNote(store, ann, trip, revision, { body: "Done" }, { seq: null });
 
-    expect(await deleteNote(store, ann, trip)).toBe(true);
+    expect(await deleteNote(store, ann, trip, revision)).toBe(false);
+    expect(await readNote(store, ann, trip)).toMatchObject({
+      body: "Done",
+      revision: saved!.revision,
+    });
+    expect(await readNoteChanges(store, ann, trip)).toHaveLength(1);
+
+    expect(await deleteNote(store, ann, trip, saved!.revision)).toBe(true);
     expect(await readNote(store, ann, trip)).toBeNull();
     expect(await store.query("select id from note_change")).toEqual([]);
   });
