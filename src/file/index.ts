@@ -14,6 +14,7 @@ export { isUnsentBefore } from "./is-unsent-before";
 export { markLost } from "./mark-lost";
 export { markLostReported } from "./mark-lost-reported";
 export { readFile } from "./read-file";
+export { readFileReason, type FileReason } from "./read-file-reason";
 export { readLiveKeysInRange } from "./read-live-keys-in-range";
 export { readLostIds } from "./read-lost-ids";
 export { readSentFiles } from "./read-sent-files";

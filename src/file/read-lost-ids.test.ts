@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ann, bob, database, newFile, storeFile } from "./fixture";
+import { ann, attach, bob, database, newFile, storeFile } from "./fixture";
 import { markLost } from "./mark-lost";
 import { readLostIds } from "./read-lost-ids";
 import { scrubFile } from "./scrub-file";
@@ -15,6 +15,7 @@ describe("readLostIds", () => {
     for (const id of [lost, live, purged]) await storeFile(store, newFile(id));
 
     await storeFile(store, newFile(lost, bob));
+    await attach(query, [lost, live, purged]);
 
     for (const id of [lost, purged]) await markLost(query, ann, id, newFile(id).key);
 
