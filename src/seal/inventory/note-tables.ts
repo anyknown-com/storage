@@ -15,6 +15,7 @@ export const noteTables = {
     revision: "clear",
     created_at: "clear",
     updated_at: "clear",
+    trashed_at: "clear",
   },
   note_change: {
     person_id: "clear",

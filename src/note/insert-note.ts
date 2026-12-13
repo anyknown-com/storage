@@ -6,7 +6,10 @@ const insert = `insert into note
     (person_id, id, title, preview, body, tag, access, ai_edited_at, ai_seq, revision)
   values ($1, $2, $3, $4, $5, $6, $7, case when $8::boolean then now() end, $9,
     gen_random_uuid())
+  on conflict (person_id, id) do nothing
   returning ${columns}`;
+
+export class NoteExistsError extends Error {}
 
 export async function insertNote(
   store: Store,
@@ -28,6 +31,8 @@ export async function insertNote(
   ];
 
   const [stored] = await store.query<StoredNote>(insert, params);
+
+  if (!stored) throw new NoteExistsError("Note already exists.");
 
   return openNote(store, personId, stored);
 }

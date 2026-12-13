@@ -117,7 +117,7 @@ describe("note", () => {
     expect(await readNote(store, ann, trip)).toMatchObject({ title: "Kyoto trip" });
   });
 
-  it("preserves a newer note and its history on stale delete, and deletes the current revision", async () => {
+  it("preserves a newer note and its history on stale delete, and trashes the current revision", async () => {
     const store = await database();
     const { revision } = await insertNote(store, tripRow);
 
@@ -132,6 +132,7 @@ describe("note", () => {
 
     expect(await deleteNote(store, ann, trip, saved!.revision)).toBe(true);
     expect(await readNote(store, ann, trip)).toBeNull();
-    expect(await store.query("select id from note_change")).toEqual([]);
+    expect(await readNoteChanges(store, ann, trip)).toEqual([]);
+    expect(await store.query("select id from note_change")).toHaveLength(1);
   });
 });

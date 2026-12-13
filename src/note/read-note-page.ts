@@ -9,11 +9,11 @@ type Candidate = Omit<Body, "body"> & { body: string | null };
 
 export type NotePage = { notes: Body[]; skipped: number; nextCursor: string | null };
 
-// All existing notes are live. Restrict the window to a keyset page and one lookahead;
+// Restrict the window to a keyset page and one lookahead;
 // return the first body even if it exceeds the budget so that the cursor always advances.
 const select = (after: boolean) => `with candidates as (
     select id, revision, body from note
-    where person_id = $1${after ? " and id > $4" : ""}
+    where person_id = $1 and trashed_at is null${after ? " and id > $4" : ""}
     order by id limit ($2::int + 1)
   )
   select id, revision,

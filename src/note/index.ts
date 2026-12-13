@@ -1,5 +1,5 @@
 export { deleteNote } from "./delete-note";
-export { insertNote } from "./insert-note";
+export { insertNote, NoteExistsError } from "./insert-note";
 export type {
   NewNote,
   NoteAccess,
@@ -14,3 +14,12 @@ export { readNoteChanges } from "./read-note-changes";
 export { notePageBudget, type NotePage, readNotePage } from "./read-note-page";
 export { readNotes } from "./read-notes";
 export { setNote } from "./set-note";
+export {
+  dropExpiredNotes,
+  isTrashed,
+  noteTrashDays,
+  permanentlyDeleteNote,
+  readNoteTrash,
+  restoreNote,
+  type TrashedNote,
+} from "./trash";

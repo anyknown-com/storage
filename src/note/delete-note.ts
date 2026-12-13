@@ -1,6 +1,7 @@
 import type { Store } from "../store";
 
-const remove = `delete from note where person_id = $1 and id = $2 and revision = $3 returning id`;
+const remove = `update note set trashed_at = now(), revision = gen_random_uuid()
+  where person_id = $1 and id = $2 and revision = $3 and trashed_at is null returning id`;
 
 export async function deleteNote(
   { query }: Store,

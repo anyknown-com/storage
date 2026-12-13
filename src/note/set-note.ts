@@ -4,7 +4,7 @@ import { columns, previewOf, type NoteAiWrite, type NoteEdit, type StoredNote } 
 import { openNote } from "./open-note";
 
 const statement = `with prior as (
-    select title, body from note where person_id = $1 and id = $2 and revision = $3
+    select title, body from note where person_id = $1 and id = $2 and revision = $3 and trashed_at is null
   ),
   updated as (
     update note set
@@ -18,7 +18,7 @@ const statement = `with prior as (
       ai_seq = case when $10::boolean then $11::bigint else ai_seq end,
       revision = gen_random_uuid(),
       updated_at = now()
-    where person_id = $1 and id = $2 and revision = $3
+    where person_id = $1 and id = $2 and revision = $3 and trashed_at is null
     returning ${columns}
   ),
   ${insertNoteChange}
