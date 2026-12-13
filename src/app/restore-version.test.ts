@@ -45,7 +45,7 @@ describe("restoreVersion", () => {
     ]);
   });
 
-  it("shares the restored version when viewers have seen it", async () => {
+  it("keeps the audience on v2 when restoring previously shared v1", async () => {
     const store = await withTwoVersions();
     const { query } = store;
 
@@ -53,10 +53,17 @@ describe("restoreVersion", () => {
     await share(store, 1);
     await share(store, 2);
 
-    expect(await restoreVersion(store, restore, { id: crypto.randomUUID() })).toMatchObject({
-      app: { version: 3, sharedVersion: 3 },
-      row: { body: { version: 3, restoredFrom: 1, shared: 3 } },
+    const written = await restoreVersion(store, restore, { id: crypto.randomUUID() });
+
+    expect(written).toMatchObject({
+      app: { version: 3, sharedVersion: 2 },
+      row: { body: { version: 3, restoredFrom: 1, by: "person" } },
     });
+    expect(written).not.toHaveProperty("row.body.shared");
+    expect(await readApp(store, ann, flow)).toMatchObject({ version: 3, sharedVersion: 2 });
+    expect(
+      await query("select shared_at from app_version where app_id = $1 and version = 3", [flow]),
+    ).toEqual([{ shared_at: null }]);
   });
 
   it("keeps the shared version when the restored version was never shared", async () => {

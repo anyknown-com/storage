@@ -8,9 +8,10 @@ import { writeApp } from "./write-app";
 
 const statement = `with owner as (${liveOwner}),
   source as (
-    select v.manifest, v.shared_at from app as a join app_version as v on v.app_id = a.id
+    select v.manifest from app as a join app_version as v on v.app_id = a.id
     where a.person_id = (select id from owner) and a.id = $3 and v.version = $4 and v.version < a.version
       and not a.purge_pending
+    for update of a
   ),
   receipt as (
     insert into app_receipt (person_id, frame_id, kind, app_id)
@@ -19,18 +20,13 @@ const statement = `with owner as (${liveOwner}),
     returning app_id
   ),
   moved as (
-    update app set version = version + 1,
-      shared_version = case when (select shared_at from source) is not null then version + 1
-        else shared_version end,
-      updated_at = now()
+    update app set version = version + 1, updated_at = now()
     where id = (select app_id from receipt) and not purge_pending
     returning ${columns}
   ),
   added as (
-    insert into app_version (app_id, version, manifest, note, restored_from, run_id, model,
-      shared_at)
-    select m.id, m.version, s.manifest, $9, $4, $7, $8,
-      case when m."sharedVersion" = m.version then now() end
+    insert into app_version (app_id, version, manifest, note, restored_from, run_id, model)
+    select m.id, m.version, s.manifest, $9, $4, $7, $8
     from moved as m cross join source as s
   ),
   inserted as (
@@ -39,7 +35,6 @@ const statement = `with owner as (${liveOwner}),
       version: "m.version",
       note: "$9::text",
       restoredFrom: "$4::int",
-      shared: 'case when m."sharedVersion" = m.version then m.version end',
       by: "'person'",
     })}
     from moved as m
