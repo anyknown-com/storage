@@ -1043,7 +1043,7 @@ describe("migrate", () => {
   it("0036 gives every scope that has a workspace a cloud environment row", async () => {
     const query = database();
 
-    await applyFirst(query, migrations.length - 21);
+    await applyFirst(query, migrations.length - 22);
     await query("insert into person (id, email) values ($1, 'ann@example.com')", [ann]);
     await query(
       "insert into workspace (person_id, scope, revision) values ($1, $2, gen_random_uuid())",
@@ -1082,7 +1082,7 @@ describe("migrate", () => {
   it("0038 deletes the old permission rows and keeps the other rows", async () => {
     const query = database();
 
-    await applyFirst(query, migrations.length - 19);
+    await applyFirst(query, migrations.length - 20);
     await query("insert into person (id, email) values ($1, 'ann@example.com')", [ann]);
     await insertRow(query, ann, 1, row);
     await query("insert into thread (person_id, seq, id, kind, body) values ($1, 2, $2, $3, $4)", [
@@ -1294,7 +1294,7 @@ describe("migrate", () => {
   it("0048 adds signal modes with defaults, creates signal_runs with its checks and can run again", async () => {
     const query = database();
 
-    await applyFirst(query, migrations.length - 9);
+    await applyFirst(query, migrations.length - 10);
     await query("insert into person (id, email) values ($1, 'ann@example.com')", [ann]);
     await query(
       `insert into signal (person_id, id, kind, title, summary, instruction, spec, scope, state, revision)
@@ -1384,7 +1384,7 @@ describe("migrate", () => {
   it("0049 gives an existing Pass item self_only, accepts fill uses and grants and can run again", async () => {
     const query = database();
 
-    await applyFirst(query, migrations.length - 8);
+    await applyFirst(query, migrations.length - 9);
     await query("insert into person (id, email) values ($1, 'ann@example.com')", [ann]);
     await query(
       `insert into pass_item (person_id, id, revision, key_id, iv, card, name_key)
