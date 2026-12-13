@@ -52,7 +52,7 @@ it("changes the complete audience once and refuses an older list even at the sam
 
   const seenAt = await markSeen(store, flow, "bob@example.com");
 
-  expect(await confirmShare(store, next, row())).toMatchObject({ app: { sharedVersion: 2 } });
+  expect(await confirmShare(store, next, row())).toBe("audience");
 
   const history = await readRows(store, ann, 0);
 
@@ -78,4 +78,39 @@ it("rolls the audience and receipt back if the thread insert fails", async () =>
   expect(await readAppState(store, ann, flow)).toEqual(before);
   expect(await store.query("select * from app_receipt")).toEqual([]);
   expect(await confirmShare(store, request, row())).toMatchObject({ app: { sharedVersion: 2 } });
+});
+
+it("removes a viewer from shared v2 without publishing working v3 or re-stamping v2", async () => {
+  const store = await withTwoVersions();
+  const { query } = store;
+  const first = { ...share(), viewers: ["a@example.com", "bob@example.com"] };
+
+  await confirmShare(store, first, row());
+  await intend(query, "c");
+  await publishVersion(
+    store,
+    { personId: ann, appId: flow, base: 2, manifest: manifest("c"), note: "v3", resolves: [] },
+    row(),
+  );
+
+  const history = await readRows(store, ann, 0);
+
+  const stamps = () =>
+    query("select version, shared_at from app_version where app_id = $1 order by version", [flow]);
+
+  const before = await stamps();
+  const base = { visibility: "named" as const, viewers: first.viewers, sharedVersion: 2 };
+  const removal = { ...share(), base, viewers: ["a@example.com"] };
+
+  expect(await confirmShare(store, { ...removal, version: 1 }, row())).toBe("stale");
+  expect(await confirmShare(store, removal, row())).toBe("audience");
+  expect(await confirmShare(store, removal, row())).toBe("known");
+  expect(await readAppState(store, ann, flow)).toMatchObject({
+    version: 3,
+    sharedVersion: 2,
+    visibility: "named",
+    viewers: [{ email: "a@example.com" }],
+  });
+  expect(await stamps()).toEqual(before);
+  expect(await readRows(store, ann, 0)).toEqual(history);
 });

@@ -12,7 +12,7 @@ export type ConfirmShare = AppShare &
     base: Audience & { sharedVersion: number | null };
   };
 
-export type ConfirmShareResult = AppChange | "stale" | "private";
+export type ConfirmShareResult = AppChange | "stale" | "private" | "audience";
 
 const lock = `with owner as (${liveOwner})
   select a.version, a.visibility, a.shared_version as "sharedVersion", a.taken_down_at as "takenDownAt"
@@ -60,7 +60,7 @@ export function shareMatches(
   const expected = audienceEmails(base.viewers);
 
   return (
-    app.version === share.version &&
+    (share.version === app.version || share.version === base.sharedVersion) &&
     app.sharedVersion === base.sharedVersion &&
     app.visibility === base.visibility &&
     known.length === expected.length &&
@@ -123,6 +123,15 @@ async function apply(store: Store, share: ConfirmShare, row: AppRow): Promise<Co
     );
 
     return "private";
+  }
+
+  if (version === app.sharedVersion) {
+    await query("update app set visibility = $2, updated_at = now() where id = $1", [
+      appId,
+      visibility,
+    ]);
+
+    return "audience";
   }
 
   const changed = await writeApp(store, personId, submit, [
