@@ -10,7 +10,8 @@ const statement = `with ${receiptOf(
     where a.person_id = $1 and c.app_id = $3 and c.id = $4 and not a.purge_pending`,
 )},
   resolved as (
-    update app_comment set resolved_at = case when $5 then coalesce(resolved_at, now()) end
+    update app_comment set resolved_at = case when $5 then coalesce(resolved_at, now()) end,
+      fixed_in_version = case when $5 then fixed_in_version end
     where app_id = (select app_id from receipt) and id = $4
   )
   select app_id from receipt`;

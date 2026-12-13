@@ -21,7 +21,7 @@ const loopGrants = [
   `grant update (name, exec, seen_at) on device to ${appRole}`,
   `grant update (target, version, updated_at) on environment to ${appRole}`,
   `grant select, insert, update on app_slug_hold to ${appRole}`,
-  `grant update (resolved_at, adopted_seq) on app_comment to ${appRole}`,
+  `grant update (resolved_at, fixed_in_version, adopted_seq) on app_comment to ${appRole}`,
   `grant select, insert, update on signal, signal_runs to ${appRole}`,
   `grant select, insert, update on sub_thread, sub_agent_run to ${appRole}`,
   `grant select, insert, update, delete on note, note_change to ${appRole}`,

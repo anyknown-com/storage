@@ -31,7 +31,7 @@ const statement = `with owner as (${liveOwner}),
     select id, version, $4::jsonb, $5, $9, $10 from moved
   ),
   resolved as (
-    update app_comment set resolved_at = now()
+    update app_comment set resolved_at = now(), fixed_in_version = (select version from moved)
     where app_id = (select id from moved) and id = any($6::uuid[]) and resolved_at is null
   ),
   inserted as (

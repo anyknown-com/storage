@@ -43,7 +43,12 @@ export type AppVersion = {
 
 export type AppViewerState = { email: string; seenAt: Date | null; signedIn: boolean };
 
-export type AppCommentState = { id: string; resolved: boolean };
+export type AppCommentState = {
+  id: string;
+  resolved: boolean;
+  fixedInVersion: number | null;
+  delivered: boolean;
+};
 
 export type AppState = Pick<StoredApp, "id" | "visibility" | "version" | "sharedVersion"> & {
   viewers: AppViewerState[];

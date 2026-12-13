@@ -3,6 +3,7 @@ import type { Store } from "../../store";
 import { openRow } from "../../thread/open-row";
 import { columns as rowColumns, type ThreadRow } from "../../thread/row";
 import { columns } from "./columns";
+import { lineage } from "./delivery";
 import { openComment } from "./open-comment";
 import type { AppComment, CommentWrite, NewComment } from "./types";
 import { writeComment } from "./write-comment";
@@ -11,7 +12,7 @@ type Written = AppComment & { row: (Omit<ThreadRow, "createdAt"> & { createdAt: 
 
 const ownerOf = `select person_id as "ownerId" from app where id = $1`;
 
-const statement = `with existing as (
+const statement = `with ${lineage("$1")}, existing as (
     select ${columns} from app_comment as c where c.app_id = $1 and c.id = $2
   ),
   added as (

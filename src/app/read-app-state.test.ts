@@ -39,8 +39,8 @@ describe("readAppState", () => {
         { email: "cy@example.com", seenAt: null, signedIn: false },
       ],
       comments: [
-        { id: comment, resolved: true },
-        { id: reply, resolved: false },
+        { id: comment, resolved: true, fixedInVersion: null, delivered: false },
+        { id: reply, resolved: false, fixedInVersion: null, delivered: false },
       ],
     });
     expect(await readAppState(store, bob, flow)).toBeNull();

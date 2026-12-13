@@ -1,16 +1,20 @@
 import type { Store } from "../store";
 import type { AppState, AppViewerState } from "./app";
 
+import { delivered, lineage } from "./comment/delivery";
+
 type JsonState = Omit<AppState, "viewers"> & {
   viewers: (Omit<AppViewerState, "seenAt"> & { seenAt: string | null })[];
 };
 
-const select = `select a.id, a.visibility, a.version, a.shared_version as "sharedVersion",
+const select = `with ${lineage("$2")}
+  select a.id, a.visibility, a.version, a.shared_version as "sharedVersion",
     coalesce((select jsonb_agg(jsonb_build_object('email', w.email, 'seenAt', w.seen_at,
         'signedIn', exists (select 1 from person as p where lower(p.email) = w.email))
         order by w.added_at, w.email)
       from app_viewer as w where w.app_id = a.id), '[]') as viewers,
-    coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'resolved', c.resolved_at is not null)
+    coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'resolved', c.resolved_at is not null,
+        'fixedInVersion', c.fixed_in_version, 'delivered', ${delivered})
         order by c.created_at, c.id)
       from app_comment as c where c.app_id = a.id), '[]') as comments
   from app as a where a.person_id = $1 and a.id = $2 and not a.purge_pending`;

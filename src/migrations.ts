@@ -1172,4 +1172,10 @@ create table if not exists server_deploy (
 insert into server_deploy default values on conflict do nothing;
 `,
   },
+  {
+    name: "0056_app_comment_fixed_in_version",
+    sql: `alter table app_comment add column if not exists fixed_in_version integer
+  check (fixed_in_version is null or (fixed_in_version > 0 and resolved_at is not null));
+`,
+  },
 ];

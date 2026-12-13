@@ -13,6 +13,8 @@ export type AppComment = {
   inputSeq: number | null;
   adoptedSeq: number | null;
   resolvedAt: Date | null;
+  fixedInVersion: number | null;
+  delivered: boolean;
   createdAt: Date;
 };
 
