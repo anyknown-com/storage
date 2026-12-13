@@ -1,8 +1,8 @@
 import type { Query } from "../query";
+import { lostAttachment } from "./file";
 
-const select = `select id from file
-  where person_id = $1 and input_seq is not null and lost_at is not null
-    and not purge_pending and purged_at is null
+const select = `select f.id from file as f
+  where f.person_id = $1 and ${lostAttachment}
     and not exists (select from person where id = $1 and deleting_at is not null)
   order by id`;
 

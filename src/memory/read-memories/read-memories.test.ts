@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
+import { newFile } from "../../file/fixture";
+import { markLost } from "../../file/mark-lost";
+import { readFileReason } from "../../file/read-file-reason";
+import { readLostIds } from "../../file/read-lost-ids";
 import type { Query } from "../../query";
 import type { Store } from "../../store";
 import { sealBody } from "../../thread/seal-body";
 import { readRows } from "../../thread/read-rows";
 import { applyMemory } from "../apply-memory/apply-memory";
 import { ann, bob, bus, busBoth, database, goal, note, prompt } from "../apply-memory/fixture";
+import { readMemory } from "../read-memory/read-memory";
 import { readCitedMemories, readMemories } from "./read-memories";
 
 const link = {
@@ -171,6 +176,36 @@ describe("readMemories", () => {
     const [memory] = await readMemories(store, ann);
 
     expect(memory.attachments.map(({ kind }) => kind)).toEqual(["link"]);
+  });
+
+  it("reports a lost memory-only attachment by id, never by name, until repaired", async () => {
+    const store = await stored();
+    const { query } = store;
+
+    expect(
+      await query("select input_seq from file where person_id = $1 and id = $2", [ann, prompt]),
+    ).toEqual([{ input_seq: null }]);
+    await markLost(query, ann, prompt, newFile(prompt).key);
+
+    expect(await readLostIds(query, ann)).toEqual([prompt]);
+    expect(await readFileReason(query, ann, prompt)).toBe("lost");
+    expect(await readLostIds(query, bob)).toEqual([]);
+    expect(await readFileReason(query, bob, prompt)).toBe("no-access");
+
+    const [listed] = await readMemories(store, ann);
+    const [cited] = await readCitedMemories(store, ann);
+    const detail = await readMemory(store, ann, bus);
+
+    for (const memory of [listed, cited, detail?.memory])
+      expect(memory?.attachments.map(({ kind }) => kind)).toEqual(["link"]);
+
+    await query("update file set lost_at = null where person_id = $1 and id = $2", [ann, prompt]);
+    expect(await readLostIds(query, ann)).toEqual([]);
+    expect((await readMemories(store, ann))[0].attachments).toContainEqual(
+      expect.objectContaining({
+        file: expect.objectContaining({ id: prompt, name: "prompt-template.md" }),
+      }),
+    );
   });
 
   it("counts uses through the thread_memory_opened index", async () => {

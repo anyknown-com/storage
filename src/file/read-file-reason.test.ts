@@ -24,7 +24,11 @@ it("only describes a lost or purged file to its owner and never lists a hidden n
 
   expect(await readFileReason(query, ann, id)).toBe("lost");
   expect(await readFileReason(query, ann, free)).toBe("no-access");
-  expect(await readFileReason(query, ann, pending)).toBe("no-access");
+  expect(
+    await query("select purged_at from file where person_id = $1 and id = $2", [ann, pending]),
+  ).toEqual([{ purged_at: null }]);
+  expect(await readFileReason(query, ann, pending)).toBe("deleted");
+  expect(await readFileReason(query, bob, pending)).toBe("no-access");
   expect(await readFileReason(query, bob, id)).toBe("no-access");
   expect(await readFileReason(query, bob, absent)).toBe("no-access");
   expect(await readLostIds(query, ann)).toEqual([id]);
@@ -38,7 +42,7 @@ it("only describes a lost or purged file to its owner and never lists a hidden n
   await markLost(query, ann, id, newFile(id).key);
   await query("update file set purge_pending = true where person_id = $1 and id = $2", [ann, id]);
   expect(await readLostIds(query, ann)).toEqual([]);
-  expect(await readFileReason(query, ann, id)).toBe("no-access");
+  expect(await readFileReason(query, ann, id)).toBe("deleted");
 
   await scrubFile(query, ann, id);
   await upsertPurged(query, ann, absent);

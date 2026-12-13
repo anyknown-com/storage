@@ -7,7 +7,7 @@ const columns = `select m.id,
           'file', jsonb_build_object('id', f.id, 'name', f.name, 'mediaType', f.media_type,
             'size', f.size, 'width', f.width, 'height', f.height)) as attachment
         from memory_file as mf join file as f on f.person_id = mf.person_id and f.id = mf.file_id
-          and not f.purge_pending
+          and not f.purge_pending and f.purged_at is null and f.lost_at is null
         where mf.person_id = m.person_id and mf.memory_id = m.id
         union all
         select (l->>'addedAt')::timestamptz, jsonb_build_object('kind', 'link', 'link', l)
