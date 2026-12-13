@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { newFile } from "../../file/fixture";
+import { markLost } from "../../file/mark-lost";
 import type { Query } from "../../query";
 import type { Store } from "../../store";
 import { readRows } from "../../thread/read-rows";
@@ -243,6 +245,24 @@ describe("applyMemory edits", () => {
         edit({ action: "attach", file: { fileId: foreign, kind: "reference" } }),
       ),
     ).toBeNull();
+  });
+
+  it("refuses a lost file without attaching it or writing its name to the thread", async () => {
+    const store = await stored();
+    const change = edit({ action: "attach", file: { fileId: script, kind: "reference" } });
+
+    expect(await markLost(store.query, ann, script, newFile(script).key)).toBe(true);
+    expect(await unchanged(store, change)).toBeNull();
+    expect(await files(store.query)).toEqual([{ fileId: prompt, kind: "reference" }]);
+
+    await store.query("update file set lost_at = null where person_id = $1 and id = $2", [
+      ann,
+      script,
+    ]);
+    expect(await applyMemory(store, change, { id: crypto.randomUUID() })).toMatchObject({
+      memory: { seq: 4 },
+      row: { body: { attachment: { kind: "reference", name: "check-agents.sh" } } },
+    });
   });
 
   it("attaches a link once", async () => {

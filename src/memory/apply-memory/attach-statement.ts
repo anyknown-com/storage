@@ -13,6 +13,7 @@ export const attachStatement = withReplay(
     select f.id as file_id, $8::text as kind, f.name
     from target as t join file as f
       on f.person_id = $1 and f.id = $7::uuid and not f.purge_pending
+        and f.purged_at is null and f.lost_at is null
     where not exists (select 1 from memory_file as m
       where m.person_id = $1 and m.memory_id = t.id and m.file_id = f.id)
   ),
