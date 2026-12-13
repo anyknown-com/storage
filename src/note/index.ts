@@ -11,5 +11,6 @@ export type {
 } from "./note";
 export { readNote } from "./read-note";
 export { readNoteChanges } from "./read-note-changes";
+export { notePageBudget, type NotePage, readNotePage } from "./read-note-page";
 export { readNotes } from "./read-notes";
 export { setNote } from "./set-note";
