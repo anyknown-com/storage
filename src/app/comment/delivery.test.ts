@@ -11,7 +11,7 @@ import { resolveComment } from "./resolve-comment";
 const row = () => ({ id: crypto.randomUUID() });
 const frame = () => ({ personId: ann, appId: flow, frameId: crypto.randomUUID() });
 
-it("distinguishes a working fix from a delivered fix, including after a restore", async () => {
+async function fixedInThree() {
   const store = await withTwoVersions();
 
   const share = (version: number, sharedVersion: number | null) =>
@@ -45,11 +45,14 @@ it("distinguishes a working fix from a delivered fix, including after a restore"
   const commentId = source.id;
   const state = async () => (await readAppState(store, ann, flow))?.comments[0];
 
-  const check = async (delivered: boolean) => {
-    const fix = { fixedInVersion: 3, delivered };
+  const check = async (delivered: boolean, resolved = true, fixedInVersion = 3) => {
+    const fix = { fixedInVersion, delivered };
 
-    expect(await state()).toEqual({ id: commentId, resolved: true, ...fix });
-    expect(await readComments(store, flow)).toMatchObject([{ version: 2, ...fix }]);
+    expect(await state()).toEqual({ id: commentId, resolved, ...fix });
+    const comments = await readComments(store, flow);
+
+    expect(comments).toMatchObject([{ version: 2, ...fix }]);
+    expect(comments[0].resolvedAt !== null).toBe(resolved);
     expect((await insertComment(store, source))?.comment).toMatchObject(fix);
   };
 
@@ -67,14 +70,24 @@ it("distinguishes a working fix from a delivered fix, including after a restore"
     },
     row(),
   );
+
+  return { store, share, state, check, commentId };
+}
+
+it("distinguishes a working fix from a delivered fix, including after a restore", async () => {
+  const { store, share, state, check, commentId } = await fixedInThree();
+
   await check(false);
   await share(3, 2);
   await check(true);
 
   await restoreVersion(store, { ...frame(), version: 2 }, row());
-  await check(true);
+  await check(true, false);
+  expect(await readComments(store, flow, bob)).toMatchObject([
+    { resolvedAt: expect.any(Date), delivered: true },
+  ]);
   await share(4, 3);
-  await check(false);
+  await check(false, false);
 
   await restoreVersion(store, { ...frame(), version: 3 }, row());
   await share(5, 4);
@@ -94,4 +107,51 @@ it("distinguishes a working fix from a delivered fix, including after a restore"
     fixedInVersion: null,
     delivered: false,
   });
+
+  await intend(store.query, "d");
+  await publishVersion(
+    store,
+    {
+      personId: ann,
+      appId: flow,
+      base: 5,
+      manifest: manifest("d"),
+      note: "Versioned fix",
+      resolves: [commentId],
+    },
+    row(),
+  );
+  await check(false, true, 6);
+});
+
+it("records a fresh v5 fix after v4 rolled back to v2, but keeps it on a normal v6", async () => {
+  const { store, share, state, check, commentId } = await fixedInThree();
+
+  await share(3, 2);
+  await restoreVersion(store, { ...frame(), version: 2 }, row());
+  await share(4, 3);
+
+  const fix = async (base: number, key: string) => {
+    await intend(store.query, key);
+    await publishVersion(
+      store,
+      {
+        personId: ann,
+        appId: flow,
+        base,
+        manifest: manifest(key),
+        note: "adjust",
+        resolves: [commentId],
+      },
+      row(),
+    );
+  };
+
+  expect(await state()).toMatchObject({ resolved: false, fixedInVersion: 3, delivered: false });
+  await fix(4, "d");
+  await check(false, true, 5);
+  await share(5, 4);
+  await check(true, true, 5);
+  await fix(5, "e");
+  await check(true, true, 5);
 });
