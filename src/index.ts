@@ -27,17 +27,8 @@ export { insertReply } from "./app/comment/insert-reply";
 export { readCommentApp } from "./app/comment/read-comment-app";
 export { readComments } from "./app/comment/read-comments";
 export { resolveComment } from "./app/comment/resolve-comment";
-export type {
-  AppAdoption,
-  AppComment,
-  AppFeedback,
-  AppInput,
-  AppInputWrite,
-  AppReply,
-  AppResolution,
-  CommentWrite,
-  NewComment,
-} from "./app/comment/types";
+export type * from "./app/comment/types";
+export * from "./app/confirm-share";
 export { createApp } from "./app/create-app";
 export { deleteEndedSlugHolds } from "./app/delete-ended-slug-holds";
 export { publishVersion } from "./app/publish-version";
