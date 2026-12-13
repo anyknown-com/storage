@@ -2,7 +2,7 @@ import type { Store } from "../store";
 import { columns as rowColumns } from "../thread/row";
 import { columns, type AppPublish, type AppRow, type AppWrite } from "./app";
 import { appBody } from "./app-body";
-import { workingLineage } from "./comment/delivery";
+import { fixes, workingFix, workingLineage } from "./comment/delivery";
 import { freshAttempts } from "./fresh-attempts";
 import { liveOwner } from "./live-owner";
 import { sealManifest } from "./seal-manifest";
@@ -32,9 +32,10 @@ const statement = `with recursive ${workingLineage("$2")}, owner as (${liveOwner
     select id, version, $4::jsonb, $5, $9, $10 from moved
   ),
   resolved as (
-    update app_comment as c set resolved_at = now(), fixed_in_version = (select version from moved)
+    update app_comment as c set resolved_at = now(), prior_fix_versions = ${fixes},
+      fixed_in_version = (select version from moved)
     where app_id = (select id from moved) and id = any($6::uuid[])
-      and (c.fixed_in_version is null or c.fixed_in_version not in (select version from working))
+      and ${workingFix} is null
   ),
   inserted as (
     insert into thread (person_id, seq, id, kind, item_id, run_id, model, body)

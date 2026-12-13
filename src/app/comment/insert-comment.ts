@@ -2,7 +2,7 @@ import type { Json } from "../../seal";
 import type { Store } from "../../store";
 import { openRow } from "../../thread/open-row";
 import { columns as rowColumns, type ThreadRow } from "../../thread/row";
-import { columns } from "./columns";
+import { columns, commentFix, resolution } from "./columns";
 import { lineage } from "./delivery";
 import { openComment } from "./open-comment";
 import type { AppComment, CommentWrite, NewComment } from "./types";
@@ -13,7 +13,8 @@ type Written = AppComment & { row: (Omit<ThreadRow, "createdAt"> & { createdAt: 
 const ownerOf = `select person_id as "ownerId" from app where id = $1`;
 
 const statement = `with ${lineage("$1")}, existing as (
-    select ${columns} from app_comment as c where c.app_id = $1 and c.id = $2
+    select ${columns}, ${resolution} from app_comment as c ${commentFix(true)}
+    where c.app_id = $1 and c.id = $2
   ),
   added as (
     insert into app_comment as c (app_id, id, number, author, text, target, version)
@@ -25,7 +26,8 @@ const statement = `with ${lineage("$1")}, existing as (
       and not exists (select 1 from existing)
       and (select count(*) from app_comment where app_id = a.id and author = p.id
         and parent_id is null and created_at >= date_trunc('day', now(), 'UTC')) < 50
-    returning ${columns}
+    returning ${columns}, c.resolved_at as "resolvedAt", c.fixed_in_version as "fixedInVersion",
+      false as delivered
   ),
   notice as (
     insert into thread (person_id, seq, id, kind, body)

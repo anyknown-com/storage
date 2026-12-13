@@ -2,7 +2,7 @@ import type { Store } from "../../store";
 import { receiptOf } from "../receipt/receipt-of";
 import type { AppReceiptResult } from "../receipt/types";
 import { writeReceipt } from "../receipt/write-receipt";
-import { workingLineage, workingResolved } from "./delivery";
+import { fixes, workingLineage, workingResolved } from "./delivery";
 import type { AppResolution } from "./types";
 
 const statement = `with recursive ${workingLineage("$3")}, ${receiptOf(
@@ -13,6 +13,8 @@ const statement = `with recursive ${workingLineage("$3")}, ${receiptOf(
   resolved as (
     update app_comment as c set
       resolved_at = case when $5 and ${workingResolved} then resolved_at when $5 then now() end,
+      prior_fix_versions = case when not $5 then '{}'::integer[] when ${workingResolved}
+        then c.prior_fix_versions else ${fixes} end,
       fixed_in_version = case when $5 and ${workingResolved} then fixed_in_version end
     where app_id = (select app_id from receipt) and id = $4
   )

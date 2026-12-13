@@ -162,6 +162,7 @@ describe("migrate", () => {
       "0055_feedback_deploy",
       "0056_app_comment_fixed_in_version",
       "0057_note_trash",
+      "0058_app_comment_fix_history",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(await query("select name from migration order by name")).toEqual([
@@ -217,6 +218,7 @@ describe("migrate", () => {
       { name: "0055_feedback_deploy" },
       { name: "0056_app_comment_fixed_in_version" },
       { name: "0057_note_trash" },
+      { name: "0058_app_comment_fix_history" },
     ]);
   });
 
@@ -274,6 +276,7 @@ describe("migrate", () => {
       "0055_feedback_deploy",
       "0056_app_comment_fixed_in_version",
       "0057_note_trash",
+      "0058_app_comment_fix_history",
     ]);
     expect(await query("select indexdef from pg_indexes where indexname = 'thread_kind'")).toEqual([
       { indexdef: "CREATE INDEX thread_kind ON public.thread USING btree (person_id, kind, seq)" },
@@ -331,6 +334,7 @@ describe("migrate", () => {
       "0055_feedback_deploy",
       "0056_app_comment_fixed_in_version",
       "0057_note_trash",
+      "0058_app_comment_fix_history",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_action'"),
@@ -392,6 +396,7 @@ describe("migrate", () => {
       "0055_feedback_deploy",
       "0056_app_comment_fixed_in_version",
       "0057_note_trash",
+      "0058_app_comment_fix_history",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_memory_opened'"),
@@ -451,6 +456,7 @@ describe("migrate", () => {
       "0055_feedback_deploy",
       "0056_app_comment_fixed_in_version",
       "0057_note_trash",
+      "0058_app_comment_fix_history",
     ]);
     expect(
       await query<{ table_name: string }>(
@@ -514,6 +520,7 @@ describe("migrate", () => {
               "0055_feedback_deploy",
               "0056_app_comment_fixed_in_version",
               "0057_note_trash",
+              "0058_app_comment_fix_history",
             ].includes(name),
         ),
     );
@@ -554,6 +561,7 @@ describe("migrate", () => {
       "0055_feedback_deploy",
       "0056_app_comment_fixed_in_version",
       "0057_note_trash",
+      "0058_app_comment_fix_history",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(
@@ -630,6 +638,7 @@ describe("migrate", () => {
       "0055_feedback_deploy",
       "0056_app_comment_fixed_in_version",
       "0057_note_trash",
+      "0058_app_comment_fix_history",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(
@@ -1043,7 +1052,7 @@ describe("migrate", () => {
   it("0036 gives every scope that has a workspace a cloud environment row", async () => {
     const query = database();
 
-    await applyFirst(query, migrations.length - 22);
+    await applyFirst(query, migrations.length - 23);
     await query("insert into person (id, email) values ($1, 'ann@example.com')", [ann]);
     await query(
       "insert into workspace (person_id, scope, revision) values ($1, $2, gen_random_uuid())",
@@ -1073,6 +1082,7 @@ describe("migrate", () => {
       "0055_feedback_deploy",
       "0056_app_comment_fixed_in_version",
       "0057_note_trash",
+      "0058_app_comment_fix_history",
     ]);
     expect(await query("select person_id, scope, target, version from environment")).toEqual([
       { person_id: ann, scope: goal, target: "cloud", version: 1 },
@@ -1082,7 +1092,7 @@ describe("migrate", () => {
   it("0038 deletes the old permission rows and keeps the other rows", async () => {
     const query = database();
 
-    await applyFirst(query, migrations.length - 20);
+    await applyFirst(query, migrations.length - 21);
     await query("insert into person (id, email) values ($1, 'ann@example.com')", [ann]);
     await insertRow(query, ann, 1, row);
     await query("insert into thread (person_id, seq, id, kind, body) values ($1, 2, $2, $3, $4)", [
@@ -1113,6 +1123,7 @@ describe("migrate", () => {
       "0055_feedback_deploy",
       "0056_app_comment_fixed_in_version",
       "0057_note_trash",
+      "0058_app_comment_fix_history",
     ]);
     expect(await query("select seq::int as seq, kind from thread")).toEqual([
       { seq: 1, kind: "input" },
@@ -1294,7 +1305,7 @@ describe("migrate", () => {
   it("0048 adds signal modes with defaults, creates signal_runs with its checks and can run again", async () => {
     const query = database();
 
-    await applyFirst(query, migrations.length - 10);
+    await applyFirst(query, migrations.length - 11);
     await query("insert into person (id, email) values ($1, 'ann@example.com')", [ann]);
     await query(
       `insert into signal (person_id, id, kind, title, summary, instruction, spec, scope, state, revision)
@@ -1312,6 +1323,7 @@ describe("migrate", () => {
       "0055_feedback_deploy",
       "0056_app_comment_fixed_in_version",
       "0057_note_trash",
+      "0058_app_comment_fix_history",
     ]);
     expect(await query("select execution_mode, permission_mode from signal")).toEqual([
       { execution_mode: "sub_agent", permission_mode: "auto" },
@@ -1384,7 +1396,7 @@ describe("migrate", () => {
   it("0049 gives an existing Pass item self_only, accepts fill uses and grants and can run again", async () => {
     const query = database();
 
-    await applyFirst(query, migrations.length - 9);
+    await applyFirst(query, migrations.length - 10);
     await query("insert into person (id, email) values ($1, 'ann@example.com')", [ann]);
     await query(
       `insert into pass_item (person_id, id, revision, key_id, iv, card, name_key)
@@ -1401,6 +1413,7 @@ describe("migrate", () => {
       "0055_feedback_deploy",
       "0056_app_comment_fixed_in_version",
       "0057_note_trash",
+      "0058_app_comment_fix_history",
     ]);
     expect(await query("select ai_login_policy from pass_item")).toEqual([
       { ai_login_policy: "self_only" },

@@ -1,7 +1,13 @@
 import type { Store } from "../store";
 import type { AppState, AppViewerState } from "./app";
 
-import { delivered, lineage, workingLineage, workingResolved } from "./comment/delivery";
+import {
+  lineage,
+  sharedFix,
+  workingFix,
+  workingLineage,
+  workingResolved,
+} from "./comment/delivery";
 
 type JsonState = Omit<AppState, "viewers"> & {
   viewers: (Omit<AppViewerState, "seenAt"> & { seenAt: string | null })[];
@@ -14,7 +20,8 @@ const select = `with ${lineage("$2")}, ${workingLineage("$2")}
         order by w.added_at, w.email)
       from app_viewer as w where w.app_id = a.id), '[]') as viewers,
     coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'resolved', ${workingResolved},
-        'fixedInVersion', c.fixed_in_version, 'delivered', ${delivered})
+        'fixedInVersion', coalesce(${workingFix}, c.fixed_in_version),
+        'delivered', ${sharedFix} is not null)
         order by c.created_at, c.id)
       from app_comment as c where c.app_id = a.id), '[]') as comments
   from app as a where a.person_id = $1 and a.id = $2 and not a.purge_pending`;

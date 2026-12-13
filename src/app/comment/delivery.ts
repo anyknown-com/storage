@@ -17,7 +17,15 @@ export const workingLineage = (appId: AppParam) => `working(version) as (
     ${parents(appId, "working")}
   )`;
 
-export const workingResolved = `(c.resolved_at is not null and
-  (c.fixed_in_version is null or c.fixed_in_version in (select version from working)))`;
+// Keep 0056's latest marker (including pre-migration rows) alongside earlier branch fixes.
+export const fixes = `case when c.fixed_in_version is null then c.prior_fix_versions
+  else array_append(c.prior_fix_versions, c.fixed_in_version) end`;
 
-export const delivered = `(c.fixed_in_version is not null and c.fixed_in_version in (select version from lineage))`;
+const fixOn = (source: "lineage" | "working") => `(select max(f.version)
+  from unnest(${fixes}) as f(version) where f.version in (select version from ${source}))`;
+
+export const workingFix = fixOn("working");
+export const sharedFix = fixOn("lineage");
+
+export const workingResolved = `(c.resolved_at is not null and
+  (c.fixed_in_version is null or ${workingFix} is not null))`;

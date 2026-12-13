@@ -1186,4 +1186,9 @@ create index if not exists note_trash_expiry
   on note (trashed_at, person_id, id) where trashed_at is not null;
 `,
   },
+  {
+    name: "0058_app_comment_fix_history",
+    sql: `alter table app_comment add column if not exists prior_fix_versions integer[] not null default '{}';
+`,
+  },
 ];
