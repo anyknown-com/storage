@@ -1,4 +1,4 @@
-export { deleteNote } from "./delete-note";
+export { deleteNote, moveNoteToTrash } from "./delete-note";
 export { insertNote, NoteExistsError } from "./insert-note";
 export type {
   NewNote,

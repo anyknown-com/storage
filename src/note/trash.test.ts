@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { actAs, appRole, withLoopRoles } from "../move/loop-roles";
 import { purgePerson } from "../purge/person/purge-person";
 import type { Store } from "../store";
-import { deleteNote } from "./delete-note";
+import { deleteNote, moveNoteToTrash } from "./delete-note";
 import { ann, bob, database, trip, tripRow } from "./fixture";
 import { insertNote, NoteExistsError } from "./insert-note";
 import { readNote } from "./read-note";
@@ -22,9 +22,11 @@ async function moved(store: Store) {
   const { revision } = await insertNote(store, tripRow);
   const saved = await setNote(store, ann, trip, revision, { body: "Latest" }, { seq: 7 });
 
-  expect(await deleteNote(store, ann, trip, saved!.revision)).toBe(true);
+  const movedRevision = await moveNoteToTrash(store, ann, trip, saved!.revision);
 
   const [entry] = await readNoteTrash(store, ann);
+
+  expect(movedRevision).toBe(entry.revision);
 
   return { entry, saved: saved! };
 }
