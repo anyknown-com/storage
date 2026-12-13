@@ -1,3 +1,5 @@
+import { NotATokenError } from "../seal/text";
+import { TextDecodeError } from "../seal/text/open-text";
 import type { Store } from "../store";
 import type { StoredNote } from "./note";
 
@@ -27,10 +29,13 @@ export async function readNotePage(
   store: Store,
   personId: string,
   cursor?: string,
+  signal?: Pick<AbortSignal, "throwIfAborted">,
 ): Promise<NotePage> {
   const params = [personId, notePageBudget.rows, notePageBudget.bytes];
 
   if (cursor !== undefined) params.push(cursor);
+
+  signal?.throwIfAborted();
 
   const rows = await store.query<Candidate>(select(cursor !== undefined), params);
   const notes: Body[] = [];
@@ -38,11 +43,17 @@ export async function readNotePage(
   let skipped = 0;
 
   for (const { id, revision, body } of rows) {
+    signal?.throwIfAborted();
+
     if (body === null) return { notes, skipped, nextCursor: scanned };
 
     scanned = id;
 
-    const opened = await store.vault.open(personId, body).catch(() => null);
+    const opened = await store.vault.open(personId, body).catch((error: unknown) => {
+      if (error instanceof NotATokenError || error instanceof TextDecodeError) return null;
+
+      throw error;
+    });
 
     if (typeof opened === "string") notes.push({ id, revision, body: opened });
     else skipped++;

@@ -22,6 +22,26 @@ const clearOf = (keys: TextKeys, personId: string, token: string) => {
 const jsonOf = async (keys: TextKeys, personId: string, token: string) =>
   new TextDecoder().decode(await clearOf(keys, personId, token));
 
+// Mark only failures inside a *record* decode. Unwrapping the person's keys can
+// also fail with OperationError, before this boundary, and must fail the page.
+export class TextDecodeError extends Error {
+  constructor(name: string) {
+    super("Could not decode sealed text.");
+    this.name = name;
+  }
+}
+
 export async function openText(keys: TextKeys, personId: string, token: string): Promise<Json> {
-  return JSON.parse(await jsonOf(keys, personId, token));
+  try {
+    return JSON.parse(await jsonOf(keys, personId, token));
+  } catch (error) {
+    if (
+      error instanceof SyntaxError ||
+      (error instanceof DOMException &&
+        (error.name === "OperationError" || error.name === "InvalidCharacterError"))
+    )
+      throw new TextDecodeError(error.name);
+
+    throw error;
+  }
 }

@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+import { UnknownDataKeyError } from "../seal/text";
 import { ann, bob, database, trip, tripRow } from "./fixture";
 import { insertNote } from "./insert-note";
 import { notePageBudget, readNotePage } from "./read-note-page";
@@ -107,4 +108,59 @@ it("scans an oversized body on its own and advances even when that entire page i
     nextCursor: idOf(2),
   });
   expect((await readNotePage(store, ann, idOf(2))).notes.map(({ id }) => id)).toEqual([idOf(3)]);
+});
+
+it("skips only a broken base64 payload or record-level authentication, not an absent data key", async () => {
+  const store = await database();
+  const update = "update note set body = $3 where person_id = $1 and id = $2";
+
+  for (const n of [1, 2, 3]) await insertNote(store, { ...tripRow, id: idOf(n) });
+
+  await store.query(update, [ann, idOf(1), "s1.1.A"]);
+  await store.query(update, [ann, idOf(2), await store.vault.seal(bob, "wrong owner")]);
+
+  const page = await readNotePage(store, ann);
+
+  expect(page.skipped).toBe(2);
+  expect(page.notes.map(({ id }) => id)).toEqual([idOf(3)]);
+  await store.query(update, [ann, idOf(3), "s1.99.AA"]);
+  await expect(readNotePage(store, ann)).rejects.toBeInstanceOf(UnknownDataKeyError);
+});
+
+it("rejects the page on key-load errors, including unwrap failures with the same name as bad ciphertext", async () => {
+  const store = await database();
+
+  for (const n of [1, 2]) await insertNote(store, { ...tripRow, id: idOf(n) });
+
+  const open = vi.spyOn(store.vault, "open");
+
+  for (const failure of [
+    new Error("database unavailable"),
+    Object.assign(new Error("ring key unavailable"), { name: "MissingRingKeyError" }),
+    new DOMException("cannot unwrap", "OperationError"),
+    new SyntaxError("invalid key configuration"),
+  ]) {
+    open.mockRejectedValueOnce(failure);
+    await expect(readNotePage(store, ann)).rejects.toBe(failure);
+    expect(open).toHaveBeenCalledTimes(1);
+    open.mockClear();
+  }
+});
+
+it("stops opening rows after the caller abandons the page", async () => {
+  const store = await database();
+  const stop = new AbortController();
+
+  for (const n of [1, 2]) await insertNote(store, { ...tripRow, id: idOf(n) });
+
+  const open = vi.spyOn(store.vault, "open").mockImplementationOnce(async () => {
+    stop.abort();
+
+    return "first";
+  });
+
+  await expect(readNotePage(store, ann, undefined, stop.signal)).rejects.toMatchObject({
+    name: "AbortError",
+  });
+  expect(open).toHaveBeenCalledTimes(1);
 });
