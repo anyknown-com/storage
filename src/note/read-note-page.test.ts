@@ -16,6 +16,7 @@ it("opens only the owner's bodies in id order, never title, preview, tag or anot
   expect(await readNotePage(store, ann)).toEqual({
     notes: [{ id: trip, revision: mine.revision, body: tripRow.body }],
     nextCursor: null,
+    skipped: 0,
   });
   expect(open).toHaveBeenCalledTimes(1);
   expect(open).toHaveBeenCalledWith(ann, expect.not.stringContaining(tripRow.body));
@@ -62,10 +63,48 @@ it("fits one maximum escaped note, but never opens or transfers the body over th
   expect((await readNotePage(store, ann, idOf(1))).nextCursor).toBeNull();
 });
 
-it("does not report a corrupt body as an exhausted page", async () => {
+it("skips a broken token and non-text plaintext and keeps scanning without disclosing either", async () => {
   const store = await database();
 
-  await insertNote(store, tripRow);
-  await store.query("update note set body = 'broken' where person_id = $1", [ann]);
-  await expect(readNotePage(store, ann)).rejects.toThrow("not sealed text");
+  for (const n of [1, 2, 3]) await insertNote(store, { ...tripRow, id: idOf(n) });
+
+  const update = "update note set body = $3 where person_id = $1 and id = $2";
+
+  await store.query(update, [ann, idOf(1), "broken"]);
+  await store.query(update, [ann, idOf(2), await store.vault.seal(ann, { private: true })]);
+
+  const page = await readNotePage(store, ann);
+
+  expect(page.skipped).toBe(2);
+  expect(page.notes.map(({ id }) => id)).toEqual([idOf(3)]);
+  expect(page.nextCursor).toBeNull();
+});
+
+it("scans an oversized body on its own and advances even when that entire page is unreadable", async () => {
+  const store = await database();
+  const body = "x".repeat(1_600_000);
+
+  await insertNote(store, { ...tripRow, id: idOf(1) });
+  await insertNote(store, { ...tripRow, id: idOf(2), body });
+  await insertNote(store, { ...tripRow, id: idOf(3) });
+
+  const first = await readNotePage(store, ann);
+  const large = await readNotePage(store, ann, first.nextCursor!);
+
+  expect(first.nextCursor).toBe(idOf(1));
+  expect(large.notes).toHaveLength(1);
+  expect(large.notes[0].body.length).toBe(body.length);
+  expect(large.nextCursor).toBe(idOf(2));
+  await store.query("update note set body = repeat('!', $3) where person_id = $1 and id = $2", [
+    ann,
+    idOf(2),
+    notePageBudget.bytes + 1,
+  ]);
+
+  expect(await readNotePage(store, ann, idOf(1))).toEqual({
+    notes: [],
+    skipped: 1,
+    nextCursor: idOf(2),
+  });
+  expect((await readNotePage(store, ann, idOf(2))).notes.map(({ id }) => id)).toEqual([idOf(3)]);
 });
