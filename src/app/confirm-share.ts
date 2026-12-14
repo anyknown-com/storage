@@ -68,6 +68,15 @@ export function shareMatches(
   );
 }
 
+type ShareReceipt = { kind: string; matches: boolean };
+
+function receiptOutcome({ kind, matches }: ShareReceipt): "known" | "stale" | null {
+  if (!matches) return null;
+  if (kind === "app-share-stale") return "stale";
+
+  return kind === "app-share" ? "known" : null;
+}
+
 async function apply(store: Store, share: ConfirmShare, row: AppRow): Promise<ConfirmShareResult> {
   const { personId, frameId, appId, version, visibility, by } = share;
   const { query } = store;
@@ -75,36 +84,34 @@ async function apply(store: Store, share: ConfirmShare, row: AppRow): Promise<Co
 
   if (!app) return null;
 
-  const [receipt] = await query<{ matches: boolean }>(
-    "select kind = 'app-share' and app_id = $3 as matches from app_receipt where person_id = $1 and frame_id = $2",
+  const [receipt] = await query<ShareReceipt>(
+    "select kind, app_id = $3 as matches from app_receipt where person_id = $1 and frame_id = $2",
     [personId, frameId, appId],
   );
 
-  if (receipt) return receipt.matches ? "known" : null;
+  if (receipt) return receiptOutcome(receipt);
   if (app.takenDownAt !== null && visibility !== "private") return null;
 
   const held = await query<{ email: string }>("select email from app_viewer where app_id = $1", [
     appId,
   ]);
 
-  if (
-    !shareMatches(
-      share,
-      app,
-      held.map(({ email }) => email),
-    )
-  )
-    return "stale";
-
-  const viewers = audienceEmails(share.viewers);
+  const matches = shareMatches(
+    share,
+    app,
+    held.map(({ email }) => email),
+  );
 
   const [written] = await query(
     `insert into app_receipt (person_id, frame_id, kind, app_id)
-     values ($1, $2, 'app-share', $3) on conflict (person_id, frame_id) do nothing returning app_id`,
-    [personId, frameId, appId],
+     values ($1, $2, $4, $3) on conflict (person_id, frame_id) do nothing returning app_id`,
+    [personId, frameId, appId, matches ? "app-share" : "app-share-stale"],
   );
 
   if (!written) return null;
+  if (!matches) return "stale";
+
+  const viewers = audienceEmails(share.viewers);
 
   await query("delete from app_viewer where app_id = $1 and not (email = any($2::text[]))", [
     appId,

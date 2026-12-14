@@ -19,7 +19,7 @@ const share = (): ConfirmShare => ({
   base: { visibility: "private", sharedVersion: null, viewers: [] },
 });
 
-it("refuses an offline confirmation after only the working version changes, without any write", async () => {
+it("refuses an offline confirmation after only the working version changes, without changing the app", async () => {
   const store = await withTwoVersions();
   const { query } = store;
   const pending = share();
@@ -36,7 +36,9 @@ it("refuses an offline confirmation after only the working version changes, with
 
   expect(await confirmShare(store, pending, row())).toBe("stale");
   expect(await readAppState(store, ann, flow)).toEqual(before);
-  expect(await query("select * from app_receipt")).toEqual([]);
+  expect(await query("select kind, frame_id from app_receipt")).toEqual([
+    { kind: "app-share-stale", frame_id: pending.frameId },
+  ]);
   expect(await readRows(store, ann, 0)).toEqual(history);
 });
 
@@ -65,7 +67,36 @@ it("changes the complete audience once and refuses an older list even at the sam
       expect.objectContaining({ email: "a@example.com" }),
     ]),
   );
-  expect(await store.query("select count(*)::int as n from app_receipt")).toEqual([{ n: 2 }]);
+  expect(await store.query("select count(*)::int as n from app_receipt")).toEqual([{ n: 3 }]);
+});
+
+it("keeps a stale confirmation refused when its original audience comes back", async () => {
+  const store = await withTwoVersions();
+  const pending = { ...share(), visibility: "public" as const, viewers: [] };
+
+  await confirmShare(store, share(), row());
+  expect(await confirmShare(store, pending, row())).toBe("stale");
+
+  const unshare = {
+    ...share(),
+    visibility: "private" as const,
+    viewers: [],
+    base: { visibility: "named" as const, viewers: ["bob@example.com"], sharedVersion: 2 },
+  };
+
+  expect(await confirmShare(store, unshare, row())).toBe("private");
+
+  const before = await readAppState(store, ann, flow);
+  const history = await readRows(store, ann, 0);
+
+  expect(await confirmShare(store, pending, row())).toBe("stale");
+  expect(await readAppState(store, ann, flow)).toEqual(before);
+  expect(await readRows(store, ann, 0)).toEqual(history);
+  expect(
+    await confirmShare(store, { ...pending, frameId: crypto.randomUUID() }, row()),
+  ).toMatchObject({
+    app: { sharedVersion: 2, visibility: "public" },
+  });
 });
 
 it("rolls the audience and receipt back if the thread insert fails", async () => {
@@ -102,7 +133,9 @@ it("removes a viewer from shared v2 without publishing working v3 or re-stamping
   const base = { visibility: "named" as const, viewers: first.viewers, sharedVersion: 2 };
   const removal = { ...share(), base, viewers: ["a@example.com"] };
 
-  expect(await confirmShare(store, { ...removal, version: 1 }, row())).toBe("stale");
+  expect(
+    await confirmShare(store, { ...removal, version: 1, frameId: crypto.randomUUID() }, row()),
+  ).toBe("stale");
   expect(await confirmShare(store, removal, row())).toBe("audience");
   expect(await confirmShare(store, removal, row())).toBe("known");
   expect(await readAppState(store, ann, flow)).toMatchObject({
