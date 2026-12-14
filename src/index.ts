@@ -112,6 +112,7 @@ export { deletePassItem } from "./pass/item/delete-pass-item";
 export { insertPassItem } from "./pass/item/insert-pass-item";
 export { readPassItem } from "./pass/item/read-pass-item";
 export { readPassItems } from "./pass/item/read-pass-items";
+export { readPassItemWithValuesAtRevision } from "./pass/item/read-pass-item-with-values-at-revision";
 export { readPassValues } from "./pass/item/read-pass-values";
 export { touchPassItem } from "./pass/item/touch-pass-item";
 export type {
