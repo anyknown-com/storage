@@ -52,5 +52,5 @@ export async function shareVersion(store: Store, share: AppShare, row: AppRow): 
 
   if (written) return written;
 
-  return (await knownFrame(store.query, share.personId, share.frameId)) ? "known" : null;
+  return (await knownFrame(store.query, share, "app-share")) ? "known" : null;
 }

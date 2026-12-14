@@ -61,5 +61,5 @@ export async function restoreVersion(
 
   if (written) return written;
 
-  return (await knownFrame(store.query, restore.personId, restore.frameId)) ? "known" : null;
+  return (await knownFrame(store.query, restore, "app-restore")) ? "known" : null;
 }

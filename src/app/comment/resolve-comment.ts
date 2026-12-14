@@ -5,8 +5,10 @@ import { writeReceipt } from "../receipt/write-receipt";
 import { fixes, workingLineage, workingResolved } from "./delivery";
 import type { AppResolution } from "./types";
 
+const kind = "app-resolve";
+
 const statement = `with recursive ${workingLineage("$3")}, ${receiptOf(
-  "app-resolve",
+  kind,
   `select c.id from app_comment as c join app as a on a.id = c.app_id
     where a.person_id = $1 and c.app_id = $3 and c.id = $4 and not a.purge_pending`,
 )},
@@ -21,5 +23,5 @@ const statement = `with recursive ${workingLineage("$3")}, ${receiptOf(
   select app_id from receipt`;
 
 export function resolveComment(store: Store, change: AppResolution): Promise<AppReceiptResult> {
-  return writeReceipt(store, statement, change, [change.commentId, change.resolved]);
+  return writeReceipt(store, statement, kind, change, [change.commentId, change.resolved]);
 }

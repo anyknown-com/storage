@@ -6,6 +6,8 @@ import { charLength } from "./char-length";
 import type { AppFeedback, AppInputWrite } from "./types";
 import { writeInput } from "./write-input";
 
+const kind = "app-feedback";
+
 const statement = `with files as (
     select id, name, media_type, size, width, height from file
     where person_id = $1 and id = any($8::uuid[]) and input_seq is null
@@ -16,7 +18,7 @@ const statement = `with files as (
       and (select count(*) from files) = cardinality($8::uuid[])
       and not exists (select 1 from thread where person_id = $1 and id = $2)
   ),
-  ${receiptOf("app-feedback", "select item_id from source")},
+  ${receiptOf(kind, "select item_id from source")},
   inserted as (
     insert into thread (person_id, seq, id, kind, item_id, body)
     select $1, thread_next_seq($1), $2, 'input',
@@ -45,7 +47,7 @@ export async function appendFeedback(
   store: Store,
   feedback: AppFeedback,
 ): Promise<AppInputWrite | null> {
-  return writeInput(store, statement, feedback, [
+  return writeInput(store, statement, kind, feedback, [
     feedback.version,
     JSON.stringify(await store.vault.seal(feedback.personId, (feedback.target ?? null) as Json)),
     feedback.fileIds ?? [],

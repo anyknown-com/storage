@@ -5,6 +5,7 @@ import type { AppFrame, AppReceiptResult } from "./types";
 export async function writeReceipt(
   store: Store,
   statement: string,
+  kind: string,
   frame: AppFrame,
   values: unknown[],
 ): Promise<AppReceiptResult> {
@@ -17,5 +18,5 @@ export async function writeReceipt(
 
   if (receipt) return "written";
 
-  return (await knownFrame(store.query, frame.personId, frame.frameId)) ? "known" : null;
+  return (await knownFrame(store.query, frame, kind)) ? "known" : null;
 }

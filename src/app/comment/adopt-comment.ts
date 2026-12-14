@@ -5,13 +5,15 @@ import { charLength } from "./char-length";
 import type { AppAdoption, AppInputWrite } from "./types";
 import { writeInput } from "./write-input";
 
+const kind = "app-adopt";
+
 const statement = `with source as (
     select c.version, a.item_id from app_comment as c join app as a on a.id = c.app_id
     where a.person_id = $1 and c.app_id = $3 and c.id = $6 and c.author <> $1
       and c.parent_id is null and $7::int <= 2000 and not a.purge_pending
       and not exists (select 1 from thread where person_id = $1 and id = $2)
   ),
-  ${receiptOf("app-adopt", "select item_id from source")},
+  ${receiptOf(kind, "select item_id from source")},
   inserted as (
     insert into thread (person_id, seq, id, kind, item_id, body)
     select $1, thread_next_seq($1), $2, 'input',
@@ -27,5 +29,8 @@ const statement = `with source as (
   select * from inserted`;
 
 export function adoptComment(store: Store, adoption: AppAdoption): Promise<AppInputWrite | null> {
-  return writeInput(store, statement, adoption, [adoption.commentId, charLength(adoption.text)]);
+  return writeInput(store, statement, kind, adoption, [
+    adoption.commentId,
+    charLength(adoption.text),
+  ]);
 }

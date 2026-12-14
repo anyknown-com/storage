@@ -10,6 +10,7 @@ import { writeComment } from "./write-comment";
 export async function writeInput(
   store: Store,
   statement: string,
+  kind: string,
   input: AppInput,
   values: unknown[],
 ): Promise<AppInputWrite | null> {
@@ -23,7 +24,7 @@ export async function writeInput(
   ]);
 
   if (row) return { row: await openRow(store, input.personId, row), known: false };
-  if (!(await knownFrame(store.query, input.personId, input.frameId))) return null;
+  if (!(await knownFrame(store.query, input, kind))) return null;
 
   const stored = await readRow(store, input.personId, input.frameId);
 

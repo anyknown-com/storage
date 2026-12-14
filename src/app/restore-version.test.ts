@@ -2,16 +2,20 @@ import { describe, expect, it } from "vitest";
 import type { Store } from "../store";
 import { readRows } from "../thread/read-rows";
 import type { AppRestore } from "./app";
+import { confirmShare } from "./confirm-share";
 import { ann, bob, flow, intend, makePublic, manifest, withTwoVersions } from "./fixture";
 import { publishVersion } from "./publish-version";
 import { readApp } from "./read-app";
 import { readVersions } from "./read-versions";
+import { renameApp } from "./rename/rename-app";
 import { restoreVersion } from "./restore-version";
 import { shareVersion } from "./share-version";
 
 const frame = "00000000-0000-0000-0000-0000000000f1";
 
 const restore: AppRestore = { personId: ann, frameId: frame, appId: flow, version: 1 };
+
+const row = () => ({ id: crypto.randomUUID() });
 
 function share(store: Store, version: number) {
   return shareVersion(
@@ -123,6 +127,29 @@ describe("restoreVersion", () => {
     expect(await restoreVersion(store, restore, { id: crypto.randomUUID() })).toBe("known");
     expect(await readVersions(store, flow)).toHaveLength(3);
     expect(await readRows(store, ann, 0)).toEqual(rows);
+  });
+
+  it("never acknowledges a restore using a rejected share or another app's receipt", async () => {
+    const store = await withTwoVersions();
+
+    const rejected = {
+      ...restore,
+      by: "person" as const,
+      visibility: "public" as const,
+      viewers: [],
+      base: { visibility: "private" as const, sharedVersion: null, viewers: [] },
+    };
+
+    expect(await confirmShare(store, rejected, row())).toBe("stale");
+    expect(await restoreVersion(store, restore, row())).toBeNull();
+    expect(await renameApp(store, { ...restore, slug: "not-written" })).toBeNull();
+    expect(await readApp(store, ann, flow)).toMatchObject({ version: 2, slug: "loop-flow" });
+
+    const fresh = { ...restore, frameId: crypto.randomUUID() };
+
+    expect(await restoreVersion(store, fresh, row())).toMatchObject({ app: { version: 3 } });
+    expect(await restoreVersion(store, fresh, row())).toBe("known");
+    expect(await restoreVersion(store, { ...fresh, appId: crypto.randomUUID() }, row())).toBeNull();
   });
 
   it("refuses the newest version, an unknown version and another person's app", async () => {
