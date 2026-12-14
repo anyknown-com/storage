@@ -7,6 +7,8 @@ export const passRole = "loop_pass";
 const loopGrants = [
   `grant usage on schema public to ${appRole}`,
   `grant select, insert on person, person_key, thread to ${appRole}`,
+  `grant select, insert, update on browser_saved_profile, browser_saved_item to ${appRole}`,
+  `grant select, insert on browser_saved_op to ${appRole}`,
   `grant select, insert, update on item, setting to ${appRole}`,
   `grant select, insert, update, delete on connection, statement to ${appRole}`,
   `grant select, insert, delete on file to ${appRole}`,

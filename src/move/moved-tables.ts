@@ -26,6 +26,9 @@ export const movedTables = [
   "history_member",
   "note",
   "note_change",
+  "browser_saved_profile",
+  "browser_saved_item",
+  "browser_saved_op",
 ] as const;
 
 export const movedPassTables = ["pass_item", "pass_value", "pass_grant", "pass_use"] as const;

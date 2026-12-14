@@ -9,11 +9,22 @@ const itemsParentsFirst = `with recursive tree (id, depth) as (
   select to_jsonb(t) as row from item t join tree using (id) where t.person_id = $1
   order by tree.depth, t.id`;
 
+const savedParentsFirst = `with recursive tree (profile_id, id, depth) as (
+    select profile_id, id, 0 from browser_saved_item where person_id = $1 and parent_id is null
+    union all
+    select i.profile_id, i.id, tree.depth + 1 from browser_saved_item i
+      join tree on i.profile_id = tree.profile_id and i.parent_id = tree.id
+      where i.person_id = $1
+  )
+  select to_jsonb(t) as row from browser_saved_item t join tree using (profile_id, id)
+  where t.person_id = $1 order by tree.depth, t.profile_id, t.id`;
+
 const threadItems = `select jsonb_build_object('seq', seq, 'item_id', item_id) as row from thread
   where person_id = $1 and item_id is not null order by seq`;
 
 export function exportStatement(table: CountedTable): string {
   if (table === "item") return itemsParentsFirst;
+  if (table === "browser_saved_item") return savedParentsFirst;
 
   if (table === "thread_item") return threadItems;
 

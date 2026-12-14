@@ -231,6 +231,41 @@ async function move(from: Query, to: Query, signedIn: string) {
 }
 
 describe("move to cloud", () => {
+  it("moves saved parents before their children without mixing identical ids across profiles", async () => {
+    const from = await localStore();
+    const to = await cloudQuery();
+
+    for (const profile of [app, bobApp]) {
+      await from.query(
+        "insert into browser_saved_profile (person_id, id, rev) values ($1, $2, 2)",
+        [local, profile],
+      );
+      await from.query(
+        `insert into browser_saved_item (person_id, profile_id, id, kind, parent_id, rank, rev, payload)
+        values ($1, $2, $3, 'folder', null, 0, 1, 'sealed-parent'),
+               ($1, $2, $4, 'bookmark', $3, 0, 2, 'sealed-child')`,
+        [local, profile, child, parent],
+      );
+      await from.query(
+        `insert into browser_saved_op (person_id, profile_id, op_id, request_digest, rev, result)
+        values ($1, $2, $3, 'sealed-op', 2, 'applied')`,
+        [local, profile, note],
+      );
+    }
+
+    expect(await move(from.query, to, signedUp)).toMatchObject({ done: true, missing: [] });
+
+    const rows = await exportRows(to, local, "browser_saved_item");
+
+    expect(rows.map((entry) => [entry.profile_id, entry.kind])).toEqual([
+      [app, "folder"],
+      [bobApp, "folder"],
+      [app, "bookmark"],
+      [bobApp, "bookmark"],
+    ]);
+    expect(await exportRows(to, local, "browser_saved_op")).toHaveLength(2);
+  });
+
   it("puts every row of the local person into the signed-up account under the local id", async () => {
     const from = await localStore();
     const to = await cloudQuery();
