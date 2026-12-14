@@ -3,15 +3,18 @@ import type { Store } from "../store";
 
 export const profileLimit = 16;
 
-const owned = `select count(s.id)::int as count, coalesce(bool_or(s.id = $2), false) as paired
-  from (select id from person where id = $1 and deleting_at is null for no key update) p
-  left join browser_saved_profile s on s.person_id = p.id
-  group by p.id`;
+const lock = "select id from person where id = $1 and deleting_at is null for no key update";
+
+const owned = `select count(*)::int as count, coalesce(bool_or(id = $2), false) as paired
+  from browser_saved_profile where person_id = $1`;
 
 async function pair(query: Query, personId: string, profile: string) {
+  const [person] = await query(lock, [personId]);
+
+  if (!person) return null;
+
   const [owner] = await query<{ count: number; paired: boolean }>(owned, [personId, profile]);
 
-  if (!owner) return null;
   if (owner.paired) return "paired";
   if (owner.count >= profileLimit) return "full";
 

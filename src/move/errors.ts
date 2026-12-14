@@ -11,3 +11,10 @@ export class NotImportingError extends Error {
     this.name = "NotImportingError";
   }
 }
+
+export class SavedImportFullError extends Error {
+  constructor() {
+    super("Saved browser data exceeds the sync limit");
+    this.name = "SavedImportFullError";
+  }
+}
