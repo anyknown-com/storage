@@ -1,11 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { ann, bob, database, newFile, storeFile } from "./fixture";
+import { ann, attach, bob, database, newFile, storeFile } from "./fixture";
 import { readFile } from "./read-file";
 import { renameFile } from "./rename-file";
 
 const id = "00000000-0000-0000-0000-0000000000f1";
 
 describe("renameFile", () => {
+  it("keeps an upload unchanged when Files cannot return it, then renames it once sent", async () => {
+    const { query, store } = await database();
+    const file = await storeFile(store, newFile(id));
+
+    expect(await renameFile(store, ann, id, "beach.heic", "sent")).toBe(false);
+    expect(await readFile(store, ann, id)).toEqual(file);
+
+    await attach(query, [id]);
+    expect(await renameFile(store, ann, id, "beach.heic", "sent")).toBe(true);
+    expect(await readFile(store, ann, id)).toMatchObject({ name: "beach.heic" });
+  });
+
   it("changes the name that read returns", async () => {
     const { store } = await database();
     const file = await storeFile(store, newFile(id));
