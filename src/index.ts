@@ -49,6 +49,7 @@ export type { TakenDownApp } from "./app/takedown/types";
 export { markSeen } from "./app/viewer/mark-seen";
 export { readViewers } from "./app/viewer/read-viewers";
 export type { AppViewerChange, AppVisibilityChange } from "./app/viewer/types";
+export * from "./browser-saved";
 export * from "./connection";
 export * from "./device";
 export * from "./environment";
