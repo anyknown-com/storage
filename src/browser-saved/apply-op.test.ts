@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { actAs, appRole, withLoopRoles } from "../move/loop-roles";
-import { applyBrowserSavedOp } from "./apply-op";
+import { applyBrowserSavedOp, itemLimit } from "./apply-op";
 import { createBrowserSavedProfile } from "./create-profile";
 import { other, owner, profile, setup } from "./fixture";
 import { readBrowserSavedPage } from "./read-page";
@@ -117,4 +117,45 @@ it("replays only the original sealed request, refuses cycles and never resurrect
   expect(all.every((row) => row.rev === 4 && row.payload === null && row.parent === null)).toBe(
     true,
   );
+});
+
+it("keeps the current title when a rename arrives from an older revision", async () => {
+  const store = await setup();
+  const apply = (op: BrowserSavedOp) => applyBrowserSavedOp(store, owner, op);
+
+  await createBrowserSavedProfile(store, owner, profile);
+  await apply(make(folder, null, 0));
+  await apply(operation(folder, 1, 1, { type: "rename", title: "Newer" }));
+
+  expect(await apply(operation(folder, 1, 1, { type: "rename", title: "Older" }))).toMatchObject({
+    result: "stale",
+    rev: 2,
+    current: { rev: 2, payload: { title: "Newer" } },
+  });
+});
+
+it("answers full without a receipt while a profile holds the item limit", async () => {
+  const store = await setup();
+  const { query } = store;
+  const payload = await store.vault.seal(owner, { title: "Saved", url: "https://example.org/" });
+  const apply = (op: BrowserSavedOp) => applyBrowserSavedOp(store, owner, op);
+  const added = make(folder, null, 1);
+
+  await createBrowserSavedProfile(store, owner, profile);
+  await query("update browser_saved_profile set rev = 1");
+  await query(
+    `insert into browser_saved_item (person_id, profile_id, id, kind, rank, rev, payload)
+    select $1,$2,gen_random_uuid(),'pin',n,1,$3 from generate_series(1,$4::int) as n`,
+    [owner, profile, payload, itemLimit],
+  );
+
+  expect(await apply(added)).toMatchObject({ result: "full", rev: 1, current: null });
+  expect(await query("select op_id from browser_saved_op")).toEqual([]);
+
+  await query(
+    `update browser_saved_item set deleted_at = now(), payload = null
+    where id = (select id from browser_saved_item limit 1)`,
+  );
+
+  expect(await apply(added)).toMatchObject({ result: "applied", rev: 2 });
 });

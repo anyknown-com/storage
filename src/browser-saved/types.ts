@@ -35,6 +35,6 @@ export type BrowserSavedOp = {
 
 export type BrowserSavedReceipt = Pick<BrowserSavedOp, "profile" | "opId" | "itemId"> & {
   rev: number;
-  result: "applied" | "stale" | "invalid" | "reused";
+  result: "applied" | "stale" | "invalid" | "reused" | "full";
   current: BrowserSavedRow | null;
 };

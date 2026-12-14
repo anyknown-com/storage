@@ -28,8 +28,8 @@ it("returns every tombstone at a shared revision and refuses to mix changing sna
   expect(rows.every((row) => row.payload === null && row.rev === 2)).toBe(true);
   expect(last?.next).toBeNull();
   expect(await readBrowserSavedPage(store, other, profile, 0)).toBeUndefined();
-  expect(await createBrowserSavedProfile(store, other, profile)).toBe(true);
-  expect(await createBrowserSavedProfile(store, other, profile)).toBe(true);
+  expect(await createBrowserSavedProfile(store, other, profile)).toBe("paired");
+  expect(await createBrowserSavedProfile(store, other, profile)).toBe("paired");
   expect(await readBrowserSavedPage(store, other, profile, 0)).toEqual({
     profile,
     after: 0,

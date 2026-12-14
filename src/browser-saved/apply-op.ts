@@ -3,9 +3,11 @@ import type { Store } from "../store";
 import { columns, openRow, type SealedRow } from "./row";
 import type { BrowserSavedOp, BrowserSavedReceipt, BrowserSavedRow } from "./types";
 
-type Result = Exclude<BrowserSavedReceipt["result"], "reused">;
+type Result = Exclude<BrowserSavedReceipt["result"], "reused" | "full">;
 type Stored = { rev: number; result: Result; digest: string };
 type Target = [personId: string, profile: string, itemId: string];
+
+export const itemLimit = 50_000;
 
 const activeProfile = `select s.rev::float8 as rev
   from browser_saved_profile s join person p on p.id = s.person_id
@@ -35,6 +37,9 @@ const removeTree = `with recursive subtree as (
 )
 select 1 from changed where id = $3`;
 
+const liveCount = `select count(*)::int as count from browser_saved_item
+  where person_id = $1 and profile_id = $2 and deleted_at is null`;
+
 async function currentOf({ query, vault }: Store, target: Target) {
   const [row] = await query<SealedRow>(
     `select ${columns} from browser_saved_item where person_id = $1 and profile_id = $2 and id = $3`,
@@ -58,30 +63,43 @@ async function parentFits(
   return found.length === 1;
 }
 
-async function changeItem(
+async function createItem(
   { query, vault }: Store,
+  target: Target,
+  change: Extract<BrowserSavedOp["change"], { type: "create" }>,
+  next: number,
+): Promise<Result | "full"> {
+  if (!(await parentFits(query, target, change.parent, change.kind))) return "invalid";
+
+  const [{ count }] = await query<{ count: number }>(liveCount, target.slice(0, 2));
+
+  if (count >= itemLimit) return "full";
+
+  const token = await vault.seal(target[0], change.payload);
+
+  await query(
+    `insert into browser_saved_item (person_id,profile_id,id,kind,parent_id,rank,rev,payload)
+     values($1,$2,$3,$4,$5,$6,$7,$8)`,
+    [...target, change.kind, change.parent, change.rank, next, token],
+  );
+
+  return "applied";
+}
+
+async function changeItem(
+  store: Store,
   target: Target,
   { change, baseRev, knownRev }: BrowserSavedOp,
   current: BrowserSavedRow | null,
   rev: number,
-): Promise<Result> {
+): Promise<Result | "full"> {
   if (knownRev > rev || rev === Number.MAX_SAFE_INTEGER) return "invalid";
 
+  const { query, vault } = store;
   const next = rev + 1;
 
   if (change.type === "create") {
-    if (current || baseRev !== 0) return "stale";
-    if (!(await parentFits(query, target, change.parent, change.kind))) return "invalid";
-
-    const token = await vault.seal(target[0], change.payload);
-
-    await query(
-      `insert into browser_saved_item (person_id,profile_id,id,kind,parent_id,rank,rev,payload)
-       values($1,$2,$3,$4,$5,$6,$7,$8)`,
-      [...target, change.kind, change.parent, change.rank, next, token],
-    );
-
-    return "applied";
+    return current || baseRev !== 0 ? "stale" : createItem(store, target, change, next);
   }
 
   if (!current?.payload || current.rev !== baseRev) return "stale";
@@ -152,6 +170,9 @@ async function apply(
 
   const current = await currentOf(store, target);
   const result = await changeItem(store, target, op, current, head.rev);
+
+  if (result === "full") return { ...base, result, rev: head.rev, current };
+
   const rev = result === "applied" ? head.rev + 1 : head.rev;
 
   if (result === "applied") {

@@ -57,6 +57,36 @@ describe("purgePerson", () => {
     });
   });
 
+  it("deletes Ann's saved profiles, items and receipts and keeps Bob's", async () => {
+    const query = await abDatabase();
+    const profile = crypto.randomUUID();
+    const folder = crypto.randomUUID();
+
+    for (const person of [ann, bob]) {
+      await query("insert into browser_saved_profile (person_id, id, rev) values ($1, $2, 2)", [
+        person,
+        profile,
+      ]);
+      await query(
+        `insert into browser_saved_item (person_id, profile_id, id, kind, parent_id, rank, rev, payload)
+        values ($1, $2, $3, 'folder', null, 0, 1, 'sealed'),
+          ($1, $2, gen_random_uuid(), 'bookmark', $3, 0, 2, 'sealed')`,
+        [person, profile, folder],
+      );
+      await query(
+        `insert into browser_saved_op (person_id, profile_id, op_id, request_digest, rev, result)
+        values ($1, $2, gen_random_uuid(), 'sealed', 2, 'applied')`,
+        [person, profile],
+      );
+    }
+
+    await purgePerson(query, ann);
+
+    for (const table of ["browser_saved_profile", "browser_saved_item", "browser_saved_op"]) {
+      expect(await query(`select distinct person_id from ${table}`)).toEqual([{ person_id: bob }]);
+    }
+  });
+
   it("holds Ann's slug against Bob until the hold ends", async () => {
     const query = await abDatabase();
     const store = await testStore(query);
