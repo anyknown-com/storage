@@ -1,0 +1,178 @@
+import type { Query } from "../query";
+
+export type PasskeyVault = { accountScope: string; rootDeviceId: string; keyEpoch: number };
+
+export type PasskeyDevice = {
+  deviceId: string;
+  signingKey: Uint8Array;
+  wrappingKey: Uint8Array;
+  issuerId: string | null;
+  joinAuthorization: Uint8Array | null;
+  revokedAt: Date | null;
+};
+
+export type PasskeyRecord = {
+  recordId: string;
+  revision: number;
+  keyEpoch: number;
+  writerId: string;
+  envelope: Uint8Array | null;
+  tombstone: boolean;
+  signature: Uint8Array;
+};
+
+type Bootstrap = Pick<PasskeyVault, "accountScope"> &
+  Pick<PasskeyDevice, "deviceId" | "signingKey" | "wrappingKey">;
+
+export async function bootstrapPasskeyVault(
+  query: Query,
+  personId: string,
+  { accountScope, deviceId, signingKey, wrappingKey }: Bootstrap,
+): Promise<boolean> {
+  const made = await query(
+    `with opened as materialized (select pass_person_open($1)),
+       vault as (
+         insert into passkey_vault (person_id, account_scope, root_device_id, key_epoch)
+         select $1, $2, $3, 1 from opened
+         on conflict (person_id) do nothing returning person_id
+       )
+       insert into passkey_device (person_id, device_id, signing_key, wrapping_key)
+       select person_id, $3, $4, $5 from vault returning device_id`,
+    [personId, accountScope, deviceId, signingKey, wrappingKey],
+  );
+
+  return made.length > 0;
+}
+
+export async function readPasskeyVault(
+  query: Query,
+  personId: string,
+): Promise<PasskeyVault | null> {
+  const [vault] = await query<PasskeyVault>(
+    `select account_scope as "accountScope", root_device_id as "rootDeviceId",
+            key_epoch::float8 as "keyEpoch"
+       from passkey_vault join person on person.id = passkey_vault.person_id
+      where person_id = $1 and person.deleting_at is null`,
+    [personId],
+  );
+
+  return vault ?? null;
+}
+
+export async function readPasskeyDevice(
+  query: Query,
+  personId: string,
+  deviceId: string,
+): Promise<PasskeyDevice | null> {
+  const [device] = await query<PasskeyDevice>(
+    `select device_id as "deviceId", signing_key as "signingKey", wrapping_key as "wrappingKey",
+            issuer_id as "issuerId", join_authorization as "joinAuthorization", revoked_at as "revokedAt"
+       from passkey_device join person on person.id = passkey_device.person_id
+      where person_id = $1 and device_id = $2 and person.deleting_at is null`,
+    [personId, deviceId],
+  );
+
+  return device ?? null;
+}
+
+export async function putPasskeyRecord(
+  query: Query,
+  personId: string,
+  {
+    recordId,
+    baseRevision,
+    keyEpoch,
+    writerId,
+    envelope,
+    tombstone,
+    signature,
+  }: Omit<PasskeyRecord, "revision"> & { baseRevision: number },
+): Promise<number | null> {
+  if (
+    !Number.isSafeInteger(baseRevision) ||
+    baseRevision < 0 ||
+    baseRevision >= Number.MAX_SAFE_INTEGER
+  )
+    return null;
+
+  const [row] = await query<{ revision: number }>(
+    `with opened as materialized (select pass_person_open($1)),
+       allowed as materialized (
+         select v.person_id from opened, passkey_vault v
+           join passkey_device d on d.person_id = v.person_id and d.device_id = $5
+         where v.person_id = $1 and v.key_epoch = $4 and d.revoked_at is null
+       ),
+       made as (
+         insert into passkey_record
+           (person_id, record_id, revision, key_epoch, writer_id, envelope, tombstone, signature)
+         select person_id, $2, 1, $4, $5, $6, $7, $8 from allowed where $3::bigint = 0
+         on conflict (person_id, record_id) do nothing returning revision
+       ),
+       changed as (
+         update passkey_record r set revision = r.revision + 1, key_epoch = $4,
+           writer_id = $5, envelope = $6, tombstone = $7, signature = $8
+         from allowed where r.person_id = allowed.person_id and r.record_id = $2
+           and r.revision = $3::bigint and $3::bigint > 0 and not r.tombstone
+         returning r.revision
+       )
+       select revision::float8 from made union all select revision::float8 from changed`,
+    [personId, recordId, baseRevision, keyEpoch, writerId, envelope, tombstone, signature],
+  );
+
+  return row?.revision ?? null;
+}
+
+export async function readPasskeyRecord(
+  query: Query,
+  personId: string,
+  readerId: string,
+  recordId: string,
+): Promise<PasskeyRecord | null> {
+  const [row] = await query<PasskeyRecord>(
+    `select r.record_id as "recordId", r.revision::float8 as revision,
+            r.key_epoch::float8 as "keyEpoch", r.writer_id as "writerId",
+            r.envelope, r.tombstone, r.signature
+       from passkey_record r
+       join person p on p.id = r.person_id
+       join passkey_device d on d.person_id = r.person_id and d.device_id = $2
+      where r.person_id = $1 and r.record_id = $3 and p.deleting_at is null
+        and d.revoked_at is null`,
+    [personId, readerId, recordId],
+  );
+
+  return row ?? null;
+}
+
+type Join = Pick<PasskeyVault, "accountScope" | "keyEpoch"> &
+  Pick<PasskeyDevice, "deviceId" | "signingKey" | "wrappingKey"> & {
+    issuerId: string;
+    joinAuthorization: Uint8Array;
+  };
+
+export async function addPasskeyDevice(
+  query: Query,
+  personId: string,
+  { accountScope, keyEpoch, issuerId, deviceId, signingKey, wrappingKey, joinAuthorization }: Join,
+): Promise<boolean> {
+  const made = await query(
+    `with opened as materialized (select pass_person_open($1))
+      insert into passkey_device
+        (person_id, device_id, signing_key, wrapping_key, issuer_id, join_authorization)
+      select v.person_id, $5, $6, $7, $4, $8 from opened, passkey_vault v
+        join passkey_device issuer on issuer.person_id = v.person_id and issuer.device_id = $4
+      where v.person_id = $1 and v.account_scope = $2 and v.key_epoch = $3 and issuer.revoked_at is null
+      on conflict do nothing returning device_id`,
+    [
+      personId,
+      accountScope,
+      keyEpoch,
+      issuerId,
+      deviceId,
+      signingKey,
+      wrappingKey,
+      joinAuthorization,
+    ],
+  );
+
+  return made.length > 0;
+}

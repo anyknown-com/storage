@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { bootstrapPasskeyVault, putPasskeyRecord } from "../../passkey/vault";
 import type { Query } from "../../query";
 import { ann, bob, goal, item, passDatabase } from "../grant/fixture";
 import { grantKey } from "../grant/grant-key";
@@ -15,6 +16,9 @@ const tables = [
   "pass_grant",
   "pass_device_key",
   "pass_recovery",
+  "passkey_vault",
+  "passkey_device",
+  "passkey_record",
 ];
 
 async function filled(): Promise<Query> {
@@ -49,6 +53,25 @@ async function filled(): Promise<Query> {
     });
 
     await setRecoveryHash(query, person, new Uint8Array(32));
+
+    const deviceId = crypto.randomUUID();
+
+    await bootstrapPasskeyVault(query, person, {
+      accountScope: "https://test.invalid",
+      deviceId,
+      signingKey: Uint8Array.of(4, ...new Uint8Array(64)),
+      wrappingKey: Uint8Array.of(4, ...new Uint8Array(64).fill(1)),
+    });
+
+    await putPasskeyRecord(query, person, {
+      recordId: crypto.randomUUID(),
+      baseRevision: 0,
+      keyEpoch: 1,
+      writerId: deviceId,
+      envelope: Uint8Array.of(1),
+      tombstone: false,
+      signature: new Uint8Array(64),
+    });
   }
 
   return query;

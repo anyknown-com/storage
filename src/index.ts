@@ -107,6 +107,7 @@ export { markGrantUnresolved } from "./pass/grant/mark-grant-unresolved";
 export { readPassGrants } from "./pass/grant/read-pass-grants";
 export { removePassGrant } from "./pass/grant/remove-pass-grant";
 export type { PassGrant, PassGrantKey } from "./pass/grant/types";
+export * from "./passkey/vault";
 export { purgePass } from "./pass/purge/purge-pass";
 export { countPassItems } from "./pass/item/count-pass-items";
 export { deletePassItem } from "./pass/item/delete-pass-item";
