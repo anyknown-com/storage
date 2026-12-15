@@ -218,3 +218,24 @@ it("measures the account scope in bytes", async () => {
   ).resolves.toBe(true);
   await query("reset role");
 });
+
+it("grants the Pass role updates only on mutable passkey record columns", async () => {
+  const { query } = await fixture();
+
+  const columns = await query<{ column_name: string }>(
+    `select column_name from information_schema.columns
+       where table_schema = 'public' and table_name = 'passkey_record'
+         and has_column_privilege('public.passkey_record', column_name, 'UPDATE')
+       order by column_name`,
+  );
+
+  expect(columns.map(({ column_name }) => column_name)).toEqual([
+    "envelope",
+    "key_epoch",
+    "revision",
+    "signature",
+    "tombstone",
+    "writer_id",
+  ]);
+  await query("reset role");
+});
