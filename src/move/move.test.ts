@@ -142,6 +142,11 @@ const seed = (id: string): [string, unknown[]][] => [
     values ($1, gen_random_uuid(), $2, 1, 't0', 'b0')`,
     [id, note],
   ],
+  [
+    `insert into note_save_receipt (person_id, note_id, operation_id, base_rev, result_rev, request_seal)
+    values ($1, $2, gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 'sealed-digest')`,
+    [id, note],
+  ],
 ];
 
 const passItem = `insert into pass_item (person_id, id, revision, key_id, iv, card, name_key)

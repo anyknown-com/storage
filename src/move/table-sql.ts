@@ -59,6 +59,11 @@ export const tableSql: Record<Exclude<CountedTable, "thread_item">, TableSql> = 
   history_member: { table: "history_member", owned: ofPerson(), order: "epoch, id, ordinal" },
   note: { table: "note", owned: ofPerson(), order: "id" },
   note_change: { table: "note_change", owned: ofPerson(), order: "note_id, id" },
+  note_save_receipt: {
+    table: "note_save_receipt",
+    owned: ofPerson(),
+    order: "note_id, operation_id",
+  },
   browser_saved_profile: { table: "browser_saved_profile", owned: ofPerson(), order: "id" },
   browser_saved_item: { table: "browser_saved_item", owned: ofPerson(), order: "profile_id, id" },
   browser_saved_op: { table: "browser_saved_op", owned: ofPerson(), order: "profile_id, op_id" },

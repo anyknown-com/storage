@@ -26,6 +26,7 @@ export const movedTables = [
   "history_member",
   "note",
   "note_change",
+  "note_save_receipt",
   "browser_saved_profile",
   "browser_saved_item",
   "browser_saved_op",

@@ -27,6 +27,7 @@ const loopGrants = [
   `grant select, insert, update on signal, signal_runs to ${appRole}`,
   `grant select, insert, update on sub_thread, sub_agent_run to ${appRole}`,
   `grant select, insert, update, delete on note, note_change to ${appRole}`,
+  `grant select, insert, delete on note_save_receipt to ${appRole}`,
   `grant select, insert, update on thread_subscription to ${appRole}`,
   `grant select, insert, update, delete on feedback to ${appRole}`,
   `grant select, insert, update on mac_release, server_deploy to ${appRole}`,

@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
 import { migrate } from "../../src/migrate";
 import { insertNote, setNoteWithReceipt } from "../../src/note";
+import { gate } from "../../src/purge/person/gate";
+import type { Query } from "../../src/query";
 import { testStore } from "../../src/seal/test-store";
 import { startCluster } from "./cluster";
 
@@ -28,29 +30,72 @@ it("two connections racing one note save observe a single committed result", asy
     });
 
     const edit = { body: "After" };
+    const locked = gate();
+    const release = gate();
+    const [{ pid }] = await second.query<{ pid: number }>("select pg_backend_pid() as pid");
 
-    const results = await Promise.all([
-      setNoteWithReceipt(store, person, note, base.revision, edit, operation),
-      setNoteWithReceipt(
-        { ...store, query: second.query },
-        person,
-        note,
-        base.revision,
-        edit,
-        operation,
-      ),
-    ]);
+    // The first save holds the note's row lock after it finds no receipt.
+    const holding: Query = async <Row>(sql: string, params?: unknown[]) => {
+      const rows = await first.query<Row>(sql, params);
 
-    expect(results.map(({ kind }) => kind).toSorted()).toEqual(["replayed", "saved"]);
-    expect(results[0]).toMatchObject({ value: { body: "After" } });
-    expect(results[0]).toMatchObject({
-      revision: await second
-        .query<{ revision: string }>("select revision from note where id = $1", [note])
-        .then(([row]) => row.revision),
-    });
-    const revisions = results.map((result) => ("revision" in result ? result.revision : null));
+      if (sql.startsWith("select base_rev")) {
+        locked.open();
+        await release.passed;
+      }
 
-    expect(revisions[0]).toBe(revisions[1]);
+      return rows;
+    };
+
+    const initial = setNoteWithReceipt(
+      { ...store, query: holding },
+      person,
+      note,
+      base.revision,
+      edit,
+      operation,
+    );
+
+    await Promise.race([locked.passed, initial]);
+
+    const replay = setNoteWithReceipt(
+      { ...store, query: second.query },
+      person,
+      note,
+      base.revision,
+      edit,
+      operation,
+    );
+
+    const results = Promise.allSettled([initial, replay]);
+
+    try {
+      await expect
+        .poll(
+          async () => {
+            const [{ blocked }] = await first.query<{ blocked: boolean }>(
+              "select pg_backend_pid() = any(pg_blocking_pids($1)) as blocked",
+              [pid],
+            );
+
+            return blocked;
+          },
+          { timeout: 4000 },
+        )
+        .toBe(true);
+    } finally {
+      release.open();
+      await results;
+    }
+
+    const saved = await initial;
+
+    const [{ revision }] = await second.query<{ revision: string }>(
+      "select revision from note where id = $1",
+      [note],
+    );
+
+    expect(saved).toMatchObject({ kind: "saved", revision, value: { body: "After" } });
+    expect(await replay).toMatchObject({ kind: "replayed", revision, value: { body: "After" } });
     expect(
       await first.query("select operation_id from note_save_receipt where note_id = $1", [note]),
     ).toEqual([{ operation_id: operation }]);
