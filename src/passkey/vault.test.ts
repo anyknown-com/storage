@@ -74,6 +74,7 @@ it("writes revision one on create and requires exactly the current revision to a
   await expect(putPasskeyRecord(query, ann, write)).resolves.toBeNull();
   await expect(putPasskeyRecord(query, ann, { ...write, baseRevision: 1 })).resolves.toBe(2);
   await expect(putPasskeyRecord(query, ann, { ...write, baseRevision: 1 })).resolves.toBeNull();
+  await expect(putPasskeyRecord(query, ann, { ...write, baseRevision: 3 })).resolves.toBeNull();
   await expect(readPasskeyRecord(query, bob, root.deviceId, write.recordId)).resolves.toBeNull();
   await expect(readPasskeyRecord(query, ann, root.deviceId, write.recordId)).resolves.toMatchObject(
     { revision: 2 },
@@ -125,5 +126,95 @@ it("cannot resurrect a tombstoned record with the exact base revision", async ()
       baseRevision: 2,
     }),
   ).resolves.toBeNull();
+  await query("reset role");
+});
+
+it("refuses a write in a key epoch other than the vault's", async () => {
+  const { query, root, write } = await fixture();
+
+  await bootstrapPasskeyVault(query, ann, root);
+  await expect(
+    putPasskeyRecord(query, ann, { ...write, writerId: root.deviceId, keyEpoch: 2 }),
+  ).resolves.toBeNull();
+  await expect(putPasskeyRecord(query, ann, { ...write, writerId: root.deviceId })).resolves.toBe(
+    1,
+  );
+  await query("reset role");
+});
+
+it("never writes across people", async () => {
+  const { query, root, write } = await fixture();
+  const other = { ...root, deviceId: crypto.randomUUID() };
+
+  await bootstrapPasskeyVault(query, ann, root);
+  await bootstrapPasskeyVault(query, bob, other);
+  await putPasskeyRecord(query, ann, { ...write, writerId: root.deviceId });
+  await expect(
+    putPasskeyRecord(query, bob, { ...write, writerId: other.deviceId, baseRevision: 1 }),
+  ).resolves.toBeNull();
+  await expect(
+    putPasskeyRecord(query, bob, { ...write, writerId: root.deviceId }),
+  ).resolves.toBeNull();
+  await expect(readPasskeyRecord(query, ann, root.deviceId, write.recordId)).resolves.toMatchObject(
+    { revision: 1, writerId: root.deviceId },
+  );
+  await query("reset role");
+});
+
+it("joins only through a live issuer of the same person", async () => {
+  const { query, root, join } = await fixture();
+  const other = { ...root, deviceId: crypto.randomUUID() };
+
+  await bootstrapPasskeyVault(query, ann, root);
+  await bootstrapPasskeyVault(query, bob, other);
+  await expect(addPasskeyDevice(query, ann, { ...join, issuerId: other.deviceId })).resolves.toBe(
+    false,
+  );
+  await query("reset role");
+  await query(
+    "update passkey_device set revoked_at = now() where person_id = $1 and device_id = $2",
+    [ann, root.deviceId],
+  );
+  await query(`set role ${passRole}`);
+  await expect(addPasskeyDevice(query, ann, join)).resolves.toBe(false);
+  await query("reset role");
+});
+
+it("refuses a device whose signing and wrapping keys are equal", async () => {
+  const { query, root } = await fixture();
+
+  await expect(
+    bootstrapPasskeyVault(query, ann, { ...root, wrappingKey: root.signingKey }),
+  ).rejects.toThrow(/violates check constraint/);
+  await query("reset role");
+});
+
+it("refuses a device that names itself as issuer", async () => {
+  const { query, root } = await fixture();
+
+  await bootstrapPasskeyVault(query, ann, root);
+  await query("reset role");
+
+  const deviceId = crypto.randomUUID();
+
+  await expect(
+    query(
+      `insert into passkey_device
+         (person_id, device_id, signing_key, wrapping_key, issuer_id, join_authorization)
+       values ($1, $2, $3, $4, $2, '\\x01')`,
+      [ann, deviceId, p256(5), p256(6)],
+    ),
+  ).rejects.toThrow(/violates check constraint/);
+});
+
+it("measures the account scope in bytes", async () => {
+  const { query, root } = await fixture();
+
+  await expect(
+    bootstrapPasskeyVault(query, ann, { ...root, accountScope: "é".repeat(1025) }),
+  ).rejects.toThrow(/violates check constraint/);
+  await expect(
+    bootstrapPasskeyVault(query, bob, { ...root, accountScope: "é".repeat(1024) }),
+  ).resolves.toBe(true);
   await query("reset role");
 });

@@ -1,6 +1,6 @@
 create table passkey_vault (
   person_id uuid primary key references person(id) on delete cascade,
-  account_scope text not null check (length(account_scope) between 1 and 2048),
+  account_scope text not null check (octet_length(account_scope) between 1 and 2048),
   root_device_id uuid not null,
   key_epoch bigint not null check (key_epoch between 1 and 9007199254740991)
 );
@@ -17,6 +17,8 @@ create table passkey_device (
   unique (person_id, signing_key),
   unique (person_id, wrapping_key),
   foreign key (person_id, issuer_id) references passkey_device(person_id, device_id),
+  check (signing_key <> wrapping_key),
+  check (issuer_id <> device_id),
   check ((issuer_id is null) = (join_authorization is null))
 );
 
