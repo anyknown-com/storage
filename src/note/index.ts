@@ -13,6 +13,7 @@ export { readNote } from "./read-note";
 export { readNoteChanges } from "./read-note-changes";
 export { notePageBudget, type NotePage, readNotePage } from "./read-note-page";
 export { readNotes } from "./read-notes";
+export { setNoteWithReceipt, type NoteSaveResult } from "./save-with-receipt";
 export { setNote } from "./set-note";
 export {
   dropExpiredNotes,

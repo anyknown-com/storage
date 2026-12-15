@@ -26,4 +26,13 @@ export const noteTables = {
     body_before: "sealed",
     made_at: "clear",
   },
+  note_save_receipt: {
+    person_id: "clear",
+    note_id: "clear",
+    operation_id: "clear",
+    base_rev: "clear",
+    result_rev: "clear",
+    request_seal: "sealed",
+    made_at: "clear",
+  },
 } as const satisfies Record<string, TableSeal>;
