@@ -1,11 +1,13 @@
 import { expect, it } from "vitest";
 import { passRole, withLoopRoles } from "../move/loop-roles";
 import { ann, bob, passDatabase } from "../pass/grant/fixture";
+import type { Query } from "../query";
 import {
   addPasskeyDevice,
   bootstrapPasskeyVault,
   putPasskeyRecord,
   readPasskeyRecord,
+  readPasskeyRecords,
   readPasskeyVault,
 } from "./vault";
 
@@ -237,5 +239,100 @@ it("grants the Pass role updates only on mutable passkey record columns", async 
     "tombstone",
     "writer_id",
   ]);
+  await query("reset role");
+});
+
+async function seedRecords(query: Query, writerId: string, count: number, bytes: number) {
+  await query("reset role");
+  await query(
+    `insert into passkey_record
+       (person_id, record_id, revision, key_epoch, writer_id, envelope, tombstone, signature)
+     select $1, gen_random_uuid(), 1, 1, $2, decode(repeat('01', $4::int), 'hex'), false,
+            decode(repeat('00', 64), 'hex')
+       from generate_series(1, $3::int)`,
+    [ann, writerId, count, bytes],
+  );
+  await query(`set role ${passRole}`);
+}
+
+it("lists only the owner's records to a live device in record ID order, tombstones included", async () => {
+  const { query, root, join, write } = await fixture();
+  const other = { ...root, deviceId: crypto.randomUUID() };
+  const ids = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+
+  await bootstrapPasskeyVault(query, ann, root);
+  await bootstrapPasskeyVault(query, bob, other);
+  await addPasskeyDevice(query, ann, join);
+
+  for (const recordId of ids) await putPasskeyRecord(query, ann, { ...write, recordId });
+
+  await putPasskeyRecord(query, ann, {
+    ...write,
+    recordId: ids[1]!,
+    baseRevision: 1,
+    envelope: null,
+    tombstone: true,
+  });
+  await putPasskeyRecord(query, bob, { ...write, writerId: other.deviceId });
+
+  const { records, next } = await readPasskeyRecords(query, ann, root.deviceId, null);
+
+  expect(records.map(({ recordId }) => recordId)).toEqual(ids.toSorted());
+  expect(records.find(({ recordId }) => recordId === ids[1])).toMatchObject({
+    revision: 2,
+    envelope: null,
+    tombstone: true,
+  });
+  expect(next).toBeNull();
+  await expect(readPasskeyRecords(query, ann, other.deviceId, null)).resolves.toEqual({
+    records: [],
+    next: null,
+  });
+  await expect(readPasskeyRecords(query, bob, other.deviceId, null)).resolves.toMatchObject({
+    records: [{ recordId: write.recordId, writerId: other.deviceId }],
+  });
+  await query("reset role");
+  await query(
+    "update passkey_device set revoked_at = now() where person_id = $1 and device_id = $2",
+    [ann, join.deviceId],
+  );
+  await query(`set role ${passRole}`);
+  await expect(readPasskeyRecords(query, ann, join.deviceId, null)).resolves.toEqual({
+    records: [],
+    next: null,
+  });
+  await query("reset role");
+});
+
+it("pages after 256 records and continues after the last record ID", async () => {
+  const { query, root } = await fixture();
+
+  await bootstrapPasskeyVault(query, ann, root);
+  await seedRecords(query, root.deviceId, 257, 1);
+
+  const first = await readPasskeyRecords(query, ann, root.deviceId, null);
+  const second = await readPasskeyRecords(query, ann, root.deviceId, first.next);
+
+  expect(first.records).toHaveLength(256);
+  expect(first.next).toBe(first.records.at(-1)!.recordId);
+  expect(second.records).toHaveLength(1);
+  expect(second.records[0]!.recordId > first.next!).toBe(true);
+  expect(second.next).toBeNull();
+  await query("reset role");
+});
+
+it("pages before 1 MiB of envelope bytes", async () => {
+  const { query, root } = await fixture();
+
+  await bootstrapPasskeyVault(query, ann, root);
+  await seedRecords(query, root.deviceId, 17, 65536);
+
+  const first = await readPasskeyRecords(query, ann, root.deviceId, null);
+  const second = await readPasskeyRecords(query, ann, root.deviceId, first.next);
+
+  expect(first.records).toHaveLength(16);
+  expect(first.next).toBe(first.records.at(-1)!.recordId);
+  expect(second.records).toHaveLength(1);
+  expect(second.next).toBeNull();
   await query("reset role");
 });

@@ -143,6 +143,44 @@ export async function readPasskeyRecord(
   return row ?? null;
 }
 
+const pageBytes = 1 << 20;
+const pageRecords = 256;
+
+export async function readPasskeyRecords(
+  query: Query,
+  personId: string,
+  readerId: string,
+  after: string | null,
+): Promise<{ records: PasskeyRecord[]; next: string | null }> {
+  const rows = await query<PasskeyRecord & { more: boolean }>(
+    `select "recordId", revision, "keyEpoch", "writerId", envelope, tombstone, signature, more
+       from (
+         select r.record_id as "recordId", r.revision::float8 as revision,
+                r.key_epoch::float8 as "keyEpoch", r.writer_id as "writerId",
+                r.envelope, r.tombstone, r.signature,
+                coalesce(sum(length(r.envelope)) over earlier, 0) as before,
+                lead(r.record_id) over (order by r.record_id) is not null as more
+           from passkey_record r
+           join person p on p.id = r.person_id
+           join passkey_device d on d.person_id = r.person_id and d.device_id = $2
+          where r.person_id = $1 and ($3::uuid is null or r.record_id > $3::uuid)
+            and p.deleting_at is null and d.revoked_at is null
+         window earlier as (order by r.record_id rows between unbounded preceding and 1 preceding)
+       ) page
+      where before < $4
+      order by "recordId"
+      limit $5`,
+    [personId, readerId, after, pageBytes, pageRecords],
+  );
+
+  const last = rows.at(-1);
+
+  return {
+    records: rows.map(({ more: _more, ...record }) => record),
+    next: last?.more ? last.recordId : null,
+  };
+}
+
 type Join = Pick<PasskeyVault, "accountScope" | "keyEpoch"> &
   Pick<PasskeyDevice, "deviceId" | "signingKey" | "wrappingKey"> & {
     issuerId: string;
