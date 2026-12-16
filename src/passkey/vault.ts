@@ -254,6 +254,8 @@ export async function addPasskeyDevice(
 export type PasskeyAccountDevice = {
   deviceId: string;
   signingKey: Uint8Array;
+  wrappingKey: Uint8Array;
+  wrappingProof: Uint8Array;
   revoked: boolean;
   joined: {
     issuerId: string;
@@ -277,6 +279,7 @@ export async function readPasskeyDevices(
 ): Promise<PasskeyAccountDevice[]> {
   const rows = await query<DeviceRow>(
     `select d.device_id as "deviceId", d.signing_key as "signingKey",
+            d.wrapping_key as "wrappingKey", d.wrapping_proof as "wrappingProof",
             d.revoked_at is not null as revoked, d.issuer_id as "issuerId",
             d.joined_epoch::float8 as "keyEpoch", d.vouched_by_issuer as "vouchedByIssuer",
             d.vouches_for_issuer as "vouchesForIssuer"
@@ -289,9 +292,21 @@ export async function readPasskeyDevices(
   );
 
   return rows.map(
-    ({ deviceId, signingKey, revoked, issuerId, keyEpoch, vouchedByIssuer, vouchesForIssuer }) => ({
+    ({
       deviceId,
       signingKey,
+      wrappingKey,
+      wrappingProof,
+      revoked,
+      issuerId,
+      keyEpoch,
+      vouchedByIssuer,
+      vouchesForIssuer,
+    }) => ({
+      deviceId,
+      signingKey,
+      wrappingKey,
+      wrappingProof,
       revoked,
       joined:
         issuerId && keyEpoch && vouchedByIssuer && vouchesForIssuer

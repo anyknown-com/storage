@@ -297,10 +297,19 @@ it("lists the owner's devices with their statements to a live reader, revoked on
 
   expect(devices).toEqual(
     [
-      { deviceId: root.deviceId, signingKey: root.signingKey, revoked: true, joined: null },
+      {
+        deviceId: root.deviceId,
+        signingKey: root.signingKey,
+        wrappingKey: root.wrappingKey,
+        wrappingProof: root.wrappingProof,
+        revoked: true,
+        joined: null,
+      },
       {
         deviceId: join.deviceId,
         signingKey: join.signingKey,
+        wrappingKey: join.wrappingKey,
+        wrappingProof: join.wrappingProof,
         revoked: false,
         joined: {
           issuerId: root.deviceId,
