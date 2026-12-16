@@ -1,6 +1,17 @@
 import type { TableSeal } from "../types";
 
 export const subThreadTables = {
+  run_checkpoint: {
+    person_id: "clear",
+    epoch: "clear",
+    sub_thread_id: "clear",
+    task_id: "clear",
+    seq: "clear",
+    version: "clear",
+    claimed: "clear",
+    body: "sealed",
+    updated_at: "clear",
+  },
   sub_agent_run: {
     person_id: "clear",
     id: "clear",

@@ -13,7 +13,7 @@ const loopAppGrants = [
   "grant select on person to loop_app",
   "grant update (purge_epoch, search_epoch, importing) on person to loop_app",
   "grant select, insert, update on purge_job to loop_app",
-  "grant select, insert, update, delete on pending_bytes, search_snapshot to loop_app",
+  "grant select, insert, update, delete on pending_bytes, search_snapshot, run_checkpoint to loop_app",
 ];
 
 export const keyOf = (attempt: number) => `${ann}/search/${attempt}`;
