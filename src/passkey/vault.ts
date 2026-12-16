@@ -185,20 +185,36 @@ type Join = Pick<PasskeyVault, "accountScope" | "keyEpoch"> &
   Pick<PasskeyDevice, "deviceId" | "signingKey" | "wrappingKey"> & {
     issuerId: string;
     joinAuthorization: Uint8Array;
+    vouchedByIssuer: Uint8Array;
+    vouchesForIssuer: Uint8Array;
   };
+
+const devicesPerPerson = 100;
 
 export async function addPasskeyDevice(
   query: Query,
   personId: string,
-  { accountScope, keyEpoch, issuerId, deviceId, signingKey, wrappingKey, joinAuthorization }: Join,
+  {
+    accountScope,
+    keyEpoch,
+    issuerId,
+    deviceId,
+    signingKey,
+    wrappingKey,
+    joinAuthorization,
+    vouchedByIssuer,
+    vouchesForIssuer,
+  }: Join,
 ): Promise<boolean> {
   const made = await query(
     `with opened as materialized (select pass_person_open($1))
       insert into passkey_device
-        (person_id, device_id, signing_key, wrapping_key, issuer_id, join_authorization)
-      select v.person_id, $5, $6, $7, $4, $8 from opened, passkey_vault v
+        (person_id, device_id, signing_key, wrapping_key, issuer_id, join_authorization,
+         joined_epoch, vouched_by_issuer, vouches_for_issuer)
+      select v.person_id, $5, $6, $7, $4, $8, $3, $9, $10 from opened, passkey_vault v
         join passkey_device issuer on issuer.person_id = v.person_id and issuer.device_id = $4
       where v.person_id = $1 and v.account_scope = $2 and v.key_epoch = $3 and issuer.revoked_at is null
+        and (select count(*) from passkey_device d where d.person_id = $1) < $11
       on conflict do nothing returning device_id`,
     [
       personId,
@@ -209,8 +225,61 @@ export async function addPasskeyDevice(
       signingKey,
       wrappingKey,
       joinAuthorization,
+      vouchedByIssuer,
+      vouchesForIssuer,
+      devicesPerPerson,
     ],
   );
 
   return made.length > 0;
+}
+
+export type PasskeyAccountDevice = {
+  deviceId: string;
+  signingKey: Uint8Array;
+  revoked: boolean;
+  joined: {
+    issuerId: string;
+    keyEpoch: number;
+    vouchedByIssuer: Uint8Array;
+    vouchesForIssuer: Uint8Array;
+  } | null;
+};
+
+type DeviceRow = Omit<PasskeyAccountDevice, "joined"> & {
+  issuerId: string | null;
+  keyEpoch: number | null;
+  vouchedByIssuer: Uint8Array | null;
+  vouchesForIssuer: Uint8Array | null;
+};
+
+export async function readPasskeyDevices(
+  query: Query,
+  personId: string,
+  readerId: string,
+): Promise<PasskeyAccountDevice[]> {
+  const rows = await query<DeviceRow>(
+    `select d.device_id as "deviceId", d.signing_key as "signingKey",
+            d.revoked_at is not null as revoked, d.issuer_id as "issuerId",
+            d.joined_epoch::float8 as "keyEpoch", d.vouched_by_issuer as "vouchedByIssuer",
+            d.vouches_for_issuer as "vouchesForIssuer"
+       from passkey_device d
+       join person p on p.id = d.person_id
+       join passkey_device reader on reader.person_id = d.person_id and reader.device_id = $2
+      where d.person_id = $1 and p.deleting_at is null and reader.revoked_at is null
+      order by d.device_id`,
+    [personId, readerId],
+  );
+
+  return rows.map(
+    ({ deviceId, signingKey, revoked, issuerId, keyEpoch, vouchedByIssuer, vouchesForIssuer }) => ({
+      deviceId,
+      signingKey,
+      revoked,
+      joined:
+        issuerId && keyEpoch && vouchedByIssuer && vouchesForIssuer
+          ? { issuerId, keyEpoch, vouchedByIssuer, vouchesForIssuer }
+          : null,
+    }),
+  );
 }

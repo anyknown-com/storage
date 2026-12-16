@@ -12,6 +12,9 @@ create table passkey_device (
   wrapping_key bytea not null check (length(wrapping_key) = 65 and get_byte(wrapping_key, 0) = 4),
   issuer_id uuid,
   join_authorization bytea check (length(join_authorization) between 1 and 4096),
+  joined_epoch bigint check (joined_epoch between 1 and 9007199254740991),
+  vouched_by_issuer bytea check (length(vouched_by_issuer) = 64),
+  vouches_for_issuer bytea check (length(vouches_for_issuer) = 64),
   revoked_at timestamptz,
   primary key (person_id, device_id),
   unique (person_id, signing_key),
@@ -19,7 +22,7 @@ create table passkey_device (
   foreign key (person_id, issuer_id) references passkey_device(person_id, device_id),
   check (signing_key <> wrapping_key),
   check (issuer_id <> device_id),
-  check ((issuer_id is null) = (join_authorization is null))
+  check (num_nulls(issuer_id, join_authorization, joined_epoch, vouched_by_issuer, vouches_for_issuer) in (0, 5))
 );
 
 create unique index passkey_device_one_root on passkey_device(person_id) where issuer_id is null;

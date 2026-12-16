@@ -70,6 +70,9 @@ export const passTables = {
     wrapping_key: "clear",
     issuer_id: "clear",
     join_authorization: "clear",
+    joined_epoch: "clear",
+    vouched_by_issuer: "clear",
+    vouches_for_issuer: "clear",
     revoked_at: "clear",
   },
   passkey_record: {

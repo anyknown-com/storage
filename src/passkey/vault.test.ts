@@ -6,6 +6,7 @@ import {
   addPasskeyDevice,
   bootstrapPasskeyVault,
   putPasskeyRecord,
+  readPasskeyDevices,
   readPasskeyRecord,
   readPasskeyRecords,
   readPasskeyVault,
@@ -32,6 +33,8 @@ async function fixture() {
     signingKey: p256(3),
     wrappingKey: p256(4),
     joinAuthorization: Uint8Array.of(1),
+    vouchedByIssuer: new Uint8Array(64).fill(5),
+    vouchesForIssuer: new Uint8Array(64).fill(6),
   };
 
   const write = {
@@ -202,11 +205,112 @@ it("refuses a device that names itself as issuer", async () => {
   await expect(
     query(
       `insert into passkey_device
-         (person_id, device_id, signing_key, wrapping_key, issuer_id, join_authorization)
-       values ($1, $2, $3, $4, $2, '\\x01')`,
-      [ann, deviceId, p256(5), p256(6)],
+         (person_id, device_id, signing_key, wrapping_key, issuer_id, join_authorization,
+          joined_epoch, vouched_by_issuer, vouches_for_issuer)
+       values ($1, $2, $3, $4, $2, '\\x01', 1, $5, $5)`,
+      [ann, deviceId, p256(5), p256(6), new Uint8Array(64)],
     ),
   ).rejects.toThrow(/violates check constraint/);
+});
+
+it("refuses a joined device without both statements and its join epoch", async () => {
+  const { query, root, join } = await fixture();
+
+  await bootstrapPasskeyVault(query, ann, root);
+  await query("reset role");
+
+  const sig = new Uint8Array(64);
+
+  for (const [epoch, byIssuer, forIssuer] of [
+    [null, sig, sig],
+    [1, null, sig],
+    [1, sig, null],
+  ])
+    await expect(
+      query(
+        `insert into passkey_device
+           (person_id, device_id, signing_key, wrapping_key, issuer_id, join_authorization,
+            joined_epoch, vouched_by_issuer, vouches_for_issuer)
+         values ($1, $2, $3, $4, $5, '\\x01', $6, $7, $8)`,
+        [
+          ann,
+          join.deviceId,
+          join.signingKey,
+          join.wrappingKey,
+          root.deviceId,
+          epoch,
+          byIssuer,
+          forIssuer,
+        ],
+      ),
+    ).rejects.toThrow(/violates check constraint/);
+});
+
+it("stops joining at 100 devices of a person, revoked ones included", async () => {
+  const { query, root, join } = await fixture();
+
+  await bootstrapPasskeyVault(query, ann, root);
+  await query("reset role");
+  await query(
+    `insert into passkey_device
+       (person_id, device_id, signing_key, wrapping_key, issuer_id, join_authorization,
+        joined_epoch, vouched_by_issuer, vouches_for_issuer, revoked_at)
+     select $1, gen_random_uuid(), decode('04' || lpad(to_hex(n), 128, '0'), 'hex'),
+            decode('04' || lpad(to_hex(n + 1000), 128, '0'), 'hex'), $2, '\\x01', 1, $3, $3, now()
+       from generate_series(1, 98) n`,
+    [ann, root.deviceId, new Uint8Array(64)],
+  );
+  await query(`set role ${passRole}`);
+  await expect(addPasskeyDevice(query, ann, join)).resolves.toBe(true);
+  await expect(
+    addPasskeyDevice(query, ann, {
+      ...join,
+      deviceId: crypto.randomUUID(),
+      signingKey: p256(7),
+      wrappingKey: p256(8),
+    }),
+  ).resolves.toBe(false);
+  await query("reset role");
+});
+
+it("lists the owner's devices with their statements to a live reader, revoked ones marked", async () => {
+  const { query, root, join } = await fixture();
+  const other = { ...root, deviceId: crypto.randomUUID() };
+
+  await bootstrapPasskeyVault(query, ann, root);
+  await bootstrapPasskeyVault(query, bob, other);
+  await addPasskeyDevice(query, ann, join);
+  await query("reset role");
+  await query(
+    "update passkey_device set revoked_at = now() where person_id = $1 and device_id = $2",
+    [ann, root.deviceId],
+  );
+  await query(`set role ${passRole}`);
+
+  const devices = await readPasskeyDevices(query, ann, join.deviceId);
+
+  expect(devices).toEqual(
+    [
+      { deviceId: root.deviceId, signingKey: root.signingKey, revoked: true, joined: null },
+      {
+        deviceId: join.deviceId,
+        signingKey: join.signingKey,
+        revoked: false,
+        joined: {
+          issuerId: root.deviceId,
+          keyEpoch: 1,
+          vouchedByIssuer: join.vouchedByIssuer,
+          vouchesForIssuer: join.vouchesForIssuer,
+        },
+      },
+    ].toSorted((a, b) => (a.deviceId < b.deviceId ? -1 : 1)),
+  );
+  await expect(readPasskeyDevices(query, ann, root.deviceId)).resolves.toEqual([]);
+  await expect(readPasskeyDevices(query, ann, other.deviceId)).resolves.toEqual([]);
+  await expect(readPasskeyDevices(query, bob, other.deviceId)).resolves.toMatchObject([
+    { deviceId: other.deviceId, joined: null },
+  ]);
+  await query("reset role");
 });
 
 it("measures the account scope in bytes", async () => {
