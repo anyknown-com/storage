@@ -43,6 +43,7 @@ export const ownershipInventory = {
   pending_bytes: [{ kind: "person-id", column: "person_id" }],
   passkey_device: [{ kind: "person-cascade", column: "person_id" }],
   passkey_record: [{ kind: "person-cascade", column: "person_id" }],
+  passkey_rotation: [{ kind: "person-cascade", column: "person_id" }],
   passkey_vault: [{ kind: "person-cascade", column: "person_id" }],
   person: [{ kind: "person-id", column: "id" }],
   person_key: [{ kind: "person-id", column: "person_id" }],

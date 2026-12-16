@@ -12,6 +12,7 @@ const root = () => ({
   deviceId: crypto.randomUUID(),
   signingKey: Uint8Array.of(4, ...new Uint8Array(64)),
   wrappingKey: Uint8Array.of(4, ...new Uint8Array(64).fill(1)),
+  wrappingProof: new Uint8Array(64),
 });
 
 it("permits only one root and one stale-base winner across two Postgres connections", async () => {

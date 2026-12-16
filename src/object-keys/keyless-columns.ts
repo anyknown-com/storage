@@ -15,6 +15,7 @@ export const keylessColumns = {
   "pass_grant.recipient": "Who a Pass grant is for.",
   "pass_use.arguments": "The arguments of a Pass use.",
   "pass_use.outcome": "The outcome of a Pass use.",
+  "passkey_rotation.revoked": "The device IDs a passkey rotation revoked.",
   "pending_bytes.key": "An intent, not a reference; the sweep reads intents on their own.",
   "purge_job.inventory": "Keys a purge job deletes; a job never keeps a key alive.",
   "server_deploy.commits": "The commits on main since the deployed server commit.",

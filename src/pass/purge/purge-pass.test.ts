@@ -19,6 +19,7 @@ const tables = [
   "passkey_vault",
   "passkey_device",
   "passkey_record",
+  "passkey_rotation",
 ];
 
 async function filled(): Promise<Query> {
@@ -61,6 +62,7 @@ async function filled(): Promise<Query> {
       deviceId,
       signingKey: Uint8Array.of(4, ...new Uint8Array(64)),
       wrappingKey: Uint8Array.of(4, ...new Uint8Array(64).fill(1)),
+      wrappingProof: new Uint8Array(64),
     });
 
     await putPasskeyRecord(query, person, {
@@ -72,6 +74,13 @@ async function filled(): Promise<Query> {
       tombstone: false,
       signature: new Uint8Array(64),
     });
+
+    await query(
+      `insert into passkey_rotation
+         (person_id, key_epoch, issuer_id, revoked, devices, tag, signature)
+       values ($1, 2, $2, array[gen_random_uuid()], $3, $4, $5)`,
+      [person, deviceId, new Uint8Array(279), new Uint8Array(32), new Uint8Array(64)],
+    );
   }
 
   return query;

@@ -10,6 +10,7 @@ create table passkey_device (
   device_id uuid not null,
   signing_key bytea not null check (length(signing_key) = 65 and get_byte(signing_key, 0) = 4),
   wrapping_key bytea not null check (length(wrapping_key) = 65 and get_byte(wrapping_key, 0) = 4),
+  wrapping_proof bytea not null check (length(wrapping_proof) = 64),
   issuer_id uuid,
   join_authorization bytea check (length(join_authorization) between 1 and 4096),
   joined_epoch bigint check (joined_epoch between 1 and 9007199254740991),
@@ -36,9 +37,23 @@ create table passkey_record (
   revision bigint not null check (revision between 1 and 9007199254740991),
   key_epoch bigint not null check (key_epoch between 1 and 9007199254740991),
   writer_id uuid not null,
-  envelope bytea check (length(envelope) between 1 and 65536),
+  envelope bytea check (length(envelope) between 1 and 4096),
   tombstone boolean not null check (tombstone = (envelope is null)),
   signature bytea not null check (length(signature) = 64),
   primary key (person_id, record_id),
   foreign key (person_id, writer_id) references passkey_device(person_id, device_id)
+);
+
+create table passkey_rotation (
+  person_id uuid not null references passkey_vault(person_id) on delete cascade,
+  key_epoch bigint not null check (key_epoch between 2 and 9007199254740991),
+  issuer_id uuid not null,
+  revoked uuid[] not null
+    check (cardinality(revoked) between 1 and 99 and array_position(revoked, null) is null),
+  devices bytea not null check (length(devices) between 279 and 27621 and length(devices) % 279 = 0),
+  tag bytea not null check (length(tag) = 32),
+  signature bytea not null check (length(signature) = 64),
+  created_at timestamptz not null default now(),
+  primary key (person_id, key_epoch),
+  foreign key (person_id, issuer_id) references passkey_device(person_id, device_id)
 );

@@ -6,6 +6,7 @@ export type PasskeyDevice = {
   deviceId: string;
   signingKey: Uint8Array;
   wrappingKey: Uint8Array;
+  wrappingProof: Uint8Array;
   issuerId: string | null;
   joinAuthorization: Uint8Array | null;
   revokedAt: Date | null;
@@ -22,12 +23,12 @@ export type PasskeyRecord = {
 };
 
 type Bootstrap = Pick<PasskeyVault, "accountScope"> &
-  Pick<PasskeyDevice, "deviceId" | "signingKey" | "wrappingKey">;
+  Pick<PasskeyDevice, "deviceId" | "signingKey" | "wrappingKey" | "wrappingProof">;
 
 export async function bootstrapPasskeyVault(
   query: Query,
   personId: string,
-  { accountScope, deviceId, signingKey, wrappingKey }: Bootstrap,
+  { accountScope, deviceId, signingKey, wrappingKey, wrappingProof }: Bootstrap,
 ): Promise<boolean> {
   const made = await query(
     `with opened as materialized (select pass_person_open($1)),
@@ -36,9 +37,9 @@ export async function bootstrapPasskeyVault(
          select $1, $2, $3, 1 from opened
          on conflict (person_id) do nothing returning person_id
        )
-       insert into passkey_device (person_id, device_id, signing_key, wrapping_key)
-       select person_id, $3, $4, $5 from vault returning device_id`,
-    [personId, accountScope, deviceId, signingKey, wrappingKey],
+       insert into passkey_device (person_id, device_id, signing_key, wrapping_key, wrapping_proof)
+       select person_id, $3, $4, $5, $6 from vault returning device_id`,
+    [personId, accountScope, deviceId, signingKey, wrappingKey, wrappingProof],
   );
 
   return made.length > 0;
@@ -66,7 +67,7 @@ export async function readPasskeyDevice(
 ): Promise<PasskeyDevice | null> {
   const [device] = await query<PasskeyDevice>(
     `select device_id as "deviceId", signing_key as "signingKey", wrapping_key as "wrappingKey",
-            issuer_id as "issuerId", join_authorization as "joinAuthorization", revoked_at as "revokedAt"
+            wrapping_proof as "wrappingProof", issuer_id as "issuerId", join_authorization as "joinAuthorization", revoked_at as "revokedAt"
        from passkey_device join person on person.id = passkey_device.person_id
       where person_id = $1 and device_id = $2 and person.deleting_at is null`,
     [personId, deviceId],
@@ -143,7 +144,6 @@ export async function readPasskeyRecord(
   return row ?? null;
 }
 
-const pageBytes = 1 << 20;
 const pageRecords = 256;
 
 export async function readPasskeyRecords(
@@ -153,24 +153,18 @@ export async function readPasskeyRecords(
   after: string | null,
 ): Promise<{ records: PasskeyRecord[]; next: string | null }> {
   const rows = await query<PasskeyRecord & { more: boolean }>(
-    `select "recordId", revision, "keyEpoch", "writerId", envelope, tombstone, signature, more
-       from (
-         select r.record_id as "recordId", r.revision::float8 as revision,
-                r.key_epoch::float8 as "keyEpoch", r.writer_id as "writerId",
-                r.envelope, r.tombstone, r.signature,
-                coalesce(sum(length(r.envelope)) over earlier, 0) as before,
-                lead(r.record_id) over (order by r.record_id) is not null as more
-           from passkey_record r
-           join person p on p.id = r.person_id
-           join passkey_device d on d.person_id = r.person_id and d.device_id = $2
-          where r.person_id = $1 and ($3::uuid is null or r.record_id > $3::uuid)
-            and p.deleting_at is null and d.revoked_at is null
-         window earlier as (order by r.record_id rows between unbounded preceding and 1 preceding)
-       ) page
-      where before < $4
-      order by "recordId"
-      limit $5`,
-    [personId, readerId, after, pageBytes, pageRecords],
+    `select r.record_id as "recordId", r.revision::float8 as revision,
+            r.key_epoch::float8 as "keyEpoch", r.writer_id as "writerId",
+            r.envelope, r.tombstone, r.signature,
+            lead(r.record_id) over (order by r.record_id) is not null as more
+       from passkey_record r
+       join person p on p.id = r.person_id
+       join passkey_device d on d.person_id = r.person_id and d.device_id = $2
+      where r.person_id = $1 and ($3::uuid is null or r.record_id > $3::uuid)
+        and p.deleting_at is null and d.revoked_at is null
+      order by r.record_id
+      limit $4`,
+    [personId, readerId, after, pageRecords],
   );
 
   const last = rows.at(-1);
@@ -182,7 +176,7 @@ export async function readPasskeyRecords(
 }
 
 type Join = Pick<PasskeyVault, "accountScope" | "keyEpoch"> &
-  Pick<PasskeyDevice, "deviceId" | "signingKey" | "wrappingKey"> & {
+  Pick<PasskeyDevice, "deviceId" | "signingKey" | "wrappingKey" | "wrappingProof"> & {
     issuerId: string;
     joinAuthorization: Uint8Array;
     vouchedByIssuer: Uint8Array;
@@ -201,6 +195,7 @@ export async function addPasskeyDevice(
     deviceId,
     signingKey,
     wrappingKey,
+    wrappingProof,
     joinAuthorization,
     vouchedByIssuer,
     vouchesForIssuer,
@@ -209,12 +204,12 @@ export async function addPasskeyDevice(
   const made = await query(
     `with opened as materialized (select pass_person_open($1))
       insert into passkey_device
-        (person_id, device_id, signing_key, wrapping_key, issuer_id, join_authorization,
-         joined_epoch, vouched_by_issuer, vouches_for_issuer)
-      select v.person_id, $5, $6, $7, $4, $8, $3, $9, $10 from opened, passkey_vault v
+        (person_id, device_id, signing_key, wrapping_key, wrapping_proof, issuer_id,
+         join_authorization, joined_epoch, vouched_by_issuer, vouches_for_issuer)
+      select v.person_id, $5, $6, $7, $8, $4, $9, $3, $10, $11 from opened, passkey_vault v
         join passkey_device issuer on issuer.person_id = v.person_id and issuer.device_id = $4
       where v.person_id = $1 and v.account_scope = $2 and v.key_epoch = $3 and issuer.revoked_at is null
-        and (select count(*) from passkey_device d where d.person_id = $1) < $11
+        and (select count(*) from passkey_device d where d.person_id = $1) < $12
       on conflict do nothing returning device_id`,
     [
       personId,
@@ -224,6 +219,7 @@ export async function addPasskeyDevice(
       deviceId,
       signingKey,
       wrappingKey,
+      wrappingProof,
       joinAuthorization,
       vouchedByIssuer,
       vouchesForIssuer,

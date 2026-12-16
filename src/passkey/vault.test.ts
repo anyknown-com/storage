@@ -23,6 +23,7 @@ async function fixture() {
     deviceId: crypto.randomUUID(),
     signingKey: p256(1),
     wrappingKey: p256(2),
+    wrappingProof: new Uint8Array(64).fill(7),
   };
 
   const join = {
@@ -32,6 +33,7 @@ async function fixture() {
     deviceId: crypto.randomUUID(),
     signingKey: p256(3),
     wrappingKey: p256(4),
+    wrappingProof: new Uint8Array(64).fill(8),
     joinAuthorization: Uint8Array.of(1),
     vouchedByIssuer: new Uint8Array(64).fill(5),
     vouchesForIssuer: new Uint8Array(64).fill(6),
@@ -205,9 +207,9 @@ it("refuses a device that names itself as issuer", async () => {
   await expect(
     query(
       `insert into passkey_device
-         (person_id, device_id, signing_key, wrapping_key, issuer_id, join_authorization,
-          joined_epoch, vouched_by_issuer, vouches_for_issuer)
-       values ($1, $2, $3, $4, $2, '\\x01', 1, $5, $5)`,
+         (person_id, device_id, signing_key, wrapping_key, wrapping_proof, issuer_id,
+          join_authorization, joined_epoch, vouched_by_issuer, vouches_for_issuer)
+       values ($1, $2, $3, $4, $5, $2, '\\x01', 1, $5, $5)`,
       [ann, deviceId, p256(5), p256(6), new Uint8Array(64)],
     ),
   ).rejects.toThrow(/violates check constraint/);
@@ -229,9 +231,9 @@ it("refuses a joined device without both statements and its join epoch", async (
     await expect(
       query(
         `insert into passkey_device
-           (person_id, device_id, signing_key, wrapping_key, issuer_id, join_authorization,
-            joined_epoch, vouched_by_issuer, vouches_for_issuer)
-         values ($1, $2, $3, $4, $5, '\\x01', $6, $7, $8)`,
+           (person_id, device_id, signing_key, wrapping_key, wrapping_proof, issuer_id,
+            join_authorization, joined_epoch, vouched_by_issuer, vouches_for_issuer)
+         values ($1, $2, $3, $4, $9, $5, '\\x01', $6, $7, $8)`,
         [
           ann,
           join.deviceId,
@@ -241,6 +243,7 @@ it("refuses a joined device without both statements and its join epoch", async (
           epoch,
           byIssuer,
           forIssuer,
+          sig,
         ],
       ),
     ).rejects.toThrow(/violates check constraint/);
@@ -253,10 +256,11 @@ it("stops joining at 100 devices of a person, revoked ones included", async () =
   await query("reset role");
   await query(
     `insert into passkey_device
-       (person_id, device_id, signing_key, wrapping_key, issuer_id, join_authorization,
-        joined_epoch, vouched_by_issuer, vouches_for_issuer, revoked_at)
+       (person_id, device_id, signing_key, wrapping_key, wrapping_proof, issuer_id,
+        join_authorization, joined_epoch, vouched_by_issuer, vouches_for_issuer, revoked_at)
      select $1, gen_random_uuid(), decode('04' || lpad(to_hex(n), 128, '0'), 'hex'),
-            decode('04' || lpad(to_hex(n + 1000), 128, '0'), 'hex'), $2, '\\x01', 1, $3, $3, now()
+            decode('04' || lpad(to_hex(n + 1000), 128, '0'), 'hex'), $3, $2, '\\x01', 1, $3, $3,
+            now()
        from generate_series(1, 98) n`,
     [ann, root.deviceId, new Uint8Array(64)],
   );
@@ -325,24 +329,70 @@ it("measures the account scope in bytes", async () => {
   await query("reset role");
 });
 
-it("grants the Pass role updates only on mutable passkey record columns", async () => {
+it("grants the Pass role updates only on mutable passkey columns", async () => {
   const { query } = await fixture();
 
-  const columns = await query<{ column_name: string }>(
-    `select column_name from information_schema.columns
-       where table_schema = 'public' and table_name = 'passkey_record'
-         and has_column_privilege('public.passkey_record', column_name, 'UPDATE')
-       order by column_name`,
+  const columns = await query<{ table_name: string; column_name: string }>(
+    `select table_name, column_name from information_schema.columns
+       where table_schema = 'public' and table_name like 'passkey\\_%'
+         and has_column_privilege(format('public.%I', table_name), column_name, 'UPDATE')
+       order by table_name, column_name`,
   );
 
-  expect(columns.map(({ column_name }) => column_name)).toEqual([
-    "envelope",
-    "key_epoch",
-    "revision",
-    "signature",
-    "tombstone",
-    "writer_id",
+  expect(columns.map(({ table_name, column_name }) => `${table_name}.${column_name}`)).toEqual([
+    "passkey_device.revoked_at",
+    "passkey_record.envelope",
+    "passkey_record.key_epoch",
+    "passkey_record.revision",
+    "passkey_record.signature",
+    "passkey_record.tombstone",
+    "passkey_record.writer_id",
+    "passkey_vault.key_epoch",
   ]);
+  await query("reset role");
+});
+
+it("lets the Pass role add and read a rotation once per epoch, never change or remove it", async () => {
+  const { query, root, join } = await fixture();
+
+  const rotation = {
+    revoked: [join.deviceId],
+    devices: new Uint8Array(279).fill(9),
+    tag: new Uint8Array(32).fill(10),
+    signature: new Uint8Array(64).fill(11),
+  };
+
+  const insert = (keyEpoch: number) =>
+    query(
+      `insert into passkey_rotation
+         (person_id, key_epoch, issuer_id, revoked, devices, tag, signature)
+       values ($1, $2, $3, $4, $5, $6, $7)`,
+      [
+        ann,
+        keyEpoch,
+        root.deviceId,
+        rotation.revoked,
+        rotation.devices,
+        rotation.tag,
+        rotation.signature,
+      ],
+    );
+
+  await bootstrapPasskeyVault(query, ann, root);
+  await addPasskeyDevice(query, ann, join);
+  await expect(insert(1)).rejects.toThrow(/violates check constraint/);
+  await insert(2);
+  await expect(insert(2)).rejects.toThrow(/duplicate key/);
+  await expect(
+    query(
+      `select key_epoch::float8 as "keyEpoch", issuer_id as "issuerId", revoked, devices, tag,
+              signature
+         from passkey_rotation where person_id = $1`,
+      [ann],
+    ),
+  ).resolves.toEqual([{ keyEpoch: 2, issuerId: root.deviceId, ...rotation }]);
+  await expect(query("update passkey_rotation set tag = tag")).rejects.toThrow(/permission denied/);
+  await expect(query("delete from passkey_rotation")).rejects.toThrow(/permission denied/);
   await query("reset role");
 });
 
@@ -421,22 +471,6 @@ it("pages after 256 records and continues after the last record ID", async () =>
   expect(first.next).toBe(first.records.at(-1)!.recordId);
   expect(second.records).toHaveLength(1);
   expect(second.records[0]!.recordId > first.next!).toBe(true);
-  expect(second.next).toBeNull();
-  await query("reset role");
-});
-
-it("pages before 1 MiB of envelope bytes", async () => {
-  const { query, root } = await fixture();
-
-  await bootstrapPasskeyVault(query, ann, root);
-  await seedRecords(query, root.deviceId, 17, 65536);
-
-  const first = await readPasskeyRecords(query, ann, root.deviceId, null);
-  const second = await readPasskeyRecords(query, ann, root.deviceId, first.next);
-
-  expect(first.records).toHaveLength(16);
-  expect(first.next).toBe(first.records.at(-1)!.recordId);
-  expect(second.records).toHaveLength(1);
   expect(second.next).toBeNull();
   await query("reset role");
 });
