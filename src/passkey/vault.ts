@@ -76,6 +76,8 @@ export async function readPasskeyDevice(
   return device ?? null;
 }
 
+export const passkeyRecordsPerPerson = 500;
+
 export async function putPasskeyRecord(
   query: Query,
   personId: string,
@@ -88,7 +90,7 @@ export async function putPasskeyRecord(
     tombstone,
     signature,
   }: Omit<PasskeyRecord, "revision"> & { baseRevision: number },
-): Promise<number | null> {
+): Promise<number | "full" | null> {
   if (
     !Number.isSafeInteger(baseRevision) ||
     baseRevision < 0 ||
@@ -96,17 +98,22 @@ export async function putPasskeyRecord(
   )
     return null;
 
-  const [row] = await query<{ revision: number }>(
+  const [row] = await query<{ revision: number | null; capped: boolean }>(
     `with opened as materialized (select pass_person_open($1)),
        allowed as materialized (
          select v.person_id from opened, passkey_vault v
            join passkey_device d on d.person_id = v.person_id and d.device_id = $5
          where v.person_id = $1 and v.key_epoch = $4 and d.revoked_at is null
        ),
+       counted as materialized (
+         select count(*) >= $9 and count(*) filter (where record_id = $2) = 0 as capped
+           from passkey_record where person_id = $1 and $3::bigint = 0
+       ),
        made as (
          insert into passkey_record
            (person_id, record_id, revision, key_epoch, writer_id, envelope, tombstone, signature)
-         select person_id, $2, 1, $4, $5, $6, $7, $8 from allowed where $3::bigint = 0
+         select person_id, $2, 1, $4, $5, $6, $7, $8 from allowed, counted
+          where $3::bigint = 0 and not counted.capped
          on conflict (person_id, record_id) do nothing returning revision
        ),
        changed as (
@@ -116,9 +123,23 @@ export async function putPasskeyRecord(
            and r.revision = $3::bigint and $3::bigint > 0 and not r.tombstone
          returning r.revision
        )
-       select revision::float8 from made union all select revision::float8 from changed`,
-    [personId, recordId, baseRevision, keyEpoch, writerId, envelope, tombstone, signature],
+       select revision::float8, false as capped from made
+       union all select revision::float8, false from changed
+       union all select null, true from allowed, counted where counted.capped`,
+    [
+      personId,
+      recordId,
+      baseRevision,
+      keyEpoch,
+      writerId,
+      envelope,
+      tombstone,
+      signature,
+      passkeyRecordsPerPerson,
+    ],
   );
+
+  if (row?.capped) return "full";
 
   return row?.revision ?? null;
 }

@@ -2,10 +2,12 @@ import { expect, it } from "vitest";
 import { passRole, withLoopRoles } from "../move/loop-roles";
 import { ann, bob, passDatabase } from "../pass/grant/fixture";
 import type { Query } from "../query";
+import { readPasskeyRotations, rotatePasskeyVault } from "./rotation";
 import {
   addPasskeyDevice,
   bootstrapPasskeyVault,
   putPasskeyRecord,
+  readPasskeyDevice,
   readPasskeyDevices,
   readPasskeyRecord,
   readPasskeyRecords,
@@ -472,5 +474,250 @@ it("pages after 256 records and continues after the last record ID", async () =>
   expect(second.records).toHaveLength(1);
   expect(second.records[0]!.recordId > first.next!).toBe(true);
   expect(second.next).toBeNull();
+  await query("reset role");
+});
+
+it("refuses a new record past 500 records of a person, tombstones included", async () => {
+  const { query, root, write } = await fixture();
+  const own = { ...write, writerId: root.deviceId };
+
+  await bootstrapPasskeyVault(query, ann, root);
+  await seedRecords(query, root.deviceId, 499, 1);
+  await expect(putPasskeyRecord(query, ann, own)).resolves.toBe(1);
+  await expect(
+    putPasskeyRecord(query, ann, { ...own, baseRevision: 1, envelope: null, tombstone: true }),
+  ).resolves.toBe(2);
+  await expect(
+    putPasskeyRecord(query, ann, { ...own, recordId: crypto.randomUUID() }),
+  ).resolves.toBe("full");
+  await expect(putPasskeyRecord(query, ann, own)).resolves.toBeNull();
+  await query("reset role");
+});
+
+type Device = { deviceId: string; signingKey: Uint8Array; wrappingKey: Uint8Array };
+
+const devicesOf = (...devices: Device[]) =>
+  Uint8Array.from(
+    devices
+      .toSorted((a, b) => (a.deviceId < b.deviceId ? -1 : 1))
+      .flatMap(({ deviceId, signingKey, wrappingKey }) => [
+        ...new TextEncoder().encode(deviceId),
+        ...signingKey,
+        ...wrappingKey,
+        ...p256(12),
+        ...new Uint8Array(48).fill(13),
+      ]),
+  );
+
+async function rotationFixture() {
+  const { query, root, join, write } = await fixture();
+
+  const lost = {
+    ...join,
+    deviceId: crypto.randomUUID(),
+    signingKey: p256(9),
+    wrappingKey: p256(10),
+  };
+
+  const ids = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+
+  await bootstrapPasskeyVault(query, ann, root);
+  await addPasskeyDevice(query, ann, join);
+  await addPasskeyDevice(query, ann, lost);
+
+  for (const recordId of ids) await putPasskeyRecord(query, ann, { ...write, recordId });
+
+  await putPasskeyRecord(query, ann, {
+    ...write,
+    recordId: ids[2]!,
+    baseRevision: 1,
+    envelope: null,
+    tombstone: true,
+  });
+
+  const rotation = {
+    baseEpoch: 1,
+    keyEpoch: 2,
+    issuerId: root.deviceId,
+    revoked: [lost.deviceId],
+    devices: devicesOf(root, join),
+    tag: new Uint8Array(32).fill(14),
+    signature: new Uint8Array(64).fill(15),
+    records: ids.map((recordId, n) => ({
+      recordId,
+      baseRevision: n === 2 ? 2 : 1,
+      envelope: n === 2 ? null : Uint8Array.of(20 + n),
+      tombstone: n === 2,
+      signature: new Uint8Array(64).fill(16 + n),
+    })),
+  };
+
+  const state = () =>
+    Promise.all(
+      ["passkey_vault", "passkey_device", "passkey_record", "passkey_rotation"].map((table) =>
+        query(`select * from ${table} order by 1, 2`),
+      ),
+    );
+
+  return { query, root, join, lost, ids, write, rotation, state };
+}
+
+async function withKeyLock<Result>(query: Query, run: () => Promise<Result>): Promise<Result> {
+  await query("begin");
+
+  try {
+    await query("select pg_advisory_xact_lock(hashtextextended($1, 0))", [`pass-key:${ann}`]);
+
+    const result = await run();
+
+    await query("commit");
+
+    return result;
+  } catch (error) {
+    await query("rollback");
+
+    throw error;
+  }
+}
+
+it("rotates two devices and three records, a tombstone among them, and reads the rotation back", async () => {
+  const { query, root, join, lost, rotation } = await rotationFixture();
+
+  await expect(withKeyLock(query, () => rotatePasskeyVault(query, ann, rotation))).resolves.toEqual(
+    { keyEpoch: 2 },
+  );
+  await expect(readPasskeyVault(query, ann)).resolves.toMatchObject({ keyEpoch: 2 });
+  await expect(readPasskeyDevice(query, ann, lost.deviceId)).resolves.toMatchObject({
+    revokedAt: expect.any(Date),
+  });
+  await expect(readPasskeyDevice(query, ann, join.deviceId)).resolves.toMatchObject({
+    revokedAt: null,
+  });
+  await expect(readPasskeyRecords(query, ann, join.deviceId, null)).resolves.toEqual({
+    records: rotation.records
+      .map(({ recordId, baseRevision, envelope, tombstone, signature }) => ({
+        recordId,
+        revision: baseRevision + 1,
+        keyEpoch: 2,
+        writerId: root.deviceId,
+        envelope,
+        tombstone,
+        signature,
+      }))
+      .toSorted((a, b) => (a.recordId < b.recordId ? -1 : 1)),
+    next: null,
+  });
+
+  const stored = {
+    keyEpoch: 2,
+    issuerId: root.deviceId,
+    issuerSigningKey: root.signingKey,
+    revoked: rotation.revoked,
+    devices: rotation.devices,
+    tag: rotation.tag,
+    signature: rotation.signature,
+  };
+
+  await expect(readPasskeyRotations(query, ann, 1)).resolves.toEqual([stored]);
+  await expect(readPasskeyRotations(query, ann, 2)).resolves.toEqual([stored]);
+  await expect(readPasskeyRotations(query, ann, 3)).resolves.toEqual([]);
+  await expect(readPasskeyRotations(query, bob, 1)).resolves.toEqual([]);
+  await query("reset role");
+});
+
+it("changes nothing for a rotation that does not match the stored vault exactly", async () => {
+  const { query, root, join, lost, rotation, state } = await rotationFixture();
+  const [first, ...rest] = rotation.records;
+  const stranger = { ...join, deviceId: crypto.randomUUID(), signingKey: p256(17) };
+  const before = await state();
+
+  const refusals: [Partial<typeof rotation>, "stale" | "invalid"][] = [
+    [{ records: rest }, "stale"],
+    [{ records: [{ ...first!, baseRevision: 2 }, ...rest] }, "stale"],
+    [{ devices: devicesOf(root) }, "stale"],
+    [{ devices: devicesOf(root, join, stranger) }, "invalid"],
+    [{ devices: devicesOf(root, join, lost) }, "invalid"],
+    [{ devices: devicesOf(root, { ...join, wrappingKey: p256(11) }) }, "invalid"],
+    [{ baseEpoch: 2, keyEpoch: 3 }, "stale"],
+    [{ keyEpoch: 3 }, "invalid"],
+    [{ issuerId: lost.deviceId }, "invalid"],
+    [
+      {
+        records: [first!, rest[0]!, { ...rest[1]!, envelope: Uint8Array.of(1), tombstone: false }],
+      },
+      "invalid",
+    ],
+  ];
+
+  for (const [changed, outcome] of refusals)
+    await expect(
+      withKeyLock(query, () => rotatePasskeyVault(query, ann, { ...rotation, ...changed })),
+    ).resolves.toBe(outcome);
+
+  await expect(state()).resolves.toEqual(before);
+  await query("reset role");
+});
+
+it("goes stale after a record write that came first, and only one of two rotations to an epoch wins", async () => {
+  const { query, root, join, ids, write, rotation, state } = await rotationFixture();
+
+  await putPasskeyRecord(query, ann, { ...write, recordId: ids[0]!, baseRevision: 1 });
+
+  const written = await state();
+
+  await expect(withKeyLock(query, () => rotatePasskeyVault(query, ann, rotation))).resolves.toBe(
+    "stale",
+  );
+  await expect(state()).resolves.toEqual(written);
+
+  const listed = {
+    ...rotation,
+    records: rotation.records.map((record, n) =>
+      n === 0 ? { ...record, baseRevision: 2 } : record,
+    ),
+  };
+
+  await expect(withKeyLock(query, () => rotatePasskeyVault(query, ann, listed))).resolves.toEqual({
+    keyEpoch: 2,
+  });
+
+  const rotated = await state();
+
+  await expect(
+    withKeyLock(query, () =>
+      rotatePasskeyVault(query, ann, {
+        ...listed,
+        revoked: [join.deviceId],
+        devices: devicesOf(root, {
+          ...join,
+          deviceId: rotation.revoked[0]!,
+          signingKey: p256(9),
+          wrappingKey: p256(10),
+        }),
+      }),
+    ),
+  ).resolves.toBe("stale");
+  await expect(state()).resolves.toEqual(rotated);
+  await query("reset role");
+});
+
+it("throws and keeps no row when a write between its check and its writes changes the count", async () => {
+  const { query, ids, rotation, state } = await rotationFixture();
+  const before = await state();
+
+  const racing: Query = async (sql, params) => {
+    if (sql.includes("insert into passkey_rotation"))
+      await query(
+        "update passkey_record set revision = revision + 1 where person_id = $1 and record_id = $2",
+        [ann, ids[0]],
+      );
+
+    return query(sql, params);
+  };
+
+  await expect(withKeyLock(query, () => rotatePasskeyVault(racing, ann, rotation))).rejects.toThrow(
+    /wrong number of rows/,
+  );
+  await expect(state()).resolves.toEqual(before);
   await query("reset role");
 });
