@@ -75,6 +75,7 @@ export const passTables = {
     vouched_by_issuer: "clear",
     vouches_for_issuer: "clear",
     revoked_at: "clear",
+    name: "sealed",
   },
   passkey_record: {
     person_id: "clear",

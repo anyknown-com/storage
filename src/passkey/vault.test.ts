@@ -285,7 +285,7 @@ it("lists the owner's devices with their statements to a live reader, revoked on
 
   await bootstrapPasskeyVault(query, ann, root);
   await bootstrapPasskeyVault(query, bob, other);
-  await addPasskeyDevice(query, ann, join);
+  await addPasskeyDevice(query, ann, { ...join, name: "s1.sealed-name" });
   await query("reset role");
   await query(
     "update passkey_device set revoked_at = now() where person_id = $1 and device_id = $2",
@@ -303,6 +303,7 @@ it("lists the owner's devices with their statements to a live reader, revoked on
         wrappingKey: root.wrappingKey,
         wrappingProof: root.wrappingProof,
         revoked: true,
+        name: null,
         joined: null,
       },
       {
@@ -311,6 +312,7 @@ it("lists the owner's devices with their statements to a live reader, revoked on
         wrappingKey: join.wrappingKey,
         wrappingProof: join.wrappingProof,
         revoked: false,
+        name: "s1.sealed-name",
         joined: {
           issuerId: root.deviceId,
           keyEpoch: 1,

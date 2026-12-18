@@ -1362,4 +1362,9 @@ create or replace trigger erase_old_run_checkpoints after update of purge_epoch 
 create index apns_device_person on apns_device (person_id);
 `,
   },
+  {
+    name: "0064_passkey_device_name",
+    sql: `alter table passkey_device add column name text;
+`,
+  },
 ];

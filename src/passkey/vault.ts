@@ -202,6 +202,7 @@ type Join = Pick<PasskeyVault, "accountScope" | "keyEpoch"> &
     joinAuthorization: Uint8Array;
     vouchedByIssuer: Uint8Array;
     vouchesForIssuer: Uint8Array;
+    name?: string | null;
   };
 
 const devicesPerPerson = 100;
@@ -220,14 +221,15 @@ export async function addPasskeyDevice(
     joinAuthorization,
     vouchedByIssuer,
     vouchesForIssuer,
+    name = null,
   }: Join,
 ): Promise<boolean> {
   const made = await query(
     `with opened as materialized (select pass_person_open($1))
       insert into passkey_device
         (person_id, device_id, signing_key, wrapping_key, wrapping_proof, issuer_id,
-         join_authorization, joined_epoch, vouched_by_issuer, vouches_for_issuer)
-      select v.person_id, $5, $6, $7, $8, $4, $9, $3, $10, $11 from opened, passkey_vault v
+         join_authorization, joined_epoch, vouched_by_issuer, vouches_for_issuer, name)
+      select v.person_id, $5, $6, $7, $8, $4, $9, $3, $10, $11, $13 from opened, passkey_vault v
         join passkey_device issuer on issuer.person_id = v.person_id and issuer.device_id = $4
       where v.person_id = $1 and v.account_scope = $2 and v.key_epoch = $3 and issuer.revoked_at is null
         and (select count(*) from passkey_device d where d.person_id = $1) < $12
@@ -245,6 +247,7 @@ export async function addPasskeyDevice(
       vouchedByIssuer,
       vouchesForIssuer,
       devicesPerPerson,
+      name,
     ],
   );
 
@@ -257,6 +260,7 @@ export type PasskeyAccountDevice = {
   wrappingKey: Uint8Array;
   wrappingProof: Uint8Array;
   revoked: boolean;
+  name: string | null;
   joined: {
     issuerId: string;
     keyEpoch: number;
@@ -282,7 +286,7 @@ export async function readPasskeyDevices(
             d.wrapping_key as "wrappingKey", d.wrapping_proof as "wrappingProof",
             d.revoked_at is not null as revoked, d.issuer_id as "issuerId",
             d.joined_epoch::float8 as "keyEpoch", d.vouched_by_issuer as "vouchedByIssuer",
-            d.vouches_for_issuer as "vouchesForIssuer"
+            d.vouches_for_issuer as "vouchesForIssuer", d.name
        from passkey_device d
        join person p on p.id = d.person_id
        join passkey_device reader on reader.person_id = d.person_id and reader.device_id = $2
@@ -298,6 +302,7 @@ export async function readPasskeyDevices(
       wrappingKey,
       wrappingProof,
       revoked,
+      name,
       issuerId,
       keyEpoch,
       vouchedByIssuer,
@@ -308,6 +313,7 @@ export async function readPasskeyDevices(
       wrappingKey,
       wrappingProof,
       revoked,
+      name,
       joined:
         issuerId && keyEpoch && vouchedByIssuer && vouchesForIssuer
           ? { issuerId, keyEpoch, vouchedByIssuer, vouchesForIssuer }
