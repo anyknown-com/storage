@@ -1350,4 +1350,16 @@ create or replace trigger erase_old_run_checkpoints after update of purge_epoch 
   execute function erase_run_checkpoints();
 `,
   },
+  {
+    name: "0063_apns_device",
+    sql: `create table apns_device (
+  token text primary key,
+  person_id uuid not null references person(id),
+  bundle text not null,
+  created_at timestamptz not null default now()
+);
+
+create index apns_device_person on apns_device (person_id);
+`,
+  },
 ];

@@ -5,6 +5,7 @@ import { browserSavedTables } from "./browser-saved-tables";
 import { feedbackTables } from "./feedback-tables";
 import { noteTables } from "./note-tables";
 import { passTables } from "./pass-tables";
+import { pushTables } from "./push-tables";
 import { signalRunTables } from "./signal-run-tables";
 import { subThreadTables } from "./sub-thread-tables";
 import { threadBody, threadBodyApart } from "./thread-body";
@@ -16,6 +17,7 @@ export const sealInventory = {
   ...feedbackTables,
   ...noteTables,
   ...passTables,
+  ...pushTables,
   ...signalRunTables,
   ...subThreadTables,
   connection: {
@@ -188,13 +190,6 @@ export const sealInventory = {
     error: "clear",
     created_at: "clear",
     updated_at: "clear",
-  },
-  push_subscription: {
-    endpoint: "clear",
-    person_id: "clear",
-    p256dh: "clear",
-    auth: "clear",
-    created_at: "clear",
   },
   search_snapshot: {
     person_id: "clear",

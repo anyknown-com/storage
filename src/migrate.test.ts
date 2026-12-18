@@ -167,6 +167,7 @@ describe("migrate", () => {
       "0060_note_save_receipt",
       "0061_passkey_vault",
       "0062_run_checkpoint",
+      "0063_apns_device",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(await query("select name from migration order by name")).toEqual([
@@ -227,6 +228,7 @@ describe("migrate", () => {
       { name: "0060_note_save_receipt" },
       { name: "0061_passkey_vault" },
       { name: "0062_run_checkpoint" },
+      { name: "0063_apns_device" },
     ]);
   });
 
@@ -289,6 +291,7 @@ describe("migrate", () => {
       "0060_note_save_receipt",
       "0061_passkey_vault",
       "0062_run_checkpoint",
+      "0063_apns_device",
     ]);
     expect(await query("select indexdef from pg_indexes where indexname = 'thread_kind'")).toEqual([
       { indexdef: "CREATE INDEX thread_kind ON public.thread USING btree (person_id, kind, seq)" },
@@ -351,6 +354,7 @@ describe("migrate", () => {
       "0060_note_save_receipt",
       "0061_passkey_vault",
       "0062_run_checkpoint",
+      "0063_apns_device",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_action'"),
@@ -417,6 +421,7 @@ describe("migrate", () => {
       "0060_note_save_receipt",
       "0061_passkey_vault",
       "0062_run_checkpoint",
+      "0063_apns_device",
     ]);
     expect(
       await query("select indexdef from pg_indexes where indexname = 'thread_memory_opened'"),
@@ -481,6 +486,7 @@ describe("migrate", () => {
       "0060_note_save_receipt",
       "0061_passkey_vault",
       "0062_run_checkpoint",
+      "0063_apns_device",
     ]);
     expect(
       await query<{ table_name: string }>(
@@ -549,6 +555,7 @@ describe("migrate", () => {
               "0060_note_save_receipt",
               "0061_passkey_vault",
               "0062_run_checkpoint",
+              "0063_apns_device",
             ].includes(name),
         ),
     );
@@ -594,6 +601,7 @@ describe("migrate", () => {
       "0060_note_save_receipt",
       "0061_passkey_vault",
       "0062_run_checkpoint",
+      "0063_apns_device",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(
@@ -675,6 +683,7 @@ describe("migrate", () => {
       "0060_note_save_receipt",
       "0061_passkey_vault",
       "0062_run_checkpoint",
+      "0063_apns_device",
     ]);
     expect(await migrate(query)).toEqual([]);
     expect(
@@ -1126,6 +1135,7 @@ describe("migrate", () => {
       "0060_note_save_receipt",
       "0061_passkey_vault",
       "0062_run_checkpoint",
+      "0063_apns_device",
     ]);
     expect(await query("select person_id, scope, target, version from environment")).toEqual([
       { person_id: ann, scope: goal, target: "cloud", version: 1 },
@@ -1174,6 +1184,7 @@ describe("migrate", () => {
       "0060_note_save_receipt",
       "0061_passkey_vault",
       "0062_run_checkpoint",
+      "0063_apns_device",
     ]);
     expect(await query("select seq::int as seq, kind from thread")).toEqual([
       { seq: 1, kind: "input" },
@@ -1381,6 +1392,7 @@ describe("migrate", () => {
       "0060_note_save_receipt",
       "0061_passkey_vault",
       "0062_run_checkpoint",
+      "0063_apns_device",
     ]);
     expect(await query("select execution_mode, permission_mode from signal")).toEqual([
       { execution_mode: "sub_agent", permission_mode: "auto" },
@@ -1478,6 +1490,7 @@ describe("migrate", () => {
       "0060_note_save_receipt",
       "0061_passkey_vault",
       "0062_run_checkpoint",
+      "0063_apns_device",
     ]);
     expect(await query("select ai_login_policy from pass_item")).toEqual([
       { ai_login_policy: "self_only" },

@@ -40,7 +40,7 @@ const loopGrants = [
   `grant select, insert, update, delete on import_object, orphan_seen, history_archive to ${appRole}`,
   `grant select, insert, delete on history_member to ${appRole}`,
   `grant select, insert, update, delete on search_snapshot to ${appRole}`,
-  `grant select, insert, update, delete on pending_bytes, push_subscription to ${appRole}`,
+  `grant select, insert, update, delete on pending_bytes, push_subscription, apns_device to ${appRole}`,
   `grant insert on app_report to ${appRole}`,
   `grant select, insert, update, delete on "user", "session", "account", "verification" to ${appRole}`,
   `grant usage on schema public to ${passRole}`,

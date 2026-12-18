@@ -2,6 +2,7 @@ import type { TableOwnership } from "./types";
 
 export const ownershipInventory = {
   account: [{ kind: "parent", column: "userId", table: "user", referencedColumn: "id" }],
+  apns_device: [{ kind: "person-id", column: "person_id" }],
   app: [{ kind: "person-id", column: "person_id" }],
   app_comment: [
     { kind: "parent", column: "app_id", table: "app", referencedColumn: "id" },
