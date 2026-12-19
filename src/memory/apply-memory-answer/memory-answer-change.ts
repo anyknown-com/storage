@@ -7,8 +7,10 @@ type Content = Pick<
 
 type Target = { memoryId: string; rev: number };
 
+type From = { fromSeq?: number | null };
+
 export type MemoryAnswerChange =
-  | { action: "add"; memory: Content }
-  | ({ action: "replace"; memory: Content } & Target)
+  | ({ action: "add"; memory: Content } & From)
+  | ({ action: "replace"; memory: Content } & Target & From)
   | ({ action: "set"; scope?: string | null; read?: MemoryRead; source?: MemoryWho } & Target)
   | ({ action: "delete"; source?: MemoryWho } & Target);

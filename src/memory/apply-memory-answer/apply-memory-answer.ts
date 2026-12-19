@@ -17,13 +17,14 @@ const statements = {
 function proposalOf(change: MemoryAnswerChange): MemoryAnswerChange {
   switch (change.action) {
     case "add":
-      return { action: "add", memory: change.memory };
+      return { action: "add", memory: change.memory, fromSeq: change.fromSeq };
     case "replace":
       return {
         action: "replace",
         memoryId: change.memoryId,
         rev: change.rev,
         memory: change.memory,
+        fromSeq: change.fromSeq,
       };
     case "set": {
       const { memoryId, rev, scope, read, source } = change;

@@ -20,7 +20,8 @@ export function answerStatement(action: MemoryAnswerChange["action"]): string {
   proposal as (
     select p.*, a.seq as answer_seq
     from answered as a cross join jsonb_to_record($11::jsonb) as p(
-      action text, "memoryId" uuid, rev bigint, memory jsonb, scope uuid, read text, source text
+      action text, "memoryId" uuid, rev bigint, memory jsonb, scope uuid, read text, source text,
+      "fromSeq" bigint
     )
   ),
   target as (
@@ -33,7 +34,7 @@ export function answerStatement(action: MemoryAnswerChange["action"]): string {
       always_seq, always_rev, scope_by, read_by, state, replaces, from_seq, seq, cite, category)
     select $1, c.id, c."scopeId", c.read, c.title, c."when", c.body, coalesce(t.links, '[]'::jsonb),
       c.source, c.read = 'always' and c.source = 'ai', p.answer_seq, p.rev, 'person', 'person',
-      'live', t.id, p.answer_seq, p.answer_seq + 1, coalesce(t.cite, true), t.category
+      'live', t.id, coalesce(p."fromSeq", p.answer_seq), p.answer_seq + 1, coalesce(t.cite, true), t.category
     from proposal as p left join target as t on true
     cross join jsonb_to_record(p.memory) as c(
       id uuid, "scopeId" uuid, read text, title text, "when" text, body text, source text

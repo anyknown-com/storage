@@ -168,6 +168,13 @@ describe("applyMemoryAnswer", () => {
     expect(await readRows(store, ann, 2)).toEqual([first.input, first.write?.row, second.input]);
   });
 
+  it("keeps the proposal's message as where an answered add came from", async () => {
+    const store = await database();
+    const result = await applied(applyMemoryAnswer(store, input, { ...add, fromSeq: 1 }, row));
+
+    expect(result.write?.memory).toMatchObject({ fromSeq: 1, alwaysSeq: 3 });
+  });
+
   it("replaces the target with its attachments and a new grant", async () => {
     const store = await withMemory();
     const result = await applied(applyMemoryAnswer(store, input, replace, row));
